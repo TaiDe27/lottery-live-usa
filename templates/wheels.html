@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Lottery Wheel Generator – Full, Key &amp; Abbreviated Wheels for Powerball, Mega Millions &amp; Lotto{% endblock %}
+{% block description %}Free lottery wheel generator for Powerball, Mega Millions and every state lotto game. Build full wheels, key wheels and abbreviated wheels with proven minimum guarantees, filters and exact cost.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Lottery wheels', '/lottery-wheels/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>Lottery wheel generator</h1>
+  <p class="lede">Turn your favorite numbers into an organized set of lines — full wheels, key wheels, or abbreviated wheels with a proven minimum guarantee.</p>
+</div></section>
+<div class="wrap" id="lotto-wheel-app">
+  <div class="tool-panel">
+    <div class="step"><label class="big-label">1. Game</label>{% include "_wheel_select.html" %}<p class="fine"><span data-rules></span> · <a data-game-link href="#">Latest results</a></p></div>
+
+    <div class="step">
+      <label class="big-label">2. Wheel type</label>
+      <div class="type-cards">
+        <label class="type-card"><input type="radio" name="type" value="full" checked><b>Full wheel</b><span>Every combination of your numbers. If all winning numbers are in your pool, you have the jackpot line.</span><em class="tier free">Free</em></label>
+        <label class="type-card"><input type="radio" name="type" value="key"><b>Key wheel</b><span>Lock 1 or more key numbers into every line, and wheel the rest.</span><em class="tier gold">Gold</em></label>
+        <label class="type-card"><input type="radio" name="type" value="abbreviated"><b>Abbreviated wheel</b><span>Far fewer lines with a proven minimum guarantee, e.g. "match 3 if 4".</span><em class="tier platinum">Platinum</em></label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head"><label class="big-label">3. Your numbers</label><span class="fine" data-pool-count></span><button type="button" class="link-btn" data-clear>Clear</button></div>
+      <div class="pool" data-pool></div>
+    </div>
+
+    <div class="step" data-key-box hidden><label class="big-label">Key numbers <em class="tier gold">Gold</em></label><p class="fine">Tap the numbers from your pool that must appear in every line.</p><div class="pool" data-keys></div></div>
+
+    <div class="step" data-guarantee-box hidden><label class="big-label">Guarantee <em class="tier platinum">Platinum</em></label><select data-guarantee class="big-select"></select>
+      <p class="fine">Guarantees are conditional: they only apply when that many winning numbers are among your numbers. Every table is exhaustively verified, but not necessarily the smallest possible.</p></div>
+
+    <div class="step" data-special-box hidden>
+      <label class="big-label"><span data-special-name>Special ball</span> (optional)</label>
+      <div class="pool" data-specials></div>
+      <select data-special-mode class="small-select"><option value="each">Rotate the selected special balls across lines</option><option value="all">Play every selected special ball with every line (multiplies lines)</option></select>
+    </div>
+
+    <details class="step filters">
+      <summary class="big-label">Filters (optional)</summary>
+      <p class="fine">Filters remove lines to cut cost. A removed combination can still be drawn, so filters never improve your odds. Not applied to abbreviated wheels.</p>
+      <div class="filter-grid">
+        <div class="filter-group"><h4>Basic <em class="tier gold">Gold</em></h4>
+          <label>Sum <input type="number" data-filter="sumMin" placeholder="min"> – <input type="number" data-filter="sumMax" placeholder="max"></label>
+          <label>Odd numbers <input type="number" data-filter="oddMin" placeholder="min"> – <input type="number" data-filter="oddMax" placeholder="max"></label>
+          <label>High numbers <input type="number" data-filter="highMin" placeholder="min"> – <input type="number" data-filter="highMax" placeholder="max"></label>
+        </div>
+        <div class="filter-group"><h4>Advanced <em class="tier platinum">Platinum</em></h4>
+          <label>Longest consecutive run ≤ <input type="number" data-filter="consecutiveMax"></label>
+          <label>Spread (high − low) <input type="number" data-filter="spreadMin" placeholder="min"> – <input type="number" data-filter="spreadMax" placeholder="max"></label>
+          <label>Numbers per decade ≤ <input type="number" data-filter="decadeMax"></label>
+          <label>Repeats from last draw ≤ <input type="number" data-filter="repeatMax"></label>
+          <label><input type="checkbox" data-filter="excludePast"> Exclude combinations drawn in the last 30 draws</label>
+        </div>
+      </div>
+    </details>
+
+    <button type="button" class="btn btn-big" data-generate>Generate wheel</button>
+    <div class="in-error" data-err></div>
+  </div>
+  <section class="block" data-out></section>
+
+  <section class="block prose">
+    <h2>How lottery wheels work</h2>
+    <p>A wheel arranges a pool of numbers you choose into several lines. A <strong>full wheel</strong> plays every combination, so if all winning numbers are in your pool, one line is the jackpot line. An <strong>abbreviated wheel</strong> plays far fewer lines and guarantees a minimum match — for example, "match 3 if 4" means: if 4 of the winning numbers are among your numbers, at least one line matches 3 of them.</p>
+    <div class="note"><strong>What a wheel can't do:</strong> every line has exactly the same chance of winning the jackpot as any other line. A wheel doesn't change the odds or the expected return; it only organizes your numbers and controls how prizes are spread across your lines. Guarantees apply only when their condition is met, and we show you the chance of that next to every wheel.</div>
+  </section>
+</div>
+<script type="application/json" id="wheel-games">{{ wheel_games|tojson_compact|replace('</', '<\\/')|safe }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url('/static/js/wheels.js') }}?v={{ asset_version }}" defer></script>{% endblock %}

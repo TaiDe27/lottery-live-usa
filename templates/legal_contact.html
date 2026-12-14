@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Contact – Lottery Live USA{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Contact', '/contact/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap"><h1>Contact us</h1></div></section>
+<div class="wrap prose narrow"><section class="block">
+<p>Email <a href="mailto:{{ support_email }}"><strong>{{ support_email }}</strong></a> for help with your account, billing, refunds, or to report a wrong result. We reply within 2 business days.</p>
+<p>For billing questions, include the email address on your account and, if you have it, your PayPal subscription ID.</p>
+<p>We can't help with claiming prizes or validating tickets — please contact the official lottery in your state.</p>
+</section></div>
+{% endblock %}

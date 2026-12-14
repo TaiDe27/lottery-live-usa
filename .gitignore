@@ -4,3 +4,6 @@ _preview/
 __pycache__/
 *.pyc
 .DS_Store
+backend/.secrets.env
+backend/.aws-sam/
+backend/samconfig.toml

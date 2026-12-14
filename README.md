@@ -50,6 +50,17 @@ Set the repository variable `GOOGLE_SITE_VERIFICATION` to the `content` value of
 "HTML tag" verification method; the home page then carries the
 `<meta name="google-site-verification">` tag. Keep the variable after verifying — Google rechecks it.
 
+## Memberships backend
+
+`backend/` is an AWS SAM app (HTTP API + one Lambda + DynamoDB, region ap-southeast-2):
+email magic-link login (SES), membership status, PayPal subscriptions (activate / cancel / webhook) and the
+wheel generator, which enforces the Free / Gold / Platinum feature split server side.
+
+- Deploy: `backend/deploy.sh` (secrets in git-ignored `backend/.secrets.env`)
+- PayPal: `backend/scripts/setup-paypal.sh sandbox` creates the product, 4 plans and the webhook
+- Wheel tables: `python3 backend/scripts/build_wheels.py`
+- The site reads the API URL from the `API_URL` env var (defaults to the deployed stack)
+
 ## Data notes
 
 - `lotto/interpreter.py` mirrors the app's `RemoteGameConfigInterpreter.swift`; keep them in sync.

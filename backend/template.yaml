@@ -1,0 +1,144 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Lottery Live USA backend - email login, PayPal memberships and the wheel generator.
+
+Parameters:
+  SiteUrl:
+    Type: String
+    Default: https://lotteryliveusa.com
+    Description: Public site URL (used in login links)
+  AllowedOrigin:
+    Type: String
+    Default: https://lotteryliveusa.com
+    Description: Site origin allowed to call the API (CORS)
+  MailFrom:
+    Type: String
+    Default: Lottery Live USA <login@lotteryliveusa.com>
+    Description: Sender for login emails (domain must be verified in SES)
+  SessionSecret:
+    Type: String
+    NoEcho: true
+    Description: Random secret used to sign login sessions. Changing it logs everyone out.
+  PaypalClientId:
+    Type: String
+    Default: ''
+    Description: PayPal REST app client id (public)
+  PaypalClientSecret:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: PayPal REST app secret (server only)
+  PaypalApiBase:
+    Type: String
+    Default: https://api-m.sandbox.paypal.com
+    Description: PayPal API base (sandbox until launch; live is https://api-m.paypal.com)
+  PaypalWebhookId:
+    Type: String
+    Default: ''
+    Description: PayPal webhook id used to verify webhook signatures
+  PaypalPlanGoldMonthly:
+    Type: String
+    Default: ''
+  PaypalPlanGoldYearly:
+    Type: String
+    Default: ''
+  PaypalPlanPlatinumMonthly:
+    Type: String
+    Default: ''
+  PaypalPlanPlatinumYearly:
+    Type: String
+    Default: ''
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    Timeout: 29
+    MemorySize: 1024
+
+Resources:
+  LotteryHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+          - http://localhost:8765
+        AllowHeaders: [content-type, authorization]
+        AllowMethods: [GET, POST, OPTIONS]
+        MaxAge: 600
+
+  # Members: tier, PayPal subscription and session version, keyed by lowercase email.
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: email
+          AttributeType: S
+      KeySchema:
+        - AttributeName: email
+          KeyType: HASH
+
+  # One-time login link hashes and per-email rate limits; removed by TTL.
+  LoginTokensTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: tokenHash
+          AttributeType: S
+      KeySchema:
+        - AttributeName: tokenHash
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/api/
+      Handler: index.handler
+      Environment:
+        Variables:
+          SITE_URL: !Ref SiteUrl
+          MAIL_FROM: !Ref MailFrom
+          SESSION_SECRET: !Ref SessionSecret
+          USERS_TABLE: !Ref UsersTable
+          TOKENS_TABLE: !Ref LoginTokensTable
+          PAYPAL_CLIENT_ID: !Ref PaypalClientId
+          PAYPAL_CLIENT_SECRET: !Ref PaypalClientSecret
+          PAYPAL_API_BASE: !Ref PaypalApiBase
+          PAYPAL_WEBHOOK_ID: !Ref PaypalWebhookId
+          PAYPAL_PLAN_GOLD_MONTHLY: !Ref PaypalPlanGoldMonthly
+          PAYPAL_PLAN_GOLD_YEARLY: !Ref PaypalPlanGoldYearly
+          PAYPAL_PLAN_PLATINUM_MONTHLY: !Ref PaypalPlanPlatinumMonthly
+          PAYPAL_PLAN_PLATINUM_YEARLY: !Ref PaypalPlanPlatinumYearly
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref LoginTokensTable
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: '*'
+      Events:
+        Config: { Type: HttpApi, Properties: { ApiId: !Ref LotteryHttpApi, Path: /config, Method: GET } }
+        AuthRequest: { Type: HttpApi, Properties: { ApiId: !Ref LotteryHttpApi, Path: /auth/request, Method: POST } }
+        AuthVerify: { Type: HttpApi, Properties: { ApiId: !Ref LotteryHttpApi, Path: /auth/verify, Method: POST } }
+        AuthLogoutAll: { Type: HttpApi, Properties: { ApiId: !Ref LotteryHttpApi, Path: /auth/logout-all, Method: POST } }
+        Me: { Type: HttpApi, Properties: { ApiId: !Ref LotteryHttpApi, Path: /me, Method: GET } }
+        PaypalActivate: { Type: HttpApi, Properties: { ApiId: !Ref LotteryHttpApi, Path: /paypal/activate, Method: POST } }
+        PaypalCancel: { Type: HttpApi, Properties: { ApiId: !Ref LotteryHttpApi, Path: /paypal/cancel, Method: POST } }
+        PaypalWebhook: { Type: HttpApi, Properties: { ApiId: !Ref LotteryHttpApi, Path: /paypal/webhook, Method: POST } }
+        WheelOptions: { Type: HttpApi, Properties: { ApiId: !Ref LotteryHttpApi, Path: /wheel/options, Method: GET } }
+        Wheel: { Type: HttpApi, Properties: { ApiId: !Ref LotteryHttpApi, Path: /wheel, Method: POST } }
+
+Outputs:
+  ApiUrl:
+    Description: API base URL (set as the site's API_URL repository variable)
+    Value: !Sub https://${LotteryHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  UsersTableName:
+    Value: !Ref UsersTable

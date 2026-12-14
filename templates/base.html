@@ -32,9 +32,18 @@
         </div>
       </details>
       <a href="{{ url('/jackpots/') }}">Jackpots</a>
-      <a href="{{ url('/check-numbers/') }}">Check Numbers</a>
-      <a href="{{ url('/quick-picks/') }}">Quick Picks</a>
-      <a href="{{ url('/draw-times/') }}">Draw Times</a>
+      <details class="states-menu tools-menu">
+        <summary>Tools</summary>
+        <div class="tools-list">
+          <a href="{{ url('/lottery-wheels/') }}">Lottery Wheels</a>
+          <a href="{{ url('/pick-3-pick-4-wheels/') }}">Pick 3 / Pick 4 Wheels</a>
+          <a href="{{ url('/check-numbers/') }}">Check Numbers</a>
+          <a href="{{ url('/quick-picks/') }}">Quick Picks</a>
+          <a href="{{ url('/draw-times/') }}">Draw Times</a>
+        </div>
+      </details>
+      <a href="{{ url('/pricing/') }}">Pricing</a>
+      <a href="{{ url('/account/') }}" data-account-link>Log in</a>
       <a class="nav-app" href="{{ app_store_url }}" rel="noopener">Get the App</a>
     </nav>
   </div>
@@ -59,14 +68,21 @@
       <a href="{{ url('/jackpots/') }}">Jackpots</a>
       <a href="{{ url('/where-to-play/') }}">Where to Play</a>
       <a href="{{ url('/draw-times/') }}">Draw Times</a>
+      <a href="{{ url('/lottery-wheels/') }}">Lottery Wheels</a>
+      <a href="{{ url('/pricing/') }}">Pricing</a>
       <a href="{{ url('/about/') }}">About &amp; Disclaimer</a>
-      <a href="{{ privacy_url }}" rel="noopener">Privacy</a>
-      <a href="{{ terms_url }}" rel="noopener">Terms</a>
+      <a href="{{ url('/terms/') }}">Terms of Service</a>
+      <a href="{{ url('/privacy/') }}">Privacy Policy</a>
+      <a href="{{ url('/refund-policy/') }}">Refund Policy</a>
+      <a href="{{ url('/contact/') }}">Contact</a>
     </nav>
     <p class="disclaimer"><strong>Please note:</strong> Results shown here are unofficial. Always confirm winning numbers and prize amounts with the official lottery in your state before discarding or claiming a ticket. Lottery Live USA is an independent results service and is not endorsed by, affiliated with, or approved by any state or multi-state lottery. All trademarks belong to their respective owners. Must be 18+ (19+ in some states, 21+ in Arizona, Iowa and Louisiana) to play. If you or someone you know has a gambling problem, call 1-800-GAMBLER.</p>
     <p class="updated">{% if last_updated %}Latest draw in data: {{ last_updated.strftime('%b %-d, %Y') }} · {% endif %}Page generated {{ build_time.strftime('%b %-d, %Y %H:%M') }} UTC</p>
   </div>
 </footer>
+<script>window.LLU={api:{{ api_url|tojson }},pricing:{{ url('/pricing/')|tojson }},account:{{ url('/account/')|tojson }}};</script>
 <script src="{{ url('/static/js/site.js') }}?v={{ asset_version }}" defer></script>
+<script src="{{ url('/static/js/member.js') }}?v={{ asset_version }}" defer></script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

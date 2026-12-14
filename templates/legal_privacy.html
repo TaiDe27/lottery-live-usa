@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Privacy Policy – Lottery Live USA{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Privacy Policy', '/privacy/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap"><h1>Privacy Policy</h1><p class="lede">Last updated December 14, 2026</p></div></section>
+<div class="wrap prose narrow"><section class="block">
+<p>{% include "_legal_seller.html" %} This policy explains what personal data we collect on lotteryliveusa.com and how we use it.</p>
+<h2>What we collect</h2>
+<ul class="facts">
+  <li><strong>Email address</strong> — when you create an account or log in, so we can send login links and identify your membership.</li>
+  <li><strong>Membership records</strong> — your plan, PayPal subscription ID, subscription status and billing dates. We never receive or store your card or bank details; PayPal handles payment.</li>
+  <li><strong>Tool requests</strong> — numbers you submit to the wheel generator are processed to build your wheel and are not stored.</li>
+  <li><strong>Technical data</strong> — our hosting providers (GitHub Pages and Amazon Web Services) process IP addresses and standard request logs to deliver and secure the Service.</li>
+</ul>
+<p>We don't sell your personal data, don't show ads and don't use advertising trackers. Your login is kept in your browser's local storage.</p>
+<h2>How we use it</h2>
+<p>To provide the Service and your membership, send login links and essential account emails, prevent abuse, and meet legal obligations. Legal bases (where applicable): performance of our contract with you, our legitimate interest in securing the Service, and legal obligations.</p>
+<h2>Service providers</h2>
+<p>PayPal (payments), Amazon Web Services (servers, database and email delivery) and GitHub (website hosting). They process data on our behalf or, for PayPal, as an independent controller under their own privacy policies. Data may be processed in the United States and Australia.</p>
+<h2>Retention</h2>
+<p>Account and membership records are kept while your account exists and for as long as needed for tax and accounting records. Login links expire after 20 minutes and are deleted automatically.</p>
+<h2>Your rights</h2>
+<p>You can ask to access, correct or delete your data, or object to its use, by emailing <a href="mailto:{{ support_email }}">{{ support_email }}</a>. Deleting your account doesn't cancel a PayPal subscription automatically — cancel it first from your account page. Depending on where you live (for example California or the EU/UK), you may have additional rights, including complaining to a data protection authority.</p>
+<h2>Children</h2>
+<p>The Service is for adults 18 and over and isn't directed at children.</p>
+<h2>Changes</h2>
+<p>We'll post any changes here with a new date. Contact: <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>
+</section></div>
+{% endblock %}

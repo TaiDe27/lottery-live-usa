@@ -7,3 +7,10 @@
 - `lotto/interpreter.py` and `static/js/site.js` (match/quickPick) are ports of the iOS app's
   RemoteGameConfigInterpreter / NumberMatchingService / QuickPickGenerator — keep behavior identical.
 - Never display `payoutNote` from config.json: it holds internal data-verification notes.
+- Backend (AWS SAM, ap-southeast-2, stack `lottery-live-usa`): `backend/deploy.sh` (reads secrets from the
+  git-ignored `backend/.secrets.env`). Test: `node --test backend/tests/wheel.test.js`.
+- Abbreviated wheel tables: `python3 backend/scripts/build_wheels.py` (~12 min) regenerates
+  `backend/src/api/wheels-data.json`; every table is exhaustively verified before writing.
+- PayPal plans + webhook: `backend/scripts/setup-paypal.sh sandbox|live` (prompts for credentials).
+- Paid features are enforced only in `backend/src/api/wheel.js` (server side); the browser just shows lock labels.
+- Paddle rejected the domain (lottery = gambling category); payments use PayPal subscriptions instead.

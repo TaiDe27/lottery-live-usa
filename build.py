@@ -25,6 +25,31 @@ APP_STORE_URL = "https://apps.apple.com/us/app/lotto-results-and-scanner/id68274
 PRIVACY_URL = "https://taide27.github.io/Lotto-Privacy/"
 TERMS_URL = "https://taide27.github.io/Lotto-Terms/"
 DEFAULT_SITE_URL = "https://taide27.github.io/lottery-live-usa"
+DEFAULT_API_URL = "https://0q5fratrp6.execute-api.ap-southeast-2.amazonaws.com"
+SUPPORT_EMAIL = "tktksupport@gmail.com"
+PRICES = {"gold": {"month": 4.95, "year": 44.55}, "platinum": {"month": 7.95, "year": 71.55}}
+
+
+def wheel_games(site: Site) -> dict:
+    """Games the wheel tools support: unique-number lotto games and positional digit games."""
+    lotto, digits = [], []
+    featured = ["powerball", "mega-millions", "lotto-america", "millionaire-for-life", "powerball-double-play", "2by2"]
+    rank = lambda g: (not g["is_multistate"], featured.index(g["id"]) if g["id"] in featured else 99, g["display_name"])
+    for g in sorted(site.games.values(), key=rank):
+        p = g["pick"]
+        if not p or g["shape"] != "numeric":
+            continue
+        group = "Multi-state" if g["is_multistate"] else (g["home_state"] or {}).get("name", "")
+        base = {"id": g["id"], "name": g["display_name"], "group": group, "price": float(p.get("price") or 0), "path": g["path"]}
+        if p.get("mainMustBeUnique", True) and g["match_kind"] in ("combinationMatch", "bullseyeMatch") and 4 <= p["mainCount"] <= 7:
+            lotto.append({**base, "k": p["mainCount"], "lo": p["mainRangeLower"], "hi": p["mainRangeUpper"],
+                          "special": [p["specialRangeLower"], p["specialRangeUpper"]] if p.get("specialCount") and p.get("specialRangeLower") is not None else None,
+                          "specialName": p.get("specialName"),
+                          "history": [d["mainNumbers"] for d in g["drawings"][:30]]})
+        elif not p.get("mainMustBeUnique", True) and g["match_kind"].startswith("positionalDigits") and 2 <= p["mainCount"] <= 5 \
+                and p["mainRangeLower"] == 0 and p["mainRangeUpper"] == 9:
+            digits.append({**base, "digits": p["mainCount"], "history": [d["mainNumbers"] for d in g["drawings"][:30]]})
+    return {"lotto": lotto, "digits": digits}
 
 
 def game_payload(game: dict) -> dict:
@@ -58,6 +83,8 @@ class Builder:
             build_time=site.now, last_updated=site.last_updated(), courier_link=site.courier_link, money=format_money,
             asset_version=site.now.strftime("%Y%m%d%H%M"),
             google_site_verification=os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip(),
+            api_url=os.environ.get("API_URL", DEFAULT_API_URL).rstrip("/"), support_email=SUPPORT_EMAIL,
+            legal_name=os.environ.get("LEGAL_NAME", "").strip(), prices=PRICES,
         )
         self.env.globals["crumb_ld"] = lambda items: json.dumps({
             "@context": "https://schema.org", "@type": "BreadcrumbList",
@@ -100,6 +127,13 @@ class Builder:
         self.render("draw_times.html", "/draw-times/")
         self.render("where_to_play.html", "/where-to-play/", multistate=site.multistate_games())
         self.render("about.html", "/about/")
+        wg = wheel_games(site)
+        self.render("wheels.html", "/lottery-wheels/", wheel_games=wg["lotto"])
+        self.render("pick_wheels.html", "/pick-3-pick-4-wheels/", wheel_games=wg["digits"])
+        self.render("pricing.html", "/pricing/")
+        self.render("account.html", "/account/", sitemap=False)
+        for name in ("terms", "privacy", "refund-policy", "contact"):
+            self.render(f"legal_{name.replace('-', '_')}.html", f"/{name}/")
         self.render("404.html", "/404.html", sitemap=False)
         self.write_seo_files()
         print(f"Built {len(self.pages)} pages for {len(site.games)} games in {len(site.states)} jurisdictions -> {self.out}")

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Pricing – Lottery Live USA Gold &amp; Platinum Memberships{% endblock %}
+{% block description %}Lottery Live USA memberships: Free, Gold ($4.95/month) and Platinum ($7.95/month). Unlock key wheels, abbreviated wheels and advanced filters. Cancel anytime.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Pricing', '/pricing/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap"><h1>Memberships</h1><p class="lede">Results, checkers, quick picks and full wheels are free forever. Upgrade for key wheels, abbreviated wheels and filters.</p></div></section>
+<div class="wrap" id="pricing-app">
+  <div class="interval-toggle"><button type="button" class="on" data-interval="month">Monthly</button><button type="button" data-interval="year">Yearly <small>save 25%</small></button></div>
+  <div class="price-grid">
+    <div class="price-card">
+      <h2>Free</h2>
+      <div class="price"><b>$0</b></div>
+      <ul>
+        <li>Live results, jackpots and drawing times for every state</li>
+        <li>Number checker, quick picks, hot &amp; cold statistics</li>
+        <li>Full lottery wheels (up to 1,000 lines)</li>
+        <li>Pick 3 / Pick 4 positional wheels (straight, up to 1,000 lines)</li>
+      </ul>
+      <div class="current-plan muted">No sign-up needed</div>
+    </div>
+    <div class="price-card featured-gold">
+      <h2>Gold</h2>
+      <div class="price" data-price="month"><b>${{ '%.2f'|format(prices.gold.month) }}</b>/month</div>
+      <div class="price" data-price="year" hidden><b>${{ '%.2f'|format(prices.gold.year) }}</b>/year</div>
+      <ul>
+        <li>Everything in Free</li>
+        <li><strong>Key wheels</strong> — lock key numbers into every line</li>
+        <li><strong>Basic filters</strong> — sum, odd/even, high/low</li>
+        <li>Pick 3 / Pick 4 <strong>box play</strong> and basic filters</li>
+        <li>Up to 5,000 lines per wheel</li>
+      </ul>
+      <div data-buy="gold"></div>
+    </div>
+    <div class="price-card featured">
+      <h2>Platinum</h2>
+      <div class="price" data-price="month"><b>${{ '%.2f'|format(prices.platinum.month) }}</b>/month</div>
+      <div class="price" data-price="year" hidden><b>${{ '%.2f'|format(prices.platinum.year) }}</b>/year</div>
+      <ul>
+        <li>Everything in Gold</li>
+        <li><strong>Abbreviated wheels</strong> with proven guarantees (233 verified tables for 4-, 5- and 6-number games)</li>
+        <li><strong>Advanced filters</strong> — consecutive runs, spread, decades, repeats, past results</li>
+        <li>Pick 3 / Pick 4 pattern, spread and root-sum filters</li>
+      </ul>
+      <div data-buy="platinum"></div>
+    </div>
+  </div>
+  <div class="form-msg" data-msg></div>
+  <div class="note"><strong>Billing:</strong> subscriptions renew automatically through PayPal until you cancel. Cancel anytime from your <a href="{{ url('/account/') }}">account</a>; you keep access until the end of the period you've paid for. New subscriptions can be refunded within 7 days — see the <a href="{{ url('/refund-policy/') }}">refund policy</a>. Prices in US dollars.</div>
+  <p class="fine">Lottery Live USA sells software tools only. We don't sell lottery tickets, take wagers or award prizes, and no tool can change the odds of winning.</p>
+</div>
+{% endblock %}

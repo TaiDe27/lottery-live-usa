@@ -35,6 +35,7 @@ jobs:
         run: |
           python -m unittest discover -s tests
           node --test tests/site_js.test.mjs
+          node --test backend/tests/wheel.test.js
       - name: Build
         env:
           SITE_URL: ${{ vars.SITE_URL || 'https://taide27.github.io/lottery-live-usa' }}

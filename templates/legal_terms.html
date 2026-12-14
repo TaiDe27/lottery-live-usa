@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Terms of Service – Lottery Live USA{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Terms of Service', '/terms/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap"><h1>Terms of Service</h1><p class="lede">Last updated December 14, 2026</p></div></section>
+<div class="wrap prose narrow"><section class="block">
+<p>{% include "_legal_seller.html" %} These terms govern your use of lotteryliveusa.com and its memberships (the "Service"). By using the Service you agree to these terms. If you don't agree, don't use the Service.</p>
+<h2>1. What the Service is</h2>
+<p>The Service publishes US lottery results and statistics and provides software tools that organize numbers you choose (such as checkers, quick picks and lottery wheels). Results are unofficial and may contain errors or delays; always confirm with the official lottery. We do not sell lottery tickets, accept wagers, run contests or award prizes. No tool on the Service can predict results or improve the odds of winning, and nothing on the Service is financial advice.</p>
+<h2>2. Eligibility</h2>
+<p>You must be at least 18 years old and old enough to play the lottery where you live. You are responsible for complying with the laws of your location.</p>
+<h2>3. Accounts</h2>
+<p>You log in with a link sent to your email. Keep access to your email secure; you are responsible for activity on your account. We may suspend accounts that break these terms.</p>
+<h2>4. Memberships and billing</h2>
+<p>Gold and Platinum memberships are subscriptions billed in advance, monthly or yearly, through PayPal, and renew automatically until cancelled. You can cancel anytime from your account page or your PayPal account; cancellation stops future renewals and you keep access until the end of the paid period. Refunds are described in our <a href="{{ url('/refund-policy/') }}">Refund Policy</a>. We may change prices for future billing periods with at least 30 days' notice by email. Payments are processed by PayPal under PayPal's own terms.</p>
+<h2>5. Acceptable use</h2>
+<p>You agree not to: use the Service unlawfully; commit fraud or send spam; infringe others' intellectual property; scrape, crawl or bulk-download the Service or its data; probe, attack or interfere with its security or operation (including malware or excessive automated requests); or resell or share access to paid features.</p>
+<h2>6. Intellectual property</h2>
+<p>We own the Service, its software, design and content (excluding lottery results and trademarks of their respective owners). You may use the Service and the lines you generate for your personal, non-commercial play.</p>
+<h2>7. No warranty</h2>
+<p>The Service is provided "as is" and "as available" without warranties of any kind, including accuracy, availability or fitness for a particular purpose. We don't guarantee the Service will be uninterrupted or error-free.</p>
+<h2>8. Limitation of liability</h2>
+<p>To the maximum extent permitted by law, we are not liable for indirect, incidental or consequential damages, lost winnings, lost tickets or reliance on unofficial results. Our total liability for any claim is limited to the amount you paid us in the 12 months before the claim.</p>
+<h2>9. Changes and termination</h2>
+<p>We may update these terms; material changes will be posted here with a new date and, for members, sent by email. You may stop using the Service at any time. We may suspend or end the Service or your access if you break these terms or if required by law.</p>
+<h2>10. Contact</h2>
+<p>Questions about these terms: <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>
+</section></div>
+{% endblock %}

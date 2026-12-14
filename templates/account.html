@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Your account – Lottery Live USA{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap"><h1>Your account</h1></div></section>
+<div class="wrap narrow" id="account-app">
+  <div data-view="loading" class="tool-panel"><p>Logging you in…</p></div>
+  <div data-view="login" class="tool-panel" hidden>
+    <h2>Log in or create an account</h2>
+    <p>Enter your email and we'll send you a one-time login link. No password needed.</p>
+    <form data-login-form class="login-form">
+      <input type="email" name="email" required autocomplete="email" placeholder="you@example.com">
+      <button type="submit" class="btn">Email me a login link</button>
+    </form>
+  </div>
+  <div data-view="member" class="tool-panel" hidden>
+    <p class="fine">Logged in as</p>
+    <h2 data-email></h2>
+    <p>Membership: <b data-tier></b></p>
+    <p data-plan class="plan-line"></p>
+    <div class="account-actions">
+      <a class="btn" href="{{ url('/pricing/') }}">Change plan</a>
+      <button type="button" class="btn btn-light" data-cancel hidden>Cancel subscription</button>
+      <button type="button" class="btn btn-light" data-logout>Log out</button>
+      <button type="button" class="link-btn" data-logout-all>Log out on all devices</button>
+    </div>
+    <p class="fine">Need a refund or help with billing? Email <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>
+  </div>
+  <div class="form-msg" data-msg></div>
+</div>
+{% endblock %}

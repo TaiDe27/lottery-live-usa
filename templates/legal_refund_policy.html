@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Refund Policy – Lottery Live USA{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Refund Policy', '/refund-policy/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap"><h1>Refund &amp; Cancellation Policy</h1><p class="lede">Last updated December 14, 2026</p></div></section>
+<div class="wrap prose narrow"><section class="block">
+<h2>7-day refund on new subscriptions</h2>
+<p>If you're not happy with a new Gold or Platinum subscription, email <a href="mailto:{{ support_email }}">{{ support_email }}</a> within <strong>7 days of your first payment</strong> with the email address on your account, and we'll refund that payment in full to your PayPal account. Your membership ends when the refund is issued.</p>
+<h2>Renewals</h2>
+<p>Renewal payments are not refundable, except where required by law or if you were charged in error. Cancel before your renewal date to avoid the next charge.</p>
+<h2>How to cancel</h2>
+<p>Cancel anytime from your <a href="{{ url('/account/') }}">account page</a> or from your PayPal account (Settings → Payments → Automatic payments). Cancelling stops future renewals; you keep paid features until the end of the period you've already paid for.</p>
+<h2>Plan changes</h2>
+<p>If you switch plans, your previous subscription is cancelled automatically so you aren't billed twice. If the old plan was charged within the last 7 days, contact us and we'll refund it.</p>
+<h2>Processing</h2>
+<p>Approved refunds are issued through PayPal within 5 business days; PayPal or your bank may take a few more days to show it. Questions: <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>
+</section></div>
+{% endblock %}

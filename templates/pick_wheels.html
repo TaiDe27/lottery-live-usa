@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Pick 3 &amp; Pick 4 Wheel Generator – Positional Wheels &amp; Filters{% endblock %}
+{% block description %}Free Pick 3 and Pick 4 positional wheel generator. Choose digits for each position, play straight or box, filter by sum, odd/even, pattern and more, and see exactly how much of the game you cover.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Pick 3 / Pick 4 wheels', '/pick-3-pick-4-wheels/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>Pick 3 &amp; Pick 4 wheel generator</h1>
+  <p class="lede">Choose the digits you like for each position and get every combination — then narrow them down with filters and see exactly what share of all results you cover.</p>
+</div></section>
+<div class="wrap" id="digit-wheel-app">
+  <div class="tool-panel">
+    <div class="step"><label class="big-label">1. Game</label>{% include "_wheel_select.html" %}<p class="fine"><span data-rules></span> · <a data-game-link href="#">Latest results</a></p></div>
+    <div class="step">
+      <div class="step-head"><label class="big-label">2. Digits for each position</label><button type="button" class="link-btn" data-all>Select all</button><button type="button" class="link-btn" data-clear>Clear</button></div>
+      <div data-positions></div>
+      <p class="fine">Free: up to 1,000 straight lines. Box play and filters need a membership.</p>
+    </div>
+    <details class="step filters" open>
+      <summary class="big-label">3. Play type &amp; filters (optional)</summary>
+      <div class="filter-grid">
+        <div class="filter-group"><h4>Basic <em class="tier gold">Gold</em></h4>
+          <label><input type="checkbox" data-filter="box"> Box play (any order — duplicates in other orders removed)</label>
+          <label>Sum <input type="number" data-filter="sumMin" placeholder="min"> – <input type="number" data-filter="sumMax" placeholder="max"></label>
+          <label>Odd digits <input type="number" data-filter="oddMin" placeholder="min"> – <input type="number" data-filter="oddMax" placeholder="max"></label>
+          <label>High digits (5–9) <input type="number" data-filter="highMin" placeholder="min"> – <input type="number" data-filter="highMax" placeholder="max"></label>
+        </div>
+        <div class="filter-group"><h4>Advanced <em class="tier platinum">Platinum</em></h4>
+          <div class="check-list" data-patterns></div>
+          <label>Spread (high − low) <input type="number" data-filter="spreadMin" placeholder="min"> – <input type="number" data-filter="spreadMax" placeholder="max"></label>
+          <div class="check-list roots"><span>Root sum:</span>{% for r in range(10) %}<label><input type="checkbox" value="{{ r }}" data-root> {{ r }}</label>{% endfor %}</div>
+          <label><input type="checkbox" data-filter="excludePast"> Exclude results drawn in the last 30 draws</label>
+        </div>
+      </div>
+    </details>
+    <button type="button" class="btn btn-big" data-generate>Generate wheel</button>
+    <div class="in-error" data-err></div>
+  </div>
+  <section class="block" data-out></section>
+  <section class="block prose">
+    <h2>About Pick 3 and Pick 4 wheels</h2>
+    <p>Pick games pay only when all digits match (straight in exact order, box in any order), so there's no way to "guarantee" a smaller prize with fewer lines the way lotto wheels do. A positional wheel simply lists every combination of the digits you choose for each position; filters then remove combinations to lower the cost.</p>
+    <div class="note"><strong>Plain math:</strong> if you play 24 straight lines in Pick 3, you cover 24 of the 1,000 possible results — a 2.4% chance of a straight win, no matter which 24 you choose. Filters lower cost and coverage together.</div>
+  </section>
+</div>
+<script type="application/json" id="wheel-games">{{ wheel_games|tojson_compact|replace('</', '<\\/')|safe }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url('/static/js/wheels.js') }}?v={{ asset_version }}" defer></script>{% endblock %}

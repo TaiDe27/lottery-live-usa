@@ -1,0 +1,8 @@
+<select data-game class="big-select">
+  {% set ns = namespace(group=None) %}
+  {% for g in wheel_games %}
+    {% if g.group != ns.group %}{% if ns.group is not none %}</optgroup>{% endif %}<optgroup label="{{ g.group }}">{% set ns.group = g.group %}{% endif %}
+    <option value="{{ g.id }}">{{ g.name }}</option>
+  {% endfor %}
+  {% if ns.group is not none %}</optgroup>{% endif %}
+</select>
