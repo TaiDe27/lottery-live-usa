@@ -44,6 +44,12 @@ e.g. `https://lotteryliveusa.com`. The build then writes a `CNAME` file automati
 domain's DNS at GitHub Pages (A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`,
 `185.199.111.153`, or a `CNAME` for `www` → `taide27.github.io`) before setting the variable.
 
+### Google Search Console
+
+Set the repository variable `GOOGLE_SITE_VERIFICATION` to the `content` value of the
+"HTML tag" verification method; the home page then carries the
+`<meta name="google-site-verification">` tag. Keep the variable after verifying — Google rechecks it.
+
 ## Data notes
 
 - `lotto/interpreter.py` mirrors the app's `RemoteGameConfigInterpreter.swift`; keep them in sync.

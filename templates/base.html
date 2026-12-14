@@ -12,6 +12,7 @@
 <meta property="og:description" content="{{ self.description() }}">
 <meta property="og:url" content="{{ abs_url(path) }}">
 <meta name="apple-itunes-app" content="app-id=6827471850">
+{% if google_site_verification and path == '/' %}<meta name="google-site-verification" content="{{ google_site_verification }}">{% endif %}
 <link rel="stylesheet" href="{{ url('/static/css/site.css') }}?v={{ asset_version }}">
 <link rel="icon" href="{{ url('/static/favicon.svg') }}" type="image/svg+xml">
 {% block head %}{% endblock %}

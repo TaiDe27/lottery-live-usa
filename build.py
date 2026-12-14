@@ -57,6 +57,7 @@ class Builder:
             app_store_url=APP_STORE_URL, privacy_url=PRIVACY_URL, terms_url=TERMS_URL, us_zones=US_ZONES,
             build_time=site.now, last_updated=site.last_updated(), courier_link=site.courier_link, money=format_money,
             asset_version=site.now.strftime("%Y%m%d%H%M"),
+            google_site_verification=os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip(),
         )
         self.env.globals["crumb_ld"] = lambda items: json.dumps({
             "@context": "https://schema.org", "@type": "BreadcrumbList",
