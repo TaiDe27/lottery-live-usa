@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Lottery Live USA – Live Lottery Results &amp; Winning Numbers for Every State{% endblock %}
+{% block content %}
+<section class="hero hero-home"><div class="wrap">
+  <h1>Live US lottery results</h1>
+  <p class="lede">Winning numbers, jackpots and drawing times for Powerball, Mega Millions and {{ site.games|length }} games across {{ site.states|length }} state and territory lotteries.</p>
+</div></section>
+<div class="wrap">
+  <div class="big-two">
+  {% for gid in ['powerball', 'mega-millions'] if gid in site.games %}{% set g = site.games[gid] %}
+    <div class="result-card">
+      <div class="rc-main">
+        <h2><a href="{{ url(g.path) }}">{{ g.name }}</a></h2>
+        <div class="rc-label">{{ g.latest.drawDate.strftime('%A, %b %-d, %Y') }}</div>
+        {{ m.balls(g, g.latest, 'lg') }}
+        {{ m.jackpot_line(g) }}
+      </div>
+      {{ m.countdown(g) }}
+    </div>
+  {% endfor %}
+  </div>
+
+  <section class="block">
+    <h2>Find your state lottery</h2>
+    <div class="state-grid">{% for s in site.states %}<a href="{{ url('/' ~ s.slug ~ '/') }}"><b>{{ s.code }}</b>{{ s.name }}</a>{% endfor %}</div>
+  </section>
+
+  <section class="block">
+    <h2>Biggest jackpots right now</h2>
+    <ol class="jackpot-list">{% for g in jackpots %}<li><a href="{{ url(g.path) }}">{{ g.display_name }}</a><b>{{ g.jackpot.text }}</b></li>{% endfor %}</ol>
+    <p><a class="more" href="{{ url('/jackpots/') }}">All jackpots →</a></p>
+  </section>
+
+  <section class="block">
+    <h2>Multi-state games</h2>
+    <div class="card-grid">{% for g in multistate %}{{ m.game_card(g) }}{% endfor %}</div>
+  </section>
+
+  <section class="block tools-row">
+    <a class="tool-card" href="{{ url('/check-numbers/') }}"><h3>Check your numbers</h3><p>Compare your ticket against the last 100 draws of any game.</p></a>
+    <a class="tool-card" href="{{ url('/quick-picks/') }}"><h3>Quick pick generator</h3><p>Random numbers that follow each game's official rules.</p></a>
+    <a class="tool-card" href="{{ url('/draw-times/') }}"><h3>Drawing times</h3><p>When every game is drawn, with live countdowns.</p></a>
+  </section>
+</div>
+{% endblock %}

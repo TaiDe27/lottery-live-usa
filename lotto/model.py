@@ -1,0 +1,283 @@
+"""Loads Lotto-Live-Data configs + scraped results into the site model used by the templates."""
+from __future__ import annotations
+
+import json
+import re
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from .interpreter import make_drawings
+
+CDN_PREFIX = "https://cdn.jsdelivr.net/gh/TaiDe27/Lotto-Live-Data@main/"
+COURIER_NAMES = {"jackpocket": "Jackpocket", "lottocom": "Lotto.com", "jackpotcom": "Jackpot.com"}
+COURIER_HOMES = {"jackpocket": "https://jackpocket.com", "lottocom": "https://lotto.com", "jackpotcom": "https://jackpot.com"}
+TYPE_ORDER = {"multiStateJackpot": 0, "inStateJackpot": 1, "dailyNumbers": 2, "dailyDerby": 3, "other": 4}
+# Matching kinds the browser-side checker (static/js/site.js) implements; anything else links to the app.
+CHECKER_KINDS = {"combinationMatch", "positionalDigits", "positionalDigitsWithAddOn", "membershipPick", "bullseyeMatch"}
+# Same per-game quirks as the app's `Game` computed properties (LottoTracker/Models/Game.swift).
+SPECIAL_POOL_PRINTED_FIRST = {"2by2"}
+SPECIAL_COLOR_BY_ID = {"millionaire-for-life": "green", "lotto-america": "blue", "il-lotto": "orange"}
+TZ_ABBR = {"America/New_York": "ET", "America/Chicago": "CT", "America/Denver": "MT", "America/Phoenix": "MST",
+           "America/Los_Angeles": "PT", "America/Puerto_Rico": "AST"}
+# Upstream scraper bugs corrected on the website only (fix at the source in Lotto-Live-Data, then remove):
+# ga-fantasy5's galottery.com feed reports money in cents (12500000 = $125,000).
+MONEY_SCALE = {"ga-fantasy5": Decimal("0.01")}
+MONEY_FIELDS = ("jackpot", "cashValue", "nextJackpot", "nextCashValue")
+US_ZONES = [("Eastern (ET)", "America/New_York"), ("Central (CT)", "America/Chicago"), ("Mountain (MT)", "America/Denver"),
+            ("Arizona (MST)", "America/Phoenix"), ("Pacific (PT)", "America/Los_Angeles"),
+            ("Alaska (AKT)", "America/Anchorage"), ("Hawaii (HT)", "Pacific/Honolulu")]
+
+
+def slugify(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower().replace("&", "")).strip("-")
+
+
+def format_money(amount) -> str | None:
+    if amount is None:
+        return None
+    value = Decimal(amount)
+    if value >= 1_000_000_000:
+        return f"${(value / 1_000_000_000).normalize():f} Billion"
+    if value >= 1_000_000:
+        return f"${float(value / 1_000_000):,.2f}".rstrip("0").rstrip(".") + " Million"
+    if value == value.to_integral_value():
+        return f"${int(value):,}"
+    return f"${value:,.2f}"
+
+
+def format_odds(odds: str | None) -> str | None:
+    if not odds:
+        return None
+    text = odds.strip()
+    if text[:1].isdigit():
+        number = text.replace(",", "")
+        try:
+            value = float(number)
+            text = f"{value:,.2f}".rstrip("0").rstrip(".")
+        except ValueError:
+            pass
+        return f"1 in {text}"
+    return text
+
+
+class Site:
+    def __init__(self, data_dir: Path, states_file: Path, now: datetime | None = None, history_limit: int = 100):
+        self.now = now or datetime.now(timezone.utc)
+        self.data_dir = data_dir
+        state_meta = {s["code"]: s for s in json.loads(states_file.read_text())}
+        self.states: list[dict] = []
+        self.games: dict[str, dict] = {}
+        config_paths = sorted(data_dir.glob("data/*/config.json"))
+        configs = [(p.parent.name, json.loads(p.read_text())) for p in config_paths]
+        game_states: dict[str, list[str]] = {}
+        for _, cfg in configs:
+            for g in cfg["games"]:
+                game_states.setdefault(g["id"], []).append(cfg["stateCode"])
+        slug_by_code = {cfg["stateCode"]: slug for slug, cfg in configs}
+
+        for slug, cfg in configs:
+            code = cfg["stateCode"]
+            meta = state_meta.get(code, {})
+            state = {"code": code, "slug": slug, "name": meta.get("name", code),
+                     "courier": cfg.get("routedCourierPlatform") or "none", "game_ids": []}
+            self.states.append(state)
+            for raw in cfg["games"]:
+                gid = raw["id"]
+                state["game_ids"].append(gid)
+                if gid in self.games:
+                    continue
+                game = self._build_game(raw, game_states[gid], slug_by_code, history_limit)
+                if game:
+                    self.games[gid] = game
+            state["game_ids"] = [g for g in state["game_ids"] if g in self.games]
+            state["game_ids"].sort(key=lambda g: (TYPE_ORDER.get(self.games[g]["type"], 9), self.games[g]["name"]))
+        self.states.sort(key=lambda s: s["name"])
+        self.state_by_code = {s["code"]: s for s in self.states}
+        for game in self.games.values():
+            game["states"] = sorted((self.state_by_code[c] for c in game["state_codes"] if c in self.state_by_code),
+                                    key=lambda s: s["name"])
+            home = self.state_by_code.get(game["home_state_code"]) if game["home_state_code"] else None
+            game["home_state"] = home
+            game["display_name"] = game["name"] if game["is_multistate"] or not home else f"{home['name']} {game['name']}"
+
+    # MARK: - Game assembly
+
+    def _build_game(self, raw: dict, state_codes: list[str], slug_by_code: dict, history_limit: int) -> dict | None:
+        rule = raw["liveMapping"]
+        rel = rule["sourceURL"].replace(CDN_PREFIX, "")
+        source = self.data_dir / rel
+        if not source.exists():
+            return None
+        try:
+            entries = json.loads(source.read_text())
+        except json.JSONDecodeError:
+            return None
+        drawings = make_drawings(entries if isinstance(entries, list) else [], rule)[:history_limit]
+        if not drawings:
+            return None
+        scale = MONEY_SCALE.get(raw["id"])
+        if scale:
+            for d in drawings:
+                for key in MONEY_FIELDS:
+                    if d.get(key) is not None:
+                        d[key] = d[key] * scale
+        is_multistate = rel.startswith("data/multistate/")
+        home_code = None if is_multistate else (raw.get("stateCodes") or state_codes)[0]
+        if home_code not in slug_by_code and not is_multistate:
+            home_code = state_codes[0]
+        slug = slugify(raw["name"])
+        path = f"/{slug}/" if is_multistate else f"/{slug_by_code[home_code]}/{slug}/"
+        pick = raw.get("pickRule")
+        kind = (raw.get("matchRule") or {}).get("kind") or ("teamMatch" if rule["shape"] == "teamPick" else "combinationMatch")
+        tz = rule["drawDate"]["timeZoneIdentifier"]
+        game = {
+            "id": raw["id"], "name": raw["name"], "slug": slug, "path": path, "type": raw["type"],
+            "is_multistate": is_multistate or len(set(state_codes)) > 1,
+            "home_state_code": home_code, "state_codes": sorted(set(state_codes)),
+            "shape": rule["shape"], "pick": pick, "match_kind": kind, "match_rule": raw.get("matchRule"),
+            "payout": raw.get("payoutTable") or [], "draw_schedule": raw.get("drawSchedule") or "",
+            "jackpot_description": raw.get("jackpotDescription"), "overall_odds": raw.get("overallOddsText"),
+            "power_play": raw.get("powerPlay"), "multiplier_label": raw.get("multiplierLabel"),
+            "buy_urls": raw.get("buyTicketBaseURLs") or {}, "tz": tz, "tz_abbr": TZ_ABBR.get(tz, ""),
+            "drawings": drawings, "latest": drawings[0],
+            "special_first": raw["id"] in SPECIAL_POOL_PRINTED_FIRST,
+            "special_color": self._special_color(raw),
+            # Needs a payout table to decide wins; digit games without a positional rule can't be checked.
+            "checker_supported": kind in CHECKER_KINDS and bool(pick) and (bool(raw.get("payoutTable")) or kind == "membershipPick")
+            and not (kind == "combinationMatch" and pick and pick.get("mainMustBeUnique") is False),
+            "quickpick_supported": bool(pick) and kind not in {"cardMatch", "dateFieldsMatch", "caribbeanNumbersMatch"},
+        }
+        game["upcoming"] = self._upcoming_draws(game)
+        game["draw_time_local"] = drawings[0]["drawDate"].strftime("%-I:%M %p")
+        game["draw_days"] = self._draw_days(drawings)
+        game["jackpot"] = self._current_jackpot(game)
+        game["fixed_top_prize"] = self._fixed_top_prize(game)
+        game["payout_rows"] = self._payout_rows(game)
+        game["stats"] = self._stats(game)
+        return game
+
+    @staticmethod
+    def _special_color(raw: dict) -> str:
+        name = (raw.get("pickRule") or {}).get("specialName") or ""
+        if "Mega" in name:
+            return "gold"
+        return SPECIAL_COLOR_BY_ID.get(raw["id"], "red")
+
+    @staticmethod
+    def _draw_days(drawings: list[dict]) -> list[str]:
+        recent = drawings[:40]
+        days = sorted({d["drawDate"].weekday() for d in recent})
+        names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        if len(days) == 7:
+            return ["Daily"]
+        return [names[d] for d in days]
+
+    def _upcoming_draws(self, game: dict, count: int = 12) -> list[datetime]:
+        """Next draw times, inferred from the weekdays + local time of the most recent real draws."""
+        drawings = game["drawings"]
+        latest = drawings[0]["drawDate"]
+        weekdays = {d["drawDate"].weekday() for d in drawings[:40]}
+        tz = ZoneInfo(game["tz"])
+        hits: list[datetime] = []
+        explicit = drawings[0].get("nextDrawDate")
+        if explicit and explicit > self.now:
+            hits.append(explicit)
+        day = max(latest, self.now.astimezone(tz)).date()
+        for _ in range(60):
+            if len(hits) >= count:
+                break
+            if day.weekday() in weekdays:
+                candidate = datetime(day.year, day.month, day.day, latest.hour, latest.minute, tzinfo=tz)
+                if candidate > self.now and candidate > latest and all(abs((candidate - h).total_seconds()) > 60 for h in hits):
+                    hits.append(candidate)
+            day += timedelta(days=1)
+        return sorted(hits)[:count]
+
+    @staticmethod
+    def _current_jackpot(game: dict) -> dict | None:
+        latest = game["latest"]
+        amount = latest.get("nextJackpot") or latest.get("jackpot")
+        if not amount or amount <= 0:
+            return None
+        cash = latest.get("nextCashValue") if latest.get("nextJackpot") else latest.get("cashValue")
+        return {"amount": amount, "text": format_money(amount), "cash_text": format_money(cash) if cash else None}
+
+    @staticmethod
+    def _fixed_top_prize(game: dict):
+        prizes = [Decimal(str(t["basePrize"])) for t in game["payout"] if t.get("basePrize") is not None]
+        straight = next((t for t in game["payout"] if t.get("tierKey") == "straight" and t.get("basePrize")), None)
+        if straight:
+            return format_money(Decimal(str(straight["basePrize"])))
+        return format_money(max(prizes)) if prizes else None
+
+    @staticmethod
+    def _payout_rows(game: dict) -> list[dict]:
+        rows = []
+        for t in game["payout"]:
+            if t.get("isJackpotTier"):
+                prize = game["jackpot"]["text"] if game.get("jackpot") else "Jackpot"
+            elif t.get("basePrize") is not None:
+                prize = format_money(Decimal(str(t["basePrize"])))
+            else:
+                prize = "Varies"
+            rows.append({"label": t.get("label") or t.get("tierKey"), "prize": prize, "odds": format_odds(t.get("odds")),
+                         "jackpot": bool(t.get("isJackpotTier"))})
+        return rows
+
+    @staticmethod
+    def _stats(game: dict) -> dict | None:
+        """Hot/cold frequency over the stored draws. Purely historical — never a prediction."""
+        pick = game["pick"]
+        if game["shape"] != "numeric" or not pick or game["match_kind"] in {"dateFieldsMatch", "caribbeanNumbersMatch"}:
+            return None
+        drawings = game["drawings"]
+        if len(drawings) < 10:
+            return None
+
+        def pool_stats(lo, hi, get):
+            freq, last = Counter(), {}
+            for index, d in enumerate(drawings):
+                for n in get(d):
+                    freq[n] += 1
+                    last.setdefault(n, index)
+            rows = [{"n": n, "count": freq.get(n, 0), "ago": last.get(n)} for n in range(lo, hi + 1)]
+            ranked = sorted(rows, key=lambda r: (-r["count"], r["n"]))
+            return {"rows": rows, "hot": ranked[:5], "cold": sorted(rows, key=lambda r: (r["count"], r["n"]))[:5],
+                    "overdue": sorted(rows, key=lambda r: (-(r["ago"] if r["ago"] is not None else 10**6), r["n"]))[:5],
+                    "max": max(r["count"] for r in rows) or 1}
+
+        result = {"draws": len(drawings), "main_label": "Digits" if not pick.get("mainMustBeUnique", True) else "Main numbers",
+                  "main": pool_stats(pick["mainRangeLower"], pick["mainRangeUpper"], lambda d: d["mainNumbers"])}
+        if pick.get("specialCount") and pick.get("specialRangeLower") is not None:
+            result["special_label"] = pick.get("specialName") or "Special ball"
+            result["special"] = pool_stats(pick["specialRangeLower"], pick["specialRangeUpper"], lambda d: d["specialNumbers"])
+        return result
+
+    # MARK: - Queries
+
+    def state_games(self, state: dict) -> list[dict]:
+        return [self.games[g] for g in state["game_ids"]]
+
+    def multistate_games(self) -> list[dict]:
+        games = [g for g in self.games.values() if g["path"].count("/") == 2]
+        return sorted(games, key=lambda g: (-len(g["state_codes"]), g["name"]))
+
+    def jackpot_ranking(self) -> list[dict]:
+        games = [g for g in self.games.values() if g["jackpot"] and g["type"] in ("multiStateJackpot", "inStateJackpot")
+                 and g["match_kind"] != "membershipPick"]
+        return sorted(games, key=lambda g: -g["jackpot"]["amount"])
+
+    def courier_link(self, state: dict | None, game: dict) -> dict | None:
+        """Same routing as the app's CourierRoutingService (no affiliate IDs configured yet)."""
+        if not state or state["courier"] == "none":
+            return None
+        platform = state["courier"]
+        url = game["buy_urls"].get(platform) or COURIER_HOMES.get(platform)
+        return {"platform": platform, "name": COURIER_NAMES.get(platform, platform), "url": url} if url else None
+
+    def last_updated(self) -> datetime | None:
+        dates = [g["latest"]["drawDate"] for g in self.games.values()]
+        return max(dates) if dates else None

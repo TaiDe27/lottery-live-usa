@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Lottery Live USA — Live Lottery Results for Every State{% endblock %}</title>
+<meta name="description" content="{% block description %}Live US lottery results, winning numbers, jackpots and drawing times for Powerball, Mega Millions and every state lottery game.{% endblock %}">
+<link rel="canonical" href="{{ abs_url(path) }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lottery Live USA">
+<meta property="og:title" content="{{ self.title() }}">
+<meta property="og:description" content="{{ self.description() }}">
+<meta property="og:url" content="{{ abs_url(path) }}">
+<meta name="apple-itunes-app" content="app-id=6827471850">
+<link rel="stylesheet" href="{{ url('/static/css/site.css') }}?v={{ asset_version }}">
+<link rel="icon" href="{{ url('/static/favicon.svg') }}" type="image/svg+xml">
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="{{ url('/') }}"><span class="brand-dot"></span>Lottery Live <b>USA</b></a>
+    <button class="nav-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">&#9776;</button>
+    <nav class="mainnav">
+      <a href="{{ url('/powerball/') }}">Powerball</a>
+      <a href="{{ url('/mega-millions/') }}">Mega Millions</a>
+      <details class="states-menu">
+        <summary>States</summary>
+        <div class="states-grid">
+          {% for s in site.states %}<a href="{{ url('/' ~ s.slug ~ '/') }}">{{ s.name }}</a>{% endfor %}
+        </div>
+      </details>
+      <a href="{{ url('/jackpots/') }}">Jackpots</a>
+      <a href="{{ url('/check-numbers/') }}">Check Numbers</a>
+      <a href="{{ url('/quick-picks/') }}">Quick Picks</a>
+      <a href="{{ url('/draw-times/') }}">Draw Times</a>
+      <a class="nav-app" href="{{ app_store_url }}" rel="noopener">Get the App</a>
+    </nav>
+  </div>
+</header>
+{% block breadcrumbs %}{% endblock %}
+<main>
+{% block content %}{% endblock %}
+</main>
+<section class="app-band">
+  <div class="wrap app-band-inner">
+    <div>
+      <h2>Results, ticket scanner &amp; win alerts in your pocket</h2>
+      <p>Scan a ticket to check it instantly, save your numbers and get notified when they hit. No ads, no account.</p>
+    </div>
+    <a class="btn btn-gold" href="{{ app_store_url }}" rel="noopener">Download on the App Store</a>
+  </div>
+</section>
+<footer class="footer">
+  <div class="wrap">
+    <nav class="footer-nav">
+      <a href="{{ url('/') }}">Home</a>
+      <a href="{{ url('/jackpots/') }}">Jackpots</a>
+      <a href="{{ url('/where-to-play/') }}">Where to Play</a>
+      <a href="{{ url('/draw-times/') }}">Draw Times</a>
+      <a href="{{ url('/about/') }}">About &amp; Disclaimer</a>
+      <a href="{{ privacy_url }}" rel="noopener">Privacy</a>
+      <a href="{{ terms_url }}" rel="noopener">Terms</a>
+    </nav>
+    <p class="disclaimer"><strong>Please note:</strong> Results shown here are unofficial. Always confirm winning numbers and prize amounts with the official lottery in your state before discarding or claiming a ticket. Lottery Live USA is an independent results service and is not endorsed by, affiliated with, or approved by any state or multi-state lottery. All trademarks belong to their respective owners. Must be 18+ (19+ in some states, 21+ in Arizona, Iowa and Louisiana) to play. If you or someone you know has a gambling problem, call 1-800-GAMBLER.</p>
+    <p class="updated">{% if last_updated %}Latest draw in data: {{ last_updated.strftime('%b %-d, %Y') }} · {% endif %}Page generated {{ build_time.strftime('%b %-d, %Y %H:%M') }} UTC</p>
+  </div>
+</footer>
+<script src="{{ url('/static/js/site.js') }}?v={{ asset_version }}" defer></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}What Time Is the {{ game.display_name }} Drawing? Schedule &amp; Countdown{% endblock %}
+{% block description %}{{ game.display_name }} is drawn {{ game.draw_days|join(', ') }} at {{ game.draw_time_local }} {{ game.tz_abbr }}. See the drawing time in your time zone with a live countdown to the next draw.{% endblock %}
+{% block head %}
+<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+  {"@type": "Question", "name": "What time is the " ~ game.display_name ~ " drawing?", "acceptedAnswer": {"@type": "Answer", "text": game.display_name ~ " is drawn " ~ (game.draw_days|join(', ')) ~ " at " ~ game.draw_time_local ~ " " ~ game.tz_abbr ~ ". Ticket sales close shortly before the drawing; check your state lottery for the exact cutoff."}},
+  {"@type": "Question", "name": "What days is " ~ game.display_name ~ " drawn?", "acceptedAnswer": {"@type": "Answer", "text": (game.draw_days|join(', '))}}
+]}|tojson_compact|replace('</', '<\\/')|safe }}</script>
+{% endblock %}
+{% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path), ('Drawing time', game.path ~ 'drawing-time/')]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path), ('Drawing time', game.path ~ 'drawing-time/')]) }}{% endif %}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>What time is the {{ game.display_name }} drawing?</h1>
+  <p class="lede">{{ game.display_name }} is drawn <strong>{{ game.draw_days|join(', ') }}</strong> at <strong>{{ game.draw_time_local }} {{ game.tz_abbr }}</strong>.</p>
+</div></section>
+<div class="wrap">
+  <div class="result-card single">{{ m.countdown(game) }}</div>
+  {{ m.game_tabs(game, 'time') }}
+  <section class="block">
+    <h2>{{ game.name }} drawing time by time zone</h2>
+    {% if game.upcoming %}{% set ref = game.upcoming[0] %}
+    <table class="results-table">
+      <thead><tr><th>Time zone</th><th>Drawing time</th></tr></thead>
+      <tbody>{% for label, tz in us_zones %}<tr><td>{{ label }}</td><td>{{ (ref|in_zone(tz)).strftime('%-I:%M %p') }}{% if (ref|in_zone(tz)).date() != (ref|in_zone(game.tz)).date() %} ({{ (ref|in_zone(tz)).strftime('%a') }}){% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="fine">Times shown for the next drawing; daylight saving time changes are handled automatically.</p>
+    {% endif %}
+    <h2>Upcoming drawings</h2>
+    <ul class="facts">{% for d in game.upcoming[:6] %}<li>{{ (d|in_zone(game.tz)).strftime('%A, %B %-d, %Y · %-I:%M %p') }} {{ game.tz_abbr }}</li>{% endfor %}</ul>
+    <div class="note"><strong>Ticket cutoff:</strong> sales usually close a few minutes to two hours before the drawing, depending on the state. Check your official state lottery for the exact cutoff.</div>
+    <h2>Latest {{ game.name }} result</h2>
+    <div class="result-card single"><div class="rc-main"><div class="rc-label">{{ game.latest.drawDate.strftime('%A, %B %-d, %Y') }}</div>{{ m.balls(game, game.latest, 'lg') }}</div></div>
+  </section>
+</div>
+{% endblock %}

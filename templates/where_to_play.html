@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Where to Play Powerball, Mega Millions &amp; Other Multi-State Lottery Games{% endblock %}
+{% block description %}Which states sell Powerball, Mega Millions, Lotto America, Millionaire for Life and other multi-state lottery games.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Where to play', '/where-to-play/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap"><h1>Where to play multi-state games</h1><p class="lede">Participating states and territories for each multi-state lottery game.</p></div></section>
+<div class="wrap">
+  {% for g in multistate %}
+  <section class="block">
+    <h2><a href="{{ url(g.path) }}">{{ g.name }}</a> <small>· {{ g.states|length }} jurisdictions</small></h2>
+    <div class="chips">{% for s in g.states %}<a href="{{ url('/' ~ s.slug ~ '/') }}">{{ s.name }}</a>{% endfor %}</div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

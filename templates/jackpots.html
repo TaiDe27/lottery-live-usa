@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Current US Lottery Jackpots – Biggest Jackpots Ranked{% endblock %}
+{% block description %}Every current US lottery jackpot ranked from largest to smallest, including Powerball, Mega Millions and state lotto games.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Jackpots', '/jackpots/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap"><h1>Current lottery jackpots</h1><p class="lede">Estimated next jackpots for {{ jackpots|length }} US lottery games, largest first.</p></div></section>
+<div class="wrap"><section class="block">
+  <table class="results-table">
+    <thead><tr><th>#</th><th>Game</th><th>Est. jackpot</th><th>Cash value</th><th>Next draw</th></tr></thead>
+    <tbody>{% for g in jackpots %}<tr><td>{{ loop.index }}</td><td><a href="{{ url(g.path) }}">{{ g.display_name }}</a></td><td><b>{{ g.jackpot.text }}</b></td><td>{{ g.jackpot.cash_text or '—' }}</td><td>{% if g.upcoming %}{{ (g.upcoming[0]|in_zone(g.tz)).strftime('%a, %b %-d') }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  <p class="fine">Jackpots are advertised annuity estimates and may change before the drawing.</p>
+</section></div>
+{% endblock %}

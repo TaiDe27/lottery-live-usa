@@ -1,0 +1,54 @@
+name: Build and deploy site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Rebuild every 30 minutes so new draws from Lotto-Live-Data show up shortly after each drawing.
+    - cron: "*/30 * * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch latest lottery data (read-only)
+        run: git clone --depth 1 https://github.com/TaiDe27/Lotto-Live-Data.git .cache/Lotto-Live-Data
+      - run: pip install -r requirements.txt
+      - name: Tests
+        run: |
+          python -m unittest discover -s tests
+          node --test tests/site_js.test.mjs
+      - name: Build
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://taide27.github.io/lottery-live-usa' }}
+        run: python build.py --data .cache/Lotto-Live-Data --out _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

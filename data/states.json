@@ -1,0 +1,320 @@
+[
+  {
+    "code": "AK",
+    "name": "Alaska",
+    "timezoneIdentifier": "America/Anchorage",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "AL",
+    "name": "Alabama",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "AR",
+    "name": "Arkansas",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "AZ",
+    "name": "Arizona",
+    "timezoneIdentifier": "America/Phoenix",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "CA",
+    "name": "California",
+    "timezoneIdentifier": "America/Los_Angeles",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "CO",
+    "name": "Colorado",
+    "timezoneIdentifier": "America/Denver",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "CT",
+    "name": "Connecticut",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "DC",
+    "name": "District of Columbia",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "DE",
+    "name": "Delaware",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "FL",
+    "name": "Florida",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "GA",
+    "name": "Georgia",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "HI",
+    "name": "Hawaii",
+    "timezoneIdentifier": "Pacific/Honolulu",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "IA",
+    "name": "Iowa",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "ID",
+    "name": "Idaho",
+    "timezoneIdentifier": "America/Boise",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "IL",
+    "name": "Illinois",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "IN",
+    "name": "Indiana",
+    "timezoneIdentifier": "America/Indiana/Indianapolis",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "KS",
+    "name": "Kansas",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "KY",
+    "name": "Kentucky",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "LA",
+    "name": "Louisiana",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "MA",
+    "name": "Massachusetts",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "MD",
+    "name": "Maryland",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "ME",
+    "name": "Maine",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "MI",
+    "name": "Michigan",
+    "timezoneIdentifier": "America/Detroit",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "MN",
+    "name": "Minnesota",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "MO",
+    "name": "Missouri",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "MS",
+    "name": "Mississippi",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "MT",
+    "name": "Montana",
+    "timezoneIdentifier": "America/Denver",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "NC",
+    "name": "North Carolina",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "ND",
+    "name": "North Dakota",
+    "timezoneIdentifier": "America/North_Dakota/Center",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "NE",
+    "name": "Nebraska",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "NH",
+    "name": "New Hampshire",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "NJ",
+    "name": "New Jersey",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "NM",
+    "name": "New Mexico",
+    "timezoneIdentifier": "America/Denver",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "NV",
+    "name": "Nevada",
+    "timezoneIdentifier": "America/Los_Angeles",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "NY",
+    "name": "New York",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "OH",
+    "name": "Ohio",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "OK",
+    "name": "Oklahoma",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "OR",
+    "name": "Oregon",
+    "timezoneIdentifier": "America/Los_Angeles",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "PA",
+    "name": "Pennsylvania",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "PR",
+    "name": "Puerto Rico",
+    "timezoneIdentifier": "America/Puerto_Rico",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "RI",
+    "name": "Rhode Island",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "SC",
+    "name": "South Carolina",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "SD",
+    "name": "South Dakota",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "TN",
+    "name": "Tennessee",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "TX",
+    "name": "Texas",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "UT",
+    "name": "Utah",
+    "timezoneIdentifier": "America/Denver",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "VA",
+    "name": "Virginia",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "VI",
+    "name": "U.S. Virgin Islands",
+    "timezoneIdentifier": "America/St_Thomas",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "VT",
+    "name": "Vermont",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "WA",
+    "name": "Washington",
+    "timezoneIdentifier": "America/Los_Angeles",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "WI",
+    "name": "Wisconsin",
+    "timezoneIdentifier": "America/Chicago",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "WV",
+    "name": "West Virginia",
+    "timezoneIdentifier": "America/New_York",
+    "lotteryOfficialURL": null
+  },
+  {
+    "code": "WY",
+    "name": "Wyoming",
+    "timezoneIdentifier": "America/Denver",
+    "lotteryOfficialURL": null
+  }
+]

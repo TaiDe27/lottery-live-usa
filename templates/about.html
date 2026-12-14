@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}About Lottery Live USA &amp; Disclaimer{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('About', '/about/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap"><h1>About Lottery Live USA</h1></div></section>
+<div class="wrap prose"><section class="block">
+  <p>Lottery Live USA publishes winning numbers, jackpots and drawing schedules for US lottery draw games, updated automatically after each drawing. It is the companion website of the <a href="{{ app_store_url }}" rel="noopener">Lottery Live app</a> for iPhone.</p>
+  <h2>Disclaimer</h2>
+  <p>All results on this site are unofficial and provided for information only. Errors and delays can happen. Always confirm winning numbers, prize amounts and claim deadlines with the official lottery of the state where the ticket was purchased. Lottery Live USA is an independent service and is not endorsed by, affiliated with, or approved by any state or multi-state lottery.</p>
+  <p>Lottery Live USA does not sell lottery tickets. Some pages link to licensed third-party ticket couriers where they operate legally; we may earn a commission from those links.</p>
+  <p>Statistics such as hot and cold numbers describe past drawings only. Lottery drawings are random and independent; nothing on this site can predict future results.</p>
+  <h2>Play responsibly</h2>
+  <p>You must be of legal age to play (18+ in most states). If gambling stops being fun, call or text 1-800-GAMBLER for free, confidential help.</p>
+</section></div>
+{% endblock %}

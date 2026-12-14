@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set st = game.stats %}
+{% block title %}{{ game.display_name }} Hot &amp; Cold Numbers – Frequency Statistics{% endblock %}
+{% block description %}How often each {{ game.display_name }} number was drawn in the last {{ game.stats.draws }} drawings: most and least frequent numbers and numbers not seen recently.{% endblock %}
+{% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path), ('Hot & cold numbers', game.path ~ 'statistics/')]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path), ('Hot & cold numbers', game.path ~ 'statistics/')]) }}{% endif %}{% endblock %}
+{% macro pool(title, p) %}
+<h2>{{ title }}</h2>
+<div class="stat-trio">
+  <div><h3>Most drawn</h3>{% for r in p.hot %}<div class="stat-row"><span class="ball sm-ball">{{ r.n }}</span>{{ r.count }} times</div>{% endfor %}</div>
+  <div><h3>Least drawn</h3>{% for r in p.cold %}<div class="stat-row"><span class="ball sm-ball">{{ r.n }}</span>{{ r.count }} times</div>{% endfor %}</div>
+  <div><h3>Longest since drawn</h3>{% for r in p.overdue %}<div class="stat-row"><span class="ball sm-ball">{{ r.n }}</span>{% if r.ago is none %}not in last {{ game.stats.draws }}{% else %}{{ r.ago }} draws ago{% endif %}</div>{% endfor %}</div>
+</div>
+<div class="freq">{% for r in p.rows %}<div class="freq-col" title="{{ r.n }}: {{ r.count }} times"><div class="freq-bar" style="height:{{ (r.count / p.max * 100)|round(0) }}%"></div><span>{{ r.n }}</span></div>{% endfor %}</div>
+{% endmacro %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>{{ game.display_name }} Hot &amp; Cold Numbers</h1>
+  <p class="lede">Frequency of every number across the last {{ game.stats.draws }} drawings.</p>
+</div></section>
+<div class="wrap">
+  {{ m.game_tabs(game, 'stats') }}
+  <div class="note"><strong>Historical statistics only.</strong> Every drawing is independent and random, so past frequency does not make any number more or less likely to be drawn next. No number is ever "due".</div>
+  <section class="block">
+    {{ pool(game.stats.main_label, game.stats.main) }}
+    {% if game.stats.special %}{{ pool(game.stats.special_label, game.stats.special) }}{% endif %}
+  </section>
+</div>
+{% endblock %}

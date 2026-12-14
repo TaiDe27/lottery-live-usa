@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set latest = game.latest %}
+{% set nums_text %}{% if game.shape == 'teamPick' %}{{ latest.winningTeams|join(', ') }}{% elif game.shape == 'cardDraw' %}{{ latest.pokerCards|join(', ') }}{% elif game.shape == 'horseRace' %}{{ latest.derbyPositions|join('-') }}{% else %}{{ latest.mainNumbers|join('-') }}{% if latest.specialNumbers %} {{ (game.pick or {}).get('specialName') or 'Bonus' }} {{ latest.specialNumbers|join(', ') }}{% endif %}{% endif %}{% endset %}
+{% block title %}{{ game.display_name }} Results &amp; Winning Numbers – {{ latest.drawDate.strftime('%b %-d, %Y') }}{% endblock %}
+{% block description %}Latest {{ game.display_name }} winning numbers for {{ latest.drawDate.strftime('%A, %B %-d, %Y') }}: {{ nums_text|trim }}.{% if game.jackpot %} Next jackpot {{ game.jackpot.text }}.{% endif %} Next drawing countdown, past results, prizes and odds.{% endblock %}
+{% block head %}
+<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+  {"@type": "Question", "name": "What are the latest " ~ game.display_name ~ " winning numbers?", "acceptedAnswer": {"@type": "Answer", "text": "The " ~ game.display_name ~ " winning numbers for " ~ latest.drawDate.strftime('%A, %B %-d, %Y') ~ " are " ~ (nums_text|trim) ~ "."}},
+  {"@type": "Question", "name": "When is the next " ~ game.display_name ~ " drawing?", "acceptedAnswer": {"@type": "Answer", "text": game.display_name ~ " is drawn " ~ (game.draw_days|join(', ')) ~ " at " ~ game.draw_time_local ~ " " ~ game.tz_abbr ~ "."}}
+]}|tojson_compact|replace('</', '<\\/')|safe }}</script>
+{% endblock %}
+{% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path)]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path)]) }}{% endif %}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>{{ game.display_name }} Results</h1>
+  <p class="lede">Winning numbers for {{ latest.drawDate.strftime('%A, %B %-d, %Y') }}{% if game.draw_days %} · Drawn {{ game.draw_days|join(', ') }} at {{ game.draw_time_local }} {{ game.tz_abbr }}{% endif %}</p>
+</div></section>
+<div class="wrap">
+  <div class="result-card">
+    <div class="rc-main">
+      <div class="rc-label">Latest numbers · {{ latest.drawDate.strftime('%a, %b %-d, %Y') }}</div>
+      {{ m.balls(game, latest, 'lg') }}
+      {{ m.jackpot_line(game) }}
+    </div>
+    {{ m.countdown(game) }}
+  </div>
+  {% if game.is_multistate %}{{ m.buy_selector(game) }}{% else %}{{ m.buy_button(state, game) }}{% endif %}
+  {{ m.game_tabs(game, 'results') }}
+
+  <section class="block">
+    <h2>Recent {{ game.name }} results</h2>
+    <table class="results-table">
+      <thead><tr><th>Date</th><th>Winning numbers</th>{% if game.jackpot %}<th>Jackpot</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for d in game.drawings[:10] %}
+        <tr><td>{{ d.drawDate.strftime('%a, %b %-d, %Y') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if game.jackpot %}<td>{{ money(d.jackpot) or '—' }}</td>{% endif %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p><a class="more" href="{{ url(game.path ~ 'history/') }}">See the past {{ game.drawings|length }} {{ game.name }} draws →</a></p>
+  </section>
+
+  <section class="block tool" id="check">
+    <h2>Check your {{ game.name }} numbers</h2>
+    {% if game.checker_supported %}
+    <p>Enter the numbers on your ticket. We compare them against every one of the last {{ game.drawings|length }} draws.</p>
+    <div class="checker" data-game="game-data"></div>
+    {% else %}
+    <p>Online checking isn't available for this game yet. Use the <a href="{{ app_store_url }}" rel="noopener">Lottery Live app</a> to scan or save your ticket and check it automatically.</p>
+    {% endif %}
+  </section>
+
+  {% if game.quickpick_supported %}
+  <section class="block tool" id="quick-pick">
+    <h2>{{ game.name }} quick pick generator</h2>
+    <p>Generate random numbers that follow {{ game.name }}'s official rules. Every combination has the same chance of winning.</p>
+    <div class="quickpick" data-game="game-data"></div>
+  </section>
+  {% endif %}
+
+  <section class="block">
+    <h2>How to play {{ game.display_name }}</h2>
+    {% if game.pick %}{% set p = game.pick %}
+    <ul class="facts">
+      {% if game.match_kind == 'membershipPick' %}
+      <li>Choose one or more numbers from {{ p.mainRangeLower }} to {{ p.mainRangeUpper }}. One number is drawn; you win if it is one of yours.</li>
+      {% elif p.mainMustBeUnique %}
+      <li>Pick {{ p.mainCount }} different numbers from {{ p.mainRangeLower }} to {{ p.mainRangeUpper }}{% if p.specialCount %}, plus {{ p.specialCount }} {{ p.specialName or 'bonus ball' }} from {{ p.specialRangeLower }} to {{ p.specialRangeUpper }}{% endif %}.</li>
+      {% else %}
+      <li>Pick {{ p.mainCount }} digits from {{ p.mainRangeLower }} to {{ p.mainRangeUpper }} (repeats allowed).</li>
+      {% endif %}
+      {% if p.price %}<li>Price: ${{ '%.2f'|format(p.price) }} per play.{% for a in p.addOns or [] %} {{ a.name }} add-on +${{ '%.2f'|format(a.price) }}.{% endfor %}</li>{% endif %}
+      {% if game.draw_days %}<li>Drawings: {{ game.draw_days|join(', ') }} at {{ game.draw_time_local }} {{ game.tz_abbr }}.</li>{% endif %}
+      {% if game.jackpot_description %}<li>{{ game.jackpot_description }}</li>{% endif %}
+      {% if game.overall_odds %}<li>{{ game.overall_odds }}</li>{% endif %}
+    </ul>
+    {% else %}
+    <p>Drawings: {{ game.draw_days|join(', ') }} at {{ game.draw_time_local }} {{ game.tz_abbr }}.</p>
+    {% endif %}
+  </section>
+
+  {% if game.is_multistate %}
+  <section class="block">
+    <h2>Where can you play {{ game.name }}?</h2>
+    <p>{{ game.name }} is sold in {{ game.states|length }} jurisdictions:</p>
+    <div class="chips">{% for s in game.states %}<a href="{{ url('/' ~ s.slug ~ '/') }}">{{ s.name }}</a>{% endfor %}</div>
+  </section>
+  {% endif %}
+</div>
+<script type="application/json" id="game-data">{{ payload|tojson_compact|replace('</', '<\\/')|safe }}</script>
+{% endblock %}

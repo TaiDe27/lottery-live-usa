@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Lottery Drawing Times for Every State &amp; Game{% endblock %}
+{% block description %}What time is the lottery drawing tonight? Drawing days and times for Powerball, Mega Millions and every state lottery game.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Draw times', '/draw-times/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap"><h1>Lottery drawing times</h1><p class="lede">Drawing days and local times for every game, grouped by state.</p></div></section>
+<div class="wrap">
+  <section class="block">
+    <h2>Multi-state games</h2>
+    <table class="results-table"><thead><tr><th>Game</th><th>Draw days</th><th>Time</th></tr></thead><tbody>
+    {% for g in site.multistate_games() %}<tr><td><a href="{{ url(g.path ~ 'drawing-time/') }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  {% for s in site.states %}
+  <section class="block" id="{{ s.slug }}">
+    <h2><a href="{{ url('/' ~ s.slug ~ '/') }}">{{ s.name }}</a></h2>
+    <table class="results-table"><thead><tr><th>Game</th><th>Draw days</th><th>Time</th></tr></thead><tbody>
+    {% for g in site.state_games(s) if not g.is_multistate %}<tr><td><a href="{{ url(g.path ~ 'drawing-time/') }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

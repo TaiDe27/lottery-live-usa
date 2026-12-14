@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ state.name }} Lottery Results &amp; Winning Numbers{% endblock %}
+{% block description %}Latest {{ state.name }} lottery results for {{ games|map(attribute='name')|list|join(', ') }}. Winning numbers, jackpots, past results and drawing times.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>{{ state.name }} Lottery Results</h1>
+  <p class="lede">Latest winning numbers for all {{ games|length }} {{ state.name }} lottery draw games.</p>
+</div></section>
+<div class="wrap">
+  {% if state.courier != 'none' %}<p class="courier-note">Play online in {{ state.name }}: tickets for many games can be ordered through a licensed courier. Look for the buy button on each game page.</p>{% endif %}
+  <div class="card-grid">{% for g in games %}{{ m.game_card(g, state) }}{% endfor %}</div>
+  <section class="block">
+    <h2>{{ state.name }} drawing schedule</h2>
+    <table class="results-table">
+      <thead><tr><th>Game</th><th>Draw days</th><th>Time</th></tr></thead>
+      <tbody>{% for g in games %}<tr><td><a href="{{ url(g.path ~ 'drawing-time/') }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

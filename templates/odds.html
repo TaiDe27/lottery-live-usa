@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ game.display_name }} Prizes &amp; Odds of Winning{% endblock %}
+{% block description %}{{ game.display_name }} prize chart and odds of winning for every prize tier{% if game.overall_odds %} ({{ game.overall_odds }}){% endif %}.{% endblock %}
+{% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path), ('Prizes & odds', game.path ~ 'odds/')]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path), ('Prizes & odds', game.path ~ 'odds/')]) }}{% endif %}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>{{ game.display_name }} Prizes &amp; Odds</h1>
+  {% if game.overall_odds %}<p class="lede">{{ game.overall_odds }}</p>{% endif %}
+</div></section>
+<div class="wrap">
+  {{ m.game_tabs(game, 'odds') }}
+  <section class="block">
+    {% set has_odds = game.payout_rows|selectattr('odds')|list|length > 0 %}
+    <table class="results-table">
+      <thead><tr><th>Match</th><th>Prize</th>{% if has_odds %}<th>Odds</th>{% endif %}</tr></thead>
+      <tbody>{% for r in game.payout_rows %}<tr class="{{ 'jp' if r.jackpot }}"><td>{{ r.label }}</td><td>{{ r.prize }}</td>{% if has_odds %}<td>{{ r.odds or '—' }}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table>
+    {% if game.power_play %}<div class="note"><strong>{{ game.power_play.name }}:</strong> {{ game.power_play.description }}</div>{% endif %}
+    {% if game.jackpot_description %}<p>{{ game.jackpot_description }}</p>{% endif %}
+    <p class="fine">Prize amounts are for reference only and may differ by state, add-on options or pari-mutuel payouts. Confirm with the official lottery before claiming.</p>
+  </section>
+</div>
+{% endblock %}

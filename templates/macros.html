@@ -1,0 +1,82 @@
+{% macro balls(game, d, size='') -%}
+<div class="balls {{ size }}">
+{% if game.shape == 'teamPick' %}
+  {% for t in d.winningTeams or [] %}<span class="ball team">{{ t }}</span>{% endfor %}
+{% elif game.shape == 'cardDraw' %}
+  {% for c in d.pokerCards or [] %}<span class="ball card">{{ c }}</span>{% endfor %}
+{% elif game.shape == 'horseRace' %}
+  {% for p in d.derbyPositions or [] %}<span class="ball horse" title="{{ loop.index }}{{ ['st','nd','rd'][loop.index0] }} place">{{ p }}</span>{% endfor %}
+  {% if d.derbyRaceTime %}<span class="ball-extra">Race time {{ d.derbyRaceTime }}</span>{% endif %}
+{% else %}
+  {% set specials %}{% for s in d.specialNumbers %}<span class="ball special {{ game.special_color }}">{{ s }}</span>{% endfor %}{% endset %}
+  {% if game.special_first %}{{ specials }}{% endif %}
+  {% for n in d.mainNumbers %}<span class="ball">{{ n }}</span>{% endfor %}
+  {% if not game.special_first %}{{ specials }}{% endif %}
+  {% if d.bullseyeNumber is not none %}<span class="ball-extra">Bulls-Eye {{ d.bullseyeNumber }}</span>{% endif %}
+  {% if d.addOnDigit is not none %}<span class="ball special orange" title="Add-on digit">{{ d.addOnDigit }}</span>{% endif %}
+  {% for extra in d.additionalDrawDigits or [] %}<span class="ball-extra">{{ ['2nd','3rd','4th'][loop.index0] }}: {{ extra|join(' ') }}</span>{% endfor %}
+  {% if d.megaBallDrawn %}<span class="ball-extra">Mega Ball drawn</span>{% endif %}
+{% endif %}
+{% if d.multiplier %}<span class="ball-extra">{{ (game.power_play or {}).get('name') or game.multiplier_label or 'Multiplier' }} {{ d.multiplier }}x</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro countdown(game, label='Next drawing') -%}
+<div class="countdown" data-draws="{{ game.upcoming|epoch_ms|tojson_compact }}" data-tz="{{ game.tz }}">
+  <div class="cd-label">{{ label }}</div>
+  <div class="cd-when">{% if game.upcoming %}{{ (game.upcoming[0]|in_zone(game.tz)).strftime('%a, %b %-d · %-I:%M %p') }} {{ game.tz_abbr }}{% else %}Schedule unavailable{% endif %}</div>
+  <div class="cd-boxes"><span><b data-u="d">--</b>days</span><span><b data-u="h">--</b>hrs</span><span><b data-u="m">--</b>min</span><span><b data-u="s">--</b>sec</span></div>
+</div>
+{%- endmacro %}
+
+{% macro buy_button(state, game) -%}
+{% set link = courier_link(state, game) %}
+{% if link %}
+<a class="btn btn-buy" href="{{ link.url }}" rel="sponsored noopener" target="_blank">Buy {{ game.name }} tickets online · {{ link.name }}</a>
+<p class="fine">Online ticket courier available in {{ state.name }}. 18+ only; availability and fees set by the courier.</p>
+{% endif %}
+{%- endmacro %}
+
+{% macro buy_selector(game) -%}
+{% set options = [] %}
+{% for s in game.states %}{% set l = courier_link(s, game) %}{% if l %}{% set _ = options.append((s, l)) %}{% endif %}{% endfor %}
+{% if options %}
+<div class="buy-select">
+  <label for="buy-state">Buy {{ game.name }} online in your state:</label>
+  <select id="buy-state" onchange="if(this.value)window.open(this.value,'_blank','noopener')">
+    <option value="">Choose a state…</option>
+    {% for s, l in options %}<option value="{{ l.url }}">{{ s.name }} — {{ l.name }}</option>{% endfor %}
+  </select>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro jackpot_line(game) -%}
+{% if game.jackpot %}<div class="jackpot"><span>Next est. jackpot</span><b>{{ game.jackpot.text }}</b>{% if game.jackpot.cash_text %}<small>Cash value {{ game.jackpot.cash_text }}</small>{% endif %}</div>
+{% elif game.fixed_top_prize %}<div class="jackpot"><span>Top prize</span><b>{{ game.fixed_top_prize }}</b></div>{% endif %}
+{%- endmacro %}
+
+{% macro game_card(game, state=None) -%}
+<a class="game-card" href="{{ url(game.path) }}">
+  <div class="gc-head"><h3>{{ game.name }}</h3><time>{{ game.latest.drawDate.strftime('%a, %b %-d') }}</time></div>
+  {{ balls(game, game.latest, 'sm') }}
+  {% if game.jackpot %}<div class="gc-jackpot">Next jackpot <b>{{ game.jackpot.text }}</b></div>{% endif %}
+</a>
+{%- endmacro %}
+
+{% macro breadcrumbs(items) -%}
+<nav class="crumbs wrap" aria-label="Breadcrumb">
+  {% for label, p in items %}{% if not loop.last %}<a href="{{ url(p) }}">{{ label }}</a> › {% else %}<span>{{ label }}</span>{% endif %}{% endfor %}
+</nav>
+<script type="application/ld+json">{{ crumb_ld(items)|safe }}</script>
+{%- endmacro %}
+
+{% macro game_tabs(game, active) -%}
+<nav class="tabs">
+  <a href="{{ url(game.path) }}" class="{{ 'on' if active == 'results' }}">Results</a>
+  <a href="{{ url(game.path ~ 'history/') }}" class="{{ 'on' if active == 'history' }}">Past 100 Draws</a>
+  <a href="{{ url(game.path ~ 'drawing-time/') }}" class="{{ 'on' if active == 'time' }}">Drawing Time</a>
+  {% if game.payout_rows %}<a href="{{ url(game.path ~ 'odds/') }}" class="{{ 'on' if active == 'odds' }}">Prizes &amp; Odds</a>{% endif %}
+  {% if game.stats %}<a href="{{ url(game.path ~ 'statistics/') }}" class="{{ 'on' if active == 'stats' }}">Hot &amp; Cold</a>{% endif %}
+</nav>
+{%- endmacro %}
