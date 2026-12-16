@@ -9,7 +9,7 @@
 - Never display `payoutNote` from config.json: it holds internal data-verification notes.
 - Backend (AWS SAM, ap-southeast-2, stack `lottery-live-usa`): `backend/deploy.sh` (reads secrets from the
   git-ignored `backend/.secrets.env`). Test: `node --test backend/tests/wheel.test.js`.
-- Abbreviated wheel tables: `python3 backend/scripts/build_wheels.py` (~12 min) regenerates
+- Abbreviated wheel tables: `python3 backend/scripts/build_wheels.py` (~95 min on 4 cores: greedy + simulated annealing via cover_sa.c, needs a C compiler) regenerates
   `backend/src/api/wheels-data.json`; every table is exhaustively verified before writing.
 - PayPal plans + webhook: `backend/scripts/setup-paypal.sh sandbox|live` (prompts for credentials).
 - Paid features are enforced only in `backend/src/api/wheel.js` (server side); the browser just shows lock labels.

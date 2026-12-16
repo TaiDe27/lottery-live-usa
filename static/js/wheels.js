@@ -124,7 +124,7 @@
         const opts = Object.entries(res.guarantees);
         guarantee.innerHTML = opts.length
           ? opts.map(([g, n]) => { const [t, m] = g.split("-"); return `<option value="${g}">Match ${t} if ${m} of the winning numbers are in your pool — ${n} lines</option>`; }).join("")
-          : `<option value="">No abbreviated wheel for ${v} numbers (available for ${game.k + 1}–${game.k === 4 ? 16 : 18})</option>`;
+          : `<option value="">No abbreviated wheel for ${v} numbers (available for ${game.k + 1}–20)</option>`;
       } catch {
         guarantee.innerHTML = "<option value=''>Couldn't load guarantees</option>";
       }

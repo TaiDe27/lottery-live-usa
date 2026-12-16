@@ -3,30 +3,41 @@
 
 A wheel C(v, k, t, m) is a set of k-number lines drawn from v pool positions such that every m-subset
 of the pool shares at least t numbers with some line ("t if m"). Lines are found greedily, redundant
-lines are pruned, and every table is then exhaustively re-verified before it is written, so each
-guarantee printed on the site is proven. Tables are not guaranteed to be minimal.
+lines are pruned, then the cover is shrunk by simulated annealing (cover_sa.c, compiled on the fly
+with the system C compiler; skipped with a warning if none is available). The previous
+wheels-data.json table is also used as a starting point, so a rebuild never makes a table bigger.
+Every table is exhaustively re-verified in Python before it is written, so each guarantee printed on
+the site is proven. Tables are not guaranteed to be minimal.
 
-Usage: python3 backend/scripts/build_wheels.py  (writes backend/src/api/wheels-data.json)
+Usage: python3 backend/scripts/build_wheels.py [--sa-scale X]  (writes backend/src/api/wheels-data.json)
+  --sa-scale  multiplies each table's annealing time budget (default 1.0; 0 skips annealing)
 """
 from __future__ import annotations
 
 import json
+import os
 import random
+import subprocess
 import sys
+import tempfile
 import time
+from multiprocessing import Pool
 from itertools import combinations
 from math import comb
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[1] / "src" / "api" / "wheels-data.json"
+HERE = Path(__file__).resolve().parent
+OUT = HERE.parents[0] / "src" / "api" / "wheels-data.json"
+SA_SRC = HERE / "cover_sa.c"
 
 # (k, v range, [(t, m), ...]) — guarantees that pay a prize in real 4/5/6-number lotto games.
 PLAN = [
-    (4, range(5, 17), [(2, 2), (2, 3), (2, 4), (3, 3), (3, 4)]),
-    (5, range(6, 19), [(2, 2), (3, 3), (3, 4), (3, 5), (4, 4), (4, 5)]),
-    (6, range(7, 19), [(3, 3), (3, 4), (3, 5), (3, 6), (4, 4), (4, 5), (4, 6), (5, 6)]),
+    (4, range(5, 21), [(2, 2), (2, 3), (2, 4), (3, 3), (3, 4)]),
+    (5, range(6, 21), [(2, 2), (3, 3), (3, 4), (3, 5), (4, 4), (4, 5)]),
+    (6, range(7, 21), [(3, 3), (3, 4), (3, 5), (3, 6), (4, 4), (4, 5), (4, 6), (5, 6)]),
 ]
-MAX_WORK = 6e7  # skip tables whose cover matrix would be too large to build quickly
+MAX_WORK = 6e7  # above this the exhaustive Python greedy is too slow; cover_sa builds its own start
+MAX_LINES = 2000  # tables bigger than this are not useful as "abbreviated" wheels; skipped
 
 
 def cover_masks(v, k, t, m):
@@ -72,32 +83,98 @@ def verify(lines, v, t, m):
     return all(any(len(s.intersection(ms)) >= t for s in sets) for ms in combinations(range(v), m))
 
 
+def compile_sa():
+    try:
+        exe = Path(tempfile.mkdtemp(prefix="cover_sa_")) / "cover_sa"
+        subprocess.run(["cc", "-O2", "-o", str(exe), str(SA_SRC), "-lm"], check=True)
+        return str(exe)
+    except (OSError, subprocess.CalledProcessError) as e:
+        print(f"warning: could not compile {SA_SRC.name} ({e}); tables will be greedy only", flush=True)
+        return None
+
+
+def to_mask(line):
+    return sum(1 << x for x in line)
+
+
+def from_mask(mask, v):
+    return tuple(x for x in range(v) if mask >> x & 1)
+
+
+def anneal(exe, v, k, t, m, start, seconds, seed):
+    """Runs cover_sa; returns its lines, or None if it failed."""
+    stdin = "".join(f"{to_mask(l)}\n" for l in start)
+    try:
+        out = subprocess.run([exe, str(v), str(k), str(t), str(m), str(seconds), str(seed)],
+                             input=stdin, capture_output=True, text=True, check=True, timeout=seconds * 3 + 120).stdout
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return None
+    return sorted(set(from_mask(int(x), v) for x in out.split()))
+
+
+def build_table(job):
+    k, v, t, m, old, exe, sa_scale = job
+    started = time.time()
+    work = comb(v, k) * sum(comb(k, j) * comb(v - k, m - j) for j in range(t, min(k, m) + 1))
+    candidates = []
+    if old and verify(old, v, t, m):
+        candidates.append(sorted(old))
+    if work <= MAX_WORK:
+        tickets, masks, total = cover_masks(v, k, t, m)
+        best = None
+        for seed in range(4 if work < 5e6 else 1):
+            chosen = greedy(tickets, masks, total, seed)
+            if best is None or len(chosen) < len(best):
+                best = chosen
+        candidates.append(sorted(tickets[i] for i in best))
+    if not candidates and not exe:
+        return k, v, t, m, None, "too large without cover_sa", time.time() - started
+    start = min(candidates, key=len) if candidates else []
+    lines = start
+    if exe and sa_scale > 0:
+        seconds = max(5, min(240, int((10 + 1.0 * (len(start) or 200)) * sa_scale)))
+        improved = anneal(exe, v, k, t, m, start, seconds, seed=v * 1000 + k * 100 + t * 10 + m)
+        if improved and (not lines or len(improved) < len(lines)) and verify(improved, v, t, m):
+            lines = improved
+    if not lines or not verify(lines, v, t, m):
+        return k, v, t, m, None, "no verified cover", time.time() - started
+    if len(lines) >= comb(v, k):
+        return k, v, t, m, None, "no saving over the full wheel", time.time() - started
+    if len(lines) > MAX_LINES:
+        return k, v, t, m, None, f"{len(lines)} lines, over MAX_LINES", time.time() - started
+    return k, v, t, m, lines, None, time.time() - started
+
+
 def main():
-    data, started = {}, time.time()
+    sa_scale = float(sys.argv[sys.argv.index("--sa-scale") + 1]) if "--sa-scale" in sys.argv else 1.0
+    started = time.time()
+    previous = json.loads(OUT.read_text()) if OUT.exists() else {}
+    exe = compile_sa() if sa_scale > 0 else None
+    jobs = []
     for k, vs, guarantees in PLAN:
         for v in vs:
             for t, m in guarantees:
-                if m > v or t > m:
+                if m > v or t > m or comb(v, k) <= 1:
                     continue
-                work = comb(v, k) * sum(comb(k, j) * comb(v - k, m - j) for j in range(t, min(k, m) + 1))
-                if work > MAX_WORK:
-                    continue
-                if comb(v, k) <= 1:
-                    continue
-                tickets, masks, total = cover_masks(v, k, t, m)
-                best = None
-                for seed in range(4 if work < 5e6 else 1):
-                    chosen = greedy(tickets, masks, total, seed)
-                    if best is None or len(chosen) < len(best):
-                        best = chosen
-                lines = sorted(tickets[i] for i in best)
-                if len(lines) >= comb(v, k):
-                    continue  # no saving over the full wheel
-                assert verify(lines, v, t, m), (k, v, t, m)
-                data.setdefault(str(k), {}).setdefault(str(v), {})[f"{t}-{m}"] = ["".join(chr(65 + x) for x in l) for l in lines]
-                print(f"k={k} v={v} {t} if {m}: {len(lines)} lines (full {comb(v, k)})  [{time.time() - started:.0f}s]", flush=True)
+                codes = previous.get(str(k), {}).get(str(v), {}).get(f"{t}-{m}")
+                old = [tuple(ord(c) - 65 for c in code) for code in codes] if codes else None
+                jobs.append((k, v, t, m, old, exe, sa_scale))
+    # Biggest tables first so the slow ones don't end up running alone at the end.
+    jobs.sort(key=lambda j: -comb(j[1], j[0]) * comb(j[1], j[3]))
+    data, skipped = {}, []
+    with Pool(os.cpu_count() or 2) as pool:
+        for k, v, t, m, lines, why, secs in pool.imap_unordered(build_table, jobs):
+            if lines is None:
+                skipped.append((k, v, t, m, why))
+                print(f"k={k} v={v} {t} if {m}: skipped ({why})", flush=True)
+                continue
+            data.setdefault(str(k), {}).setdefault(str(v), {})[f"{t}-{m}"] = ["".join(chr(65 + x) for x in l) for l in lines]
+            print(f"k={k} v={v} {t} if {m}: {len(lines)} lines (full {comb(v, k)}) in {secs:.0f}s  [{time.time() - started:.0f}s]", flush=True)
+    # Stable key order (k, then v, then guarantee) so diffs of the JSON stay readable.
+    data = {k: {v: dict(sorted(g.items())) for v, g in sorted(vs.items(), key=lambda x: int(x[0]))}
+            for k, vs in sorted(data.items(), key=lambda x: int(x[0]))}
     OUT.write_text(json.dumps(data, separators=(",", ":")))
-    print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB)")
+    print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB); skipped {len(skipped)} tables")
 
 
 if __name__ == "__main__":
