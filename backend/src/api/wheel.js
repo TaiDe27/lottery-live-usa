@@ -125,6 +125,10 @@ function lottoWheel(req, tier, keno = false) {
   if (platUsed.length) need(tier, "platinum", "advanced filters");
   const N = hi - lo + 1;
   const drawn = keno ? KENO.drawn : k;
+  // Games with a special ball (Powerball, Mega Ball, ...): matching every main number is not the jackpot,
+  // so never call a line the "jackpot line" for them.
+  const specialName = !keno && Array.isArray(req.specialRange) ? (req.specialName || "special ball") : null;
+  const mainWord = specialName ? "drawn main numbers" : "winning numbers";
   const maxLines = TIERS[tier] ? PAID_MAX_LINES : FREE_MAX_LINES;
   let lines, guarantee, probability, probabilityText, notes = [];
 
@@ -140,9 +144,11 @@ function lottoWheel(req, tier, keno = false) {
       probability = hypergeomAtLeast(N, drawn, pool.length, k);
       probabilityText = `Chance at least ${k} of your numbers are drawn`;
     } else {
-      guarantee = `Jackpot line included if all ${k} winning numbers are among your ${pool.length}`;
+      guarantee = specialName
+        ? `If all ${k} drawn main numbers are among your ${pool.length}, one line matches all ${k} of them. The jackpot also requires the ${specialName}`
+        : `Jackpot line included if all ${k} winning numbers are among your ${pool.length}`;
       probability = comb(pool.length, k) / comb(N, k);
-      probabilityText = "Chance all winning numbers fall in your pool";
+      probabilityText = `Chance all ${mainWord} fall in your pool`;
     }
     if (goldUsed.length || platUsed.length) notes.push("Filters removed some lines, so the full-wheel guarantee no longer applies to the removed combinations.");
   } else if (type === "key") {
@@ -158,9 +164,11 @@ function lottoWheel(req, tier, keno = false) {
       const line = uniqSorted(keys.concat(part));
       if (keep(line)) lines.push(line);
     }
-    guarantee = `Every line contains your key number${keys.length > 1 ? "s" : ""} ${keys.join(", ")}. Jackpot line included if the keys and the other winning numbers are all in your pool`;
+    guarantee = `Every line contains your key number${keys.length > 1 ? "s" : ""} ${keys.join(", ")}. ${specialName
+      ? `If the keys and the other drawn main numbers are all in your pool, one line matches all ${k} main numbers. The jackpot also requires the ${specialName}`
+      : "Jackpot line included if the keys and the other winning numbers are all in your pool"}`;
     probability = keno ? keyedChance(N, drawn, keys.length, rest.length, k - keys.length) : comb(rest.length, k - keys.length) / comb(N, k);
-    probabilityText = keno ? `Chance the keys and at least ${k - keys.length} of your other numbers are drawn` : "Chance the keys are drawn and the rest fall in your pool";
+    probabilityText = keno ? `Chance the keys and at least ${k - keys.length} of your other numbers are drawn` : `Chance the keys are drawn and the rest of the ${mainWord} fall in your pool`;
   } else if (type === "abbreviated") {
     need(tier, "platinum", "abbreviated wheels");
     const [t, m] = String(req.guarantee || "").split("-").map(Number);

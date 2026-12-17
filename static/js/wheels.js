@@ -247,7 +247,7 @@
       generate(root, {
         kind: game.kind || "lotto", k: game.k, lo: game.lo, hi: game.hi, price: game.price, type: type(),
         pool: selected(poolGrid), keys: selected(keyGrid), guarantee: chosen ? chosen.value : "",
-        specials: game.special ? selected(specialGrid) : [], specialRange: game.special, specialMode: $("[data-special-mode]", root).value,
+        specials: game.special ? selected(specialGrid) : [], specialRange: game.special, specialName: game.specialName, specialMode: $("[data-special-mode]", root).value,
         filters: f, history: game.history,
       }, game, game.id === "2by2");
     });

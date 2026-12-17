@@ -99,3 +99,14 @@ test("abbreviated pools may cover a whole number field; full wheels stay at 40",
   assert.throws(() => wheel.generate({ ...pb, pool: big, type: "full" }, "platinum"), /at most 40/);
   assert.throws(() => wheel.generate({ ...pb, pool: big, type: "abbreviated", guarantee: "4-4" }, "platinum"), (e) => e.code === "no_table");
 });
+
+test("special-ball games never promise a jackpot line; plain games still may", () => {
+  const pool = [1, 2, 3, 4, 5, 6];
+  for (const type of ["full", "key"]) {
+    const r = wheel.generate({ ...pb, specialName: "Powerball", pool, keys: [1], type }, "gold");
+    assert.doesNotMatch(r.guarantee, /jackpot line/i);
+    assert.match(r.guarantee, /jackpot also requires the Powerball/);
+  }
+  const plain = wheel.generate({ kind: "lotto", k: 5, lo: 1, hi: 39, price: 1, pool, type: "full" });
+  assert.match(plain.guarantee, /Jackpot line included/);
+});
