@@ -1,0 +1,171 @@
+name: Improve wheel tables (La Jolla + long annealing)
+
+# Shrinks the existing abbreviated wheel tables with pools up to 20 (backend/scripts/improve_wheels.py):
+#  - "t if t" tables: best-known designs from the La Jolla Covering Repository (ljcr.dmgordon.org).
+#    The "ljcr" job always prints the repository's stated terms first; it only merges when
+#    ljcr_apply is "true", so the terms can be read before any of its data is used.
+#  - "t if m" (m > t) tables: a long simulated-annealing run per table, started from the current table.
+# Every candidate is proven by weak_verify.c, merged only if it has strictly fewer lines, re-checked
+# by backend/tests/wheel.test.js before each commit, and the API Lambda's code is then updated.
+# Manual only. At most 3 annealing jobs at once: the weak-wheels workflow uses up to 16 of the
+# account's 20 concurrent jobs, and TestFlight needs one.
+on:
+  workflow_dispatch:
+    inputs:
+      ljcr_apply:
+        description: 'Merge La Jolla designs ("true" only after checking the printed terms)'
+        required: false
+        default: "false"
+      run_sa:
+        description: Run the long annealing jobs for "t if m" tables
+        required: false
+        default: "true"
+      sa_minutes:
+        description: Annealing minutes per table
+        required: false
+        default: "25"
+      only:
+        description: 'Only these annealing tables, e.g. "6:18:3-4,5:15:3-4" (k:pool:t-m). Empty = all.'
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: improve-wheels
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  LAMBDA_FUNCTION: ${{ vars.LAMBDA_FUNCTION || 'lottery-live-usa-ApiFunction-nvzFBIIyVJ5I' }}
+
+jobs:
+  ljcr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Show the La Jolla Covering Repository's stated terms
+        run: |
+          for page in "" table.html; do
+            echo "== https://ljcr.dmgordon.org/cover/$page"
+            curl -sL --max-time 60 "https://ljcr.dmgordon.org/cover/$page" | sed 's/<[^>]*>/ /g' \
+              | grep -i -E "copyright|terms|permission|licen|cite|citation|may be used|free|reproduc|acknowledg" | head -20 || true
+          done
+      - name: Fetch and verify every "t if t" table
+        run: python3 backend/scripts/improve_wheels.py --ljcr "$RUNNER_TEMP/ljcr"
+      - name: Commit the improved tables to main
+        if: github.event.inputs.ljcr_apply == 'true'
+        run: |
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/ljcr/*.json)
+          if [ ${#files[@]} -eq 0 ]; then echo "No La Jolla table is smaller than ours."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5 6 7 8; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 backend/scripts/improve_wheels.py --merge "${files[@]}"
+            git add backend/src/api/wheels-data.json backend/wheels-provenance.json templates/wheels.html
+            if git diff --cached --quiet; then echo "Nothing new to commit."; exit 0; fi
+            node --test backend/tests/wheel.test.js
+            git commit -qm "Wheel tables: best-known La Jolla designs for ${#files[@]} \"t if t\" tables"
+            if git push -q origin HEAD:main; then exit 0; fi
+            sleep $((RANDOM % 20 + 5))
+          done
+          echo "::error::Could not push after 8 attempts"; exit 1
+      - name: Update the API Lambda code
+        if: github.event.inputs.ljcr_apply == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/deploy-lambda-code.sh
+
+  plan:
+    if: github.event.inputs.run_sa != 'false'
+    runs-on: ubuntu-latest
+    outputs:
+      tables: ${{ steps.plan.outputs.tables }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          ONLY: ${{ github.event.inputs.only }}
+        run: |
+          python3 backend/scripts/improve_wheels.py --list --sa > plan.json
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          tables = json.load(open("plan.json"))
+          only = {s.strip() for s in os.environ.get("ONLY", "").split(",") if s.strip()}
+          if only:
+              tables = [t for t in tables if f"{t['k']}:{t['v']}:{t['t']}-{t['m']}" in only]
+          # Largest tables first: they have the most room to shrink.
+          tables.sort(key=lambda t: -t["lines"])
+          print("tables=" + json.dumps(tables))
+          EOF
+
+  anneal:
+    needs: [plan, ljcr]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.tables != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        table: ${{ fromJson(needs.plan.outputs.tables) }}
+    name: k=${{ matrix.table.k }} v=${{ matrix.table.v }} ${{ matrix.table.t }} if ${{ matrix.table.m }} (${{ matrix.table.lines }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Anneal and verify
+        run: |
+          python3 backend/scripts/improve_wheels.py --one ${{ matrix.table.k }} ${{ matrix.table.v }} ${{ matrix.table.t }} ${{ matrix.table.m }} \
+            "$RUNNER_TEMP/table.json" --sa-minutes "${{ github.event.inputs.sa_minutes || '25' }}"
+      - name: Commit the table to main if it shrank
+        id: commit
+        run: |
+          if [ "$(python3 -c "import json;print(bool(json.load(open('$RUNNER_TEMP/table.json'))['lines']))")" != "True" ]; then
+            echo "No improvement."; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5 6 7 8; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 backend/scripts/improve_wheels.py --merge "$RUNNER_TEMP/table.json"
+            git add backend/src/api/wheels-data.json backend/wheels-provenance.json
+            if git diff --cached --quiet; then echo "Nothing new to commit."; exit 0; fi
+            node --test backend/tests/wheel.test.js
+            git commit -qm "Wheel table k=${{ matrix.table.k }} v=${{ matrix.table.v }} ${{ matrix.table.t }} if ${{ matrix.table.m }}: annealed smaller"
+            if git push -q origin HEAD:main; then echo "pushed=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep $((RANDOM % 20 + 5))
+          done
+          echo "::error::Could not push after 8 attempts"; exit 1
+      - name: Update the API Lambda code
+        if: steps.commit.outputs.pushed == '1'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/deploy-lambda-code.sh
+
+  # Deploys main once more after every job, so a deploy that raced with a later commit can't leave a table out.
+  deploy:
+    needs: [ljcr, anneal]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Update the API Lambda code
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/deploy-lambda-code.sh

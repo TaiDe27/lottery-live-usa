@@ -20,6 +20,10 @@
   wheels-data.json would take those tables back out.
 - Guarantee classes, wheel cost and the Budget Wheel Finder's option list live in `static/js/wheel-rules.js` (`STRONG`), shared by wheels.js and budget-finder.js: every "t if t" plus the listed prize-level tiers are recommended; the rest
   are in the "More guarantees" catalog with total cost and minimum prize ("$0" only when the game's prize table pays nothing).
+- Shrinking existing tables (pools ≤ 20): `backend/scripts/improve_wheels.py`, run by the manual `improve-wheels.yml` workflow.
+  "t if t" tables can come from the La Jolla Covering Repository (ljcr.dmgordon.org); "t if m" tables get long annealing runs.
+  A table is replaced only when verified and strictly smaller. `backend/wheels-provenance.json` lists the tables taken from
+  La Jolla (credit them; the wheels page gets a credit line automatically when the first one is merged).
 - PayPal plans + webhook: `backend/scripts/setup-paypal.sh sandbox|live` (prompts for credentials).
 - Paid features are enforced only in `backend/src/api/wheel.js` (server side); the browser just shows lock labels.
 - Paddle rejected the domain (lottery = gambling category); payments use PayPal subscriptions instead.
