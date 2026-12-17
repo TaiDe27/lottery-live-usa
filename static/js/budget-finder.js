@@ -73,7 +73,7 @@
         const href = lock ? cfg.pricing : builderUrl(o);
         return `<a class="finder-row${o.pinned ? " pinned" : ""}" href="${href}">
           <span class="finder-main">${badge}<b>${o.v} numbers</b> · ${guaranteeText(o)}${strength}</span>
-          <span class="finder-meta">${o.lines.toLocaleString("en-US")} ${game.kind === "keno" ? "tickets" : "lines"} · total cost <b>${R.money(o.cost)}</b> · minimum prize: ${o.floor} ${cls}</span>
+          <span class="finder-meta">${o.lines.toLocaleString("en-US")} ${game.kind === "keno" ? "ticket" : "line"}${o.lines === 1 ? "" : "s"} · total cost <b>${R.money(o.cost)}</b> · minimum prize: ${o.floor} ${cls}</span>
           ${lock ? `<span class="finder-meta">Needs ${o.lock === "gold" ? "Gold" : "Platinum"} — tap to see plans</span>` : ""}
         </a>`;
       }).join("");
