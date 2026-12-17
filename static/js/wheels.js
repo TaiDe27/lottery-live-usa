@@ -20,19 +20,8 @@
     }
   }
   const selected = (container) => $$(".pool-n.on", container).map((b) => Number(b.dataset.n));
-  const money = (x) => "$" + x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-  // Lotto Max sells lines 4 for $6, so a wheel's cost rounds up to a whole set of 4.
-  const costOf = (game, lines) => (game.priceRule === "lottomax" ? Math.ceil(lines / 4) * 6 : lines * game.price);
-  const priceText = (game) => (game.priceRule === "lottomax" ? "$6 per 4 lines" : `${money(game.price)} per ${game.kind === "keno" ? "ticket" : "line"}`);
-
-  // Strong guarantees are recommended: every "t if t", plus the tiers that reach a real prize level.
-  // Everything else goes in the "More guarantees" catalog.
-  const STRONG = { 4: ["3-4"], 5: ["3-4", "4-5"], 6: ["4-6", "5-6"], 7: ["5-7", "6-7"], 8: ["6-7", "7-8"], 9: ["6-8", "7-9"], 10: ["6-9", "8-10"] };
-  const isStrong = (k, g) => { const [t, m] = g.split("-").map(Number); return t === m || (STRONG[k] || []).includes(g); };
-  // Prize for matching exactly t main numbers (no special ball). "$0" only when the game's prize
-  // table exists and pays nothing for that match.
-  const floorFor = (game, t) => game.floorText || (game.floors ? game.floors[t] || "$0" : "Prize table unavailable");
+  // Guarantee classes, cost and minimum prize are shared with the Budget Wheel Finder (wheel-rules.js).
+  const { money, costOf, priceText, isStrong, floorFor } = window.LLUWheelRules;
 
   // Number of distinct orders of a digit line: what a box bet on it covers.
   const boxWays = (digits) => {
@@ -128,6 +117,9 @@
     const guaranteeBox = $("[data-guarantees]", root);
     const count = $("[data-pool-count]", root);
     let game = null;
+    // Pre-fill from the Budget Wheel Finder: ?game=&type=full|abbreviated&v=&g=&price=
+    const params = new URLSearchParams(location.search);
+    let wantedGuarantee = params.get("g");
 
     const type = () => $("input[name=type]:checked", root).value;
     const refreshKeys = () => {
@@ -165,8 +157,13 @@
           (weak.length ? `<details class="g-more"${strong.length ? "" : " open"}><summary>More guarantees (${weak.length})</summary>
             <p class="fine">Lower guaranteed matches. The minimum prize can be $0 — check the total cost before you play.</p>
             <div class="g-list">${weak.map(([g, n]) => option(g, n, false)).join("")}</div></details>` : "");
-        const first = $("input[name=guarantee]", guaranteeBox);
-        if (first) first.checked = true;
+        const wanted = wantedGuarantee && $(`input[name=guarantee][value="${wantedGuarantee}"]`, guaranteeBox);
+        const first = wanted || $("input[name=guarantee]", guaranteeBox);
+        if (first) {
+          first.checked = true;
+          const more = first.closest("details");
+          if (more && wanted) more.open = true;
+        }
       } catch {
         guaranteeBox.innerHTML = "<p class='fine'>Couldn't load guarantees.</p>";
       }
@@ -251,9 +248,26 @@
         filters: f, history: game.history,
       }, game, game.id === "2by2");
     });
-    const start = new URLSearchParams(location.search).get("game");
+    const start = params.get("game");
     if (start) select.value = start;
     setGame(select.value);
+    const wantedPrice = num(params.get("price"));
+    if (game.editablePrice && wantedPrice > 0) {
+      $("[data-price]", root).value = wantedPrice.toFixed(2);
+      $("[data-price]", root).dispatchEvent(new Event("input"));
+    }
+    const wantedType = params.get("type");
+    const typeInput = wantedType && $(`input[name=type][value="${wantedType}"]`, root);
+    if (typeInput) {
+      typeInput.checked = true;
+      typeInput.dispatchEvent(new Event("change"));
+    }
+    const wantedPool = Math.round(num(params.get("v")));
+    if (wantedPool > 0) {
+      const hint = $("[data-finder-hint]", root);
+      hint.hidden = false;
+      hint.textContent = `From the Budget Wheel Finder: choose ${wantedPool} numbers${wantedGuarantee && wantedType === "abbreviated" ? `, then the "Match ${wantedGuarantee.replace("-", " if ")}" guarantee is selected for you` : ""}.`;
+    }
   }
 
   // MARK: - Positional wheels

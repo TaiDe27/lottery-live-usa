@@ -1,0 +1,86 @@
+/* Lottery Live USA — shared wheel rules: guarantee classes, cost, minimum prize, and the Budget Wheel
+ * Finder's option list. Used by wheels.js (builder) and budget-finder.js, and by the Node tests. */
+(function (root) {
+  "use strict";
+
+  const money = (x) => "$" + x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const comb = (n, k) => {
+    if (k < 0 || k > n) return 0;
+    let r = 1;
+    for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i;
+    return Math.round(r);
+  };
+
+  // Strong guarantees are recommended: every "t if t", plus the tiers that reach a real prize level.
+  // Everything else goes in the "More guarantees" catalog.
+  const STRONG = { 4: ["3-4"], 5: ["3-4", "4-5"], 6: ["4-6", "5-6"], 7: ["5-7", "6-7"], 8: ["6-7", "7-8"], 9: ["6-8", "7-9"], 10: ["6-9", "8-10"] };
+  const isStrong = (k, g) => { const [t, m] = g.split("-").map(Number); return t === m || (STRONG[k] || []).includes(g); };
+
+  // Lotto Max sells lines 4 for $6, so a wheel's cost rounds up to a whole set of 4.
+  const costOf = (game, lines) => (game.priceRule === "lottomax" ? Math.ceil(lines / 4) * 6 : lines * game.price);
+  const priceText = (game) => (game.priceRule === "lottomax" ? "$6 per 4 lines" : `${money(game.price)} per ${game.kind === "keno" ? "ticket" : "line"}`);
+
+  // Prize for matching exactly t main numbers (no special ball). "$0" only when the game's prize
+  // table exists and pays nothing for that match.
+  const floorFor = (game, t) => game.floorText || (game.floors ? game.floors[t] || "$0" : "Prize table unavailable");
+
+  // The API's line limits (backend/src/api/wheel.js): free 1,000, paid 5,000; full wheels use pools up to 40.
+  const FREE_MAX_LINES = 1000;
+  const PAID_MAX_LINES = 5000;
+  const FULL_MAX_POOL = 40;
+
+  /**
+   * Every wheel for `game` whose total cost fits `budget`: abbreviated tables (counts[k][v][g] = lines)
+   * and full wheels. Each option: { type, v, g, t, m, lines, cost, strong, floor, lock, pinned }.
+   * lock: null (free), "gold" (full wheel over the free line limit) or "platinum" (abbreviated).
+   */
+  function finderOptions(game, counts, budget) {
+    const k = game.k;
+    const field = game.hi - game.lo + 1;
+    const out = [];
+    const tables = (counts && counts[String(k)]) || {};
+    for (const [vs, gs] of Object.entries(tables)) {
+      const v = Number(vs);
+      if (v > field) continue;
+      for (const [g, lines] of Object.entries(gs)) {
+        const [t, m] = g.split("-").map(Number);
+        const cost = costOf(game, lines);
+        if (cost > budget) continue;
+        out.push({ type: "abbreviated", v, g, t, m, lines, cost, strong: isStrong(k, g), floor: floorFor(game, t), lock: "platinum", pinned: false });
+      }
+    }
+    for (let v = k + 1; v <= Math.min(field, FULL_MAX_POOL); v++) {
+      const lines = comb(v, k);
+      if (lines > PAID_MAX_LINES) break;
+      const cost = costOf(game, lines);
+      if (cost > budget) break;
+      out.push({ type: "full", v, g: `${k}-${k}`, t: k, m: k, lines, cost, strong: true, floor: floorFor(game, k),
+        lock: lines > FREE_MAX_LINES ? "gold" : null, pinned: false });
+    }
+    // "10 numbers, match 4 if 5" is recommended for 5-number lotto games only, and only when it fits the
+    // budget at this game's real price (the list above already dropped it otherwise).
+    if (k === 5 && game.kind !== "keno") {
+      const pin = out.find((o) => o.type === "abbreviated" && o.v === 10 && o.g === "4-5");
+      if (pin && pin.floor !== "$0") pin.pinned = true;
+    }
+    return out;
+  }
+
+  // Strength: strong before weak, then more guaranteed matches, then the easier condition (smaller m).
+  const byStrength = (a, b) => (b.strong - a.strong) || (b.t - a.t) || (a.m - b.m) || (a.cost - b.cost) || (a.v - b.v);
+  const SORTS = {
+    strength: byStrength,
+    cost: (a, b) => (a.cost - b.cost) || byStrength(a, b),
+    pool: (a, b) => (a.v - b.v) || byStrength(a, b),
+  };
+  // The pinned option always comes first; the rest follow the chosen order.
+  const sortOptions = (options, by) => [...options].sort((a, b) => (b.pinned - a.pinned) || (SORTS[by] || SORTS.strength)(a, b));
+
+  // Price for a state: the national price unless that state's config sets its own (e.g. Idaho Powerball $3).
+  const priceForState = (game, state) => {
+    const sp = state && game.statePrices && game.statePrices[state];
+    return sp && sp.price != null ? { price: sp.price, includes: sp.includes || null } : { price: game.price, includes: game.priceIncludes || null };
+  };
+
+  root.LLUWheelRules = { money, comb, STRONG, isStrong, costOf, priceText, floorFor, finderOptions, sortOptions, priceForState, FREE_MAX_LINES, PAID_MAX_LINES };
+})(typeof window !== "undefined" ? window : globalThis);

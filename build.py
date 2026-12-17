@@ -90,9 +90,14 @@ def wheel_games(site: Site) -> dict:
         if not p or g["shape"] != "numeric":
             continue
         group = "Multi-state" if g["is_multistate"] else (g["home_state"] or {}).get("name", "")
-        base = {"id": g["id"], "name": g["display_name"], "group": group, "price": float(p.get("price") or 0), "path": g["path"]}
+        price = g.get("national_price") if g.get("national_price") is not None else float(p.get("price") or 0)
+        base = {"id": g["id"], "name": g["display_name"], "group": group, "price": price, "path": g["path"]}
         if p.get("mainMustBeUnique", True) and g["match_kind"] in ("combinationMatch", "bullseyeMatch") and 4 <= p["mainCount"] <= 7:
             lotto.append({**base, "k": p["mainCount"], "lo": p["mainRangeLower"], "hi": p["mainRangeUpper"],
+                          # National price note (e.g. Mega Millions' built-in multiplier) and per-state prices
+                          # (Idaho and Montana sell Powerball at $3 with Power Play included).
+                          "priceIncludes": g.get("price_includes"), "statePrices": g.get("state_prices") or {},
+                          "states": [[st["code"], st["name"]] for st in g["states"]],
                           "special": [p["specialRangeLower"], p["specialRangeUpper"]] if p.get("specialCount") and p.get("specialRangeLower") is not None else None,
                           "specialName": p.get("specialName"), "floors": prize_floors(g, p["mainCount"]),
                           "history": [d["mainNumbers"] for d in g["drawings"][:30]]})
@@ -100,6 +105,13 @@ def wheel_games(site: Site) -> dict:
                 and p["mainRangeLower"] == 0 and p["mainRangeUpper"] == 9:
             digits.append({**base, "digits": p["mainCount"], "history": [d["mainNumbers"] for d in g["drawings"][:30]]})
     return {"lotto": lotto + PICK7_GAMES, "digits": digits, "keno": KENO_GAMES}
+
+
+def wheel_counts() -> dict:
+    """Line count of every abbreviated table, {k: {pool: {"t-m": lines}}}, read from the API's table file
+    at build time, so the Budget Wheel Finder needs no API call to list options."""
+    tables = json.loads((ROOT / "backend" / "src" / "api" / "wheels-data.json").read_text())
+    return {k: {v: {g: len(lines) for g, lines in gs.items()} for v, gs in vs.items()} for k, vs in tables.items()}
 
 
 def game_payload(game: dict) -> dict:
@@ -181,6 +193,9 @@ class Builder:
         self.render("wheels.html", "/lottery-wheels/", wheel_games=wg["lotto"])
         self.render("pick_wheels.html", "/pick-3-pick-4-wheels/", wheel_games=wg["digits"])
         self.render("keno_wheels.html", "/keno-wheels/", wheel_games=wg["keno"], keno=True)
+        self.render("budget_wheel_finder.html", "/budget-wheel-finder/",
+                    finder={"games": [{k: v for k, v in g.items() if k != "history"} for g in wg["lotto"] + wg["keno"]],
+                            "counts": wheel_counts()})
         self.render("pricing.html", "/pricing/")
         self.render("account.html", "/account/", sitemap=False)
         for name in ("terms", "privacy", "refund-policy", "contact"):

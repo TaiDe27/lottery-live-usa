@@ -144,3 +144,10 @@ select,.num-in{font:inherit;padding:9px 11px;border:1px solid #d8cfcf;border-rad
 .custom-game input{width:76px;padding:6px 8px;border:1px solid #d8cfcf;border-radius:8px;font:inherit}
 .box-ways{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .game-tag[hidden],.custom-game[hidden]{display:none}
+.budget-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.budget-btn{font:inherit;font-weight:700;border:2px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;cursor:pointer}
+.budget-btn.on{border-color:var(--red-700);background:#fff7f7}
+.budget-custom{font-size:14px}.budget-custom input{width:90px;padding:6px 8px;border:1px solid #d8cfcf;border-radius:8px;font:inherit}
+.finder-row{display:flex;flex-direction:column;gap:2px;border:2px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0;color:var(--ink);text-decoration:none}
+.finder-row:hover{border-color:var(--red-700)}.finder-row.pinned{border-color:var(--red-700);background:#fff7f7}
+.finder-meta{font-size:13.5px;color:var(--muted)}

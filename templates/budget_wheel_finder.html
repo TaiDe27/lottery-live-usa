@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Budget Wheel Finder – Lottery Wheels That Fit Your Budget{% endblock %}
+{% block description %}Set a budget first, then see every lottery and Keno wheel that fits it: pool size, guarantee, number of lines, total cost and minimum prize for Powerball, Mega Millions, state lotto games and Keno.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Lottery wheels', '/lottery-wheels/'), ('Budget Wheel Finder', '/budget-wheel-finder/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>Budget Wheel Finder</h1>
+  <p class="lede">Start with what you want to spend. Choose a game and a budget, and see every wheel that fits — how many numbers it uses, what it guarantees, how many lines it plays and what it costs.</p>
+</div></section>
+<div class="wrap" id="budget-finder-app" data-lotto-url="{{ url('/lottery-wheels/') }}" data-keno-url="{{ url('/keno-wheels/') }}">
+  <div class="tool-panel">
+    <div class="step"><label class="big-label">1. Game</label>{% with wheel_games = finder.games %}{% include "_wheel_select.html" %}{% endwith %}
+      <p class="fine" data-rules></p>
+      <div class="custom-game">
+        <label data-state-box hidden>Your state <select data-state><option value="">Any state (standard price)</option></select></label>
+        <label data-price-box hidden>Price per ticket $<input type="number" data-price min="0.01" step="0.01" value="1.00"></label>
+      </div>
+      <p class="fine" data-price-note hidden></p>
+    </div>
+    <div class="step"><label class="big-label">2. Budget</label>
+      <div class="budget-row">
+        {% for b in [5, 10, 20, 28, 50, 100] %}<button type="button" class="budget-btn{{ ' on' if b == 20 }}" data-budget="{{ b }}">${{ b }}</button>{% endfor %}
+        <label class="budget-custom">Custom $<input type="number" data-custom-budget min="1" step="1" placeholder="e.g. 35"></label>
+      </div>
+    </div>
+    <div class="step"><div class="step-head"><label class="big-label">3. Wheels that fit</label>
+      <label class="fine">Sort by <select data-sort class="small-select">
+        <option value="strength">Guarantee strength</option><option value="cost">Total cost</option><option value="pool">Number of numbers</option>
+      </select></label></div>
+      <p class="fine" data-summary></p>
+      <div data-results></div>
+    </div>
+  </div>
+
+  <section class="block prose">
+    <h2>How to read the list</h2>
+    <p><strong>Numbers</strong> is how many numbers you choose. A <strong>full wheel</strong> plays every combination of them; an <strong>abbreviated wheel</strong> plays far fewer lines and guarantees a minimum match — "match 4 if 5" means: if 5 of the drawn numbers are among yours, at least one line matches 4 of them. <strong>Strong</strong> guarantees reach a paying prize level; <strong>weak</strong> ones guarantee less, and their minimum prize can be $0.</p>
+    <p><strong>Minimum prize</strong> is what the guaranteed match pays on its own, without a special ball. For games with a special ball, such as Powerball or Mega Millions, a full wheel guarantees a line with all the drawn main numbers only; the jackpot also needs the special ball. Keno prizes vary by state — check your state's prize table.</p>
+    <p><strong>Total cost</strong> uses the game's price per line and doesn't include optional add-ons such as Power Play, unless your state includes them in the ticket price (Idaho and Montana sell Powerball at $3 with Power Play). Lotto Max is sold 4 lines for $6, so the cost rounds up to whole sets and any extra lines in the last set are quick picks.</p>
+    <div class="note"><strong>What a wheel can't do:</strong> every line has exactly the same chance as any other line. A wheel doesn't change the odds or the expected return; it only organizes your numbers and controls how prizes are spread across your lines. Guarantees apply only when their condition is met.</div>
+  </section>
+</div>
+<script type="application/json" id="finder-data">{{ finder|tojson_compact|replace('</', '<\\/')|safe }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url('/static/js/wheel-rules.js') }}?v={{ asset_version }}" defer></script><script src="{{ url('/static/js/budget-finder.js') }}?v={{ asset_version }}" defer></script>{% endblock %}

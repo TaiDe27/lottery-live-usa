@@ -9,6 +9,7 @@
   <p class="lede">Spread your favorite Keno numbers across 8, 9 or 10-spot tickets — full wheels, key wheels, or abbreviated wheels with a proven minimum guarantee.</p>
 </div></section>
 <div class="wrap" id="lotto-wheel-app">
+  <p class="fine">Not sure how many numbers to play? <a href="{{ url('/budget-wheel-finder/') }}?game=keno-8">Find a Keno wheel by budget →</a></p>
   {% include "_lotto_wheel_panel.html" %}
   <section class="block" data-out></section>
 
@@ -21,4 +22,4 @@
 </div>
 <script type="application/json" id="wheel-games">{{ wheel_games|tojson_compact|replace('</', '<\\/')|safe }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ url('/static/js/wheels.js') }}?v={{ asset_version }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url('/static/js/wheel-rules.js') }}?v={{ asset_version }}" defer></script><script src="{{ url('/static/js/wheels.js') }}?v={{ asset_version }}" defer></script>{% endblock %}

@@ -45,4 +45,4 @@
 </div>
 <script type="application/json" id="wheel-games">{{ wheel_games|tojson_compact|replace('</', '<\\/')|safe }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ url('/static/js/wheels.js') }}?v={{ asset_version }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url('/static/js/wheel-rules.js') }}?v={{ asset_version }}" defer></script><script src="{{ url('/static/js/wheels.js') }}?v={{ asset_version }}" defer></script>{% endblock %}

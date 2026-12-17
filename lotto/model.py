@@ -73,9 +73,14 @@ class Site:
         config_paths = sorted(data_dir.glob("data/*/config.json"))
         configs = [(p.parent.name, json.loads(p.read_text())) for p in config_paths]
         game_states: dict[str, list[str]] = {}
+        # Per-state price of each game: a state's config may override the shared definition (Idaho and
+        # Montana sell Powerball at $3 with Power Play included).
+        state_prices: dict[str, dict[str, tuple]] = {}
         for _, cfg in configs:
             for g in cfg["games"]:
                 game_states.setdefault(g["id"], []).append(cfg["stateCode"])
+                pick = g.get("pickRule") or {}
+                state_prices.setdefault(g["id"], {})[cfg["stateCode"]] = (pick.get("price"), pick.get("priceIncludes"))
         slug_by_code = {cfg["stateCode"]: slug for slug, cfg in configs}
 
         for slug, cfg in configs:
@@ -101,6 +106,14 @@ class Site:
                                     key=lambda s: s["name"])
             home = self.state_by_code.get(game["home_state_code"]) if game["home_state_code"] else None
             game["home_state"] = home
+            # The most common (price, priceIncludes) is the national price; other states are listed separately.
+            prices = state_prices.get(game["id"], {})
+            common = Counter(prices.values()).most_common(1)
+            national = common[0][0] if common else (None, None)
+            game["national_price"] = float(national[0]) if national[0] is not None else None
+            game["price_includes"] = national[1]
+            game["state_prices"] = {code: {"price": float(pr) if pr is not None else None, "includes": inc}
+                                    for code, (pr, inc) in sorted(prices.items()) if (pr, inc) != national}
             # "Texas Two Step" already names its state; prefixing it again gave "Texas Texas Two Step".
             named = home and game["name"].lower().startswith(home["name"].lower() + " ")
             game["display_name"] = game["name"] if game["is_multistate"] or not home or named else f"{home['name']} {game['name']}"

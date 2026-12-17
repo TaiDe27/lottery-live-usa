@@ -1,7 +1,7 @@
 # AGENTS.md
 
 - Build: `python3 build.py --data ../Lotto-Live-Data --out _preview --site-url http://localhost:8765`
-- Tests: `python3 -m unittest discover -s tests` and `node --test tests/site_js.test.mjs`
+- Tests: `python3 -m unittest discover -s tests`, `node --test tests/site_js.test.mjs` and `node --test tests/wheel_rules.test.mjs`
   (`node --test tests/` does not work — pass the file).
 - Never modify the Lotto-Live-Data repo or the iOS app from here; this repo only reads the data.
 - `lotto/interpreter.py` and `static/js/site.js` (match/quickPick) are ports of the iOS app's
@@ -18,7 +18,7 @@
   committed to main and the Lambda code is updated with `.github/scripts/deploy-lambda-code.sh` (needs the
   AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY secrets). `git pull` before running `backend/deploy.sh`, or a stale local
   wheels-data.json would take those tables back out.
-- Guarantee classes (static/js/wheels.js `STRONG`): every "t if t" plus the listed prize-level tiers are recommended; the rest
+- Guarantee classes, wheel cost and the Budget Wheel Finder's option list live in `static/js/wheel-rules.js` (`STRONG`), shared by wheels.js and budget-finder.js: every "t if t" plus the listed prize-level tiers are recommended; the rest
   are in the "More guarantees" catalog with total cost and minimum prize ("$0" only when the game's prize table pays nothing).
 - PayPal plans + webhook: `backend/scripts/setup-paypal.sh sandbox|live` (prompts for credentials).
 - Paid features are enforced only in `backend/src/api/wheel.js` (server side); the browser just shows lock labels.
