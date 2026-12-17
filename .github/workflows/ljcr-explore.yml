@@ -6,38 +6,10 @@ jobs:
   inspect:
     runs-on: ubuntu-latest
     steps:
-      - name: Zenodo record, licence, files
+      - name: README, licence, loader code, index sample, start of covers.json
         run: |
-          for r in 10779737 19735294; do
-            echo "=== record $r"
-            curl -sL --max-time 60 "https://zenodo.org/api/records/$r" > rec.json || true
-            python3 - <<'PY'
-          import json
-          d = json.load(open("rec.json"))
-          m = d.get("metadata", {})
-          print("title:", m.get("title")); print("version:", m.get("version"), "date:", m.get("publication_date"))
-          print("license:", m.get("license")); print("rights:", m.get("rights"))
-          print("description:", (m.get("description") or "")[:1500])
-          print("latest:", d.get("links", {}).get("latest"))
-          for f in d.get("files", []): print("file:", f.get("key"), f.get("size"), f.get("links", {}).get("self"))
-          PY
-          done
-      - name: Successor site and old host
-        run: |
-          for u in https://coveringrepository.com https://ljcr.dmgordon.org/cover.html https://www.dmgordon.org/cover; do
-            echo "=== $u"; curl -sIL --max-time 30 "$u" | grep -i -E "^HTTP|^location" || echo unreachable
-          done
-          curl -sL --max-time 30 https://coveringrepository.com | sed 's/<[^>]*>/ /g' | grep -i -E "licen|copyright|terms|cite|download|api|C\(" | head -30 || true
-      - name: Download and peek at the dataset files
-        run: |
-          python3 - <<'PY'
-          import json, urllib.request, os
-          d = json.load(open("rec.json"))
-          for f in d.get("files", [])[:3]:
-              url = f["links"]["self"]; name = f["key"]
-              print("downloading", name); urllib.request.urlretrieve(url, name)
-          PY
-          ls -la
-          for f in *.zip; do [ -f "$f" ] && unzip -q -o "$f" -d ds && echo "unzipped $f"; done
-          for f in *.tar.gz *.tgz *.tar.xz; do [ -f "$f" ] && mkdir -p ds && tar -xf "$f" -C ds && echo "untarred $f"; done
-          [ -d ds ] && { find ds -type f | head -30; echo "files: $(find ds -type f | wc -l)"; f=$(find ds -type f | grep -i -E "18.6.3|18_6_3|v18.*k6.*t3" | head -1); echo "sample: $f"; [ -n "$f" ] && head -15 "$f"; f2=$(find ds -type f | head -1); echo "first: $f2"; head -8 "$f2"; } || true
+          B=https://zenodo.org/api/records/19735294/files
+          for f in README.md LICENSE CITATION.cff covering_code.py; do echo "===== $f"; curl -sL --max-time 60 "$B/$f/content"; echo; done
+          echo "===== coverdata.json (first 1500 bytes)"; curl -sL --max-time 120 "$B/coverdata.json/content" | head -c 1500; echo
+          echo "===== covers.json (first 3000 bytes)"; curl -sL --max-time 120 -r 0-2999 "$B/covers.json/content"; echo
+          echo "===== range support"; curl -sIL --max-time 60 -r 0-10 "$B/covers.json/content" | grep -i -E "^HTTP|accept-ranges|content-range|content-length"
