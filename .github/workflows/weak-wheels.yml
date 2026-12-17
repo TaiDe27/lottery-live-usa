@@ -59,7 +59,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 20
+      max-parallel: 16
       matrix:
         table: ${{ fromJson(needs.plan.outputs.tables) }}
     name: k=${{ matrix.table.k }} v=${{ matrix.table.v }} ${{ matrix.table.t }} if ${{ matrix.table.m }}
