@@ -13,6 +13,11 @@
   everything: greedy + simulated annealing via cover_sa.c, needs a C compiler) regenerates `backend/src/api/wheels-data.json`;
   `--only` rebuilds just those line sizes (k 4-7 lotto incl. Pick 7, 8-10 Keno) and keeps every other table untouched.
   Every table is exhaustively verified before writing.
+- Weak-guarantee tables (pools 25 up to a game's whole field): `backend/scripts/build_weak_wheels.py`, built by partition and
+  proven by `weak_verify.c`. Runs in GitHub Actions (`weak-wheels.yml`, manual), one table per job; each finished table is
+  committed to main and the Lambda code is updated with `.github/scripts/deploy-lambda-code.sh` (needs the
+  AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY secrets). `git pull` before running `backend/deploy.sh`, or a stale local
+  wheels-data.json would take those tables back out.
 - Guarantee classes (static/js/wheels.js `STRONG`): every "t if t" plus the listed prize-level tiers are recommended; the rest
   are in the "More guarantees" catalog with total cost and minimum prize ("$0" only when the game's prize table pays nothing).
 - PayPal plans + webhook: `backend/scripts/setup-paypal.sh sandbox|live` (prompts for credentials).

@@ -1,0 +1,113 @@
+name: Build weak-guarantee wheel tables
+
+# Builds the big "weak guarantee" wheel tables (pools from 25 numbers up to a game's whole field) in
+# parallel jobs, one table per job. Each finished table is verified, merged into
+# backend/src/api/wheels-data.json, committed to main, and the API Lambda's code is updated so it
+# goes live right away. Run it by hand from the Actions tab.
+#
+# Deploying needs the repository secrets AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY of an IAM user
+# that may only update this function's code. Without them tables are still committed; deploy
+# with backend/deploy.sh (after a git pull) instead.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Only these tables, e.g. "5:70:3-5,7:52:4-7" (k:pool:t-m). Empty = all.'
+        required: false
+        default: ""
+      sa_seconds:
+        description: Annealing time budget per sub-table, in seconds
+        required: false
+        default: "1200"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weak-wheels
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  LAMBDA_FUNCTION: ${{ vars.LAMBDA_FUNCTION || 'lottery-live-usa-ApiFunction-nvzFBIIyVJ5I' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tables: ${{ steps.plan.outputs.tables }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          ONLY: ${{ github.event.inputs.only }}
+        run: |
+          python3 backend/scripts/build_weak_wheels.py --list > plan.json
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          tables = json.load(open("plan.json"))
+          only = {s.strip() for s in os.environ.get("ONLY", "").split(",") if s.strip()}
+          if only:
+              tables = [t for t in tables if f"{t['k']}:{t['v']}:{t['t']}-{t['m']}" in only]
+          print("tables=" + json.dumps(tables))
+          EOF
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.tables != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        table: ${{ fromJson(needs.plan.outputs.tables) }}
+    name: k=${{ matrix.table.k }} v=${{ matrix.table.v }} ${{ matrix.table.t }} if ${{ matrix.table.m }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build and verify the table
+        run: |
+          python3 backend/scripts/build_weak_wheels.py --one ${{ matrix.table.k }} ${{ matrix.table.v }} ${{ matrix.table.t }} ${{ matrix.table.m }} \
+            "$RUNNER_TEMP/table.json" --sa-seconds "${{ github.event.inputs.sa_seconds || '1200' }}" --sa-max-work 3e8
+
+      - name: Commit the table to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5 6 7 8; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 backend/scripts/build_weak_wheels.py --merge "$RUNNER_TEMP/table.json"
+            if git diff --quiet; then echo "Nothing new to commit."; exit 0; fi
+            node --test backend/tests/wheel.test.js
+            git commit -qam "Weak wheel table k=${{ matrix.table.k }} v=${{ matrix.table.v }} ${{ matrix.table.t }} if ${{ matrix.table.m }}"
+            if git push -q origin HEAD:main; then exit 0; fi
+            sleep $((RANDOM % 20 + 5))
+          done
+          echo "::error::Could not push after 8 attempts"; exit 1
+
+      - name: Update the API Lambda code
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/deploy-lambda-code.sh
+
+  # Deploys main once more after every table job is done, so a deploy that raced with a later
+  # commit can't leave a table out.
+  deploy:
+    needs: build
+    if: always() && needs.build.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Update the API Lambda code
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/deploy-lambda-code.sh
