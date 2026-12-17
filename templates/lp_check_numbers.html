@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{#- Paid-ad landing page (Google Ads). Rules: no ticket-buying / courier links anywhere on this page,
+    not indexed and not in the sitemap, responsible-play notice visible above the footer. -#}
+{% block title %}Did My Lottery Ticket Win? Check Powerball &amp; Mega Millions Numbers{% endblock %}
+{% block description %}Enter your Powerball or Mega Millions numbers and see if they won in any of the recent draws. Free, no sign-up.{% endblock %}
+{% block head %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>Did your lottery ticket win?</h1>
+  <p class="lede">Enter the numbers on your ticket and we'll check them against every recent draw, prize by prize. Free, no sign-up.</p>
+</div></section>
+<div class="wrap">
+  <nav class="tabs" aria-label="Choose a game">
+    {% for gid in lp_games %}<a href="#{{ gid }}" data-lp-tab="{{ gid }}"{% if loop.first %} class="on"{% endif %}>{{ site.games[gid].name }}</a>{% endfor %}
+  </nav>
+  {% for gid in lp_games %}{% set g = site.games[gid] %}
+  <section class="block tool" id="{{ gid }}" data-lp-panel="{{ gid }}"{% if not loop.first %} hidden{% endif %}>
+    <h2>Check your {{ g.name }} numbers</h2>
+    <p>Compared against the last {{ g.drawings|length }} {{ g.name }} draws{% if g.drawings %}, latest {{ g.drawings[0].drawDate.strftime('%a, %b %-d, %Y') }}{% endif %}.</p>
+    <div class="checker" data-game="lp-data-{{ gid }}"></div>
+    <script type="application/json" id="lp-data-{{ gid }}">{{ lp_payloads[gid]|tojson_compact|replace('</', '<\\/')|safe }}</script>
+  </section>
+  {% endfor %}
+
+  <section class="block">
+    <h2>Check every ticket automatically</h2>
+    <div class="card-grid">
+      <div class="glass lp-card"><h3>Scan your ticket</h3><p>Point your camera at a paper ticket. The app reads the numbers and checks them for you.</p></div>
+      <div class="glass lp-card"><h3>Save your numbers</h3><p>Save the numbers you play once. They're checked against every new draw.</p></div>
+      <div class="glass lp-card"><h3>Every state</h3><p>Results for Powerball, Mega Millions and the games of 48 state and territory lotteries.</p></div>
+    </div>
+    <p style="margin-top:18px"><a class="btn btn-gold" href="{{ app_store_url }}" rel="noopener">Get the free iPhone app</a></p>
+  </section>
+
+  <section class="block">
+    <h2>Planning your next numbers?</h2>
+    <p>Our <a href="{{ url('/lottery-wheels/') }}">lottery wheel generator</a> organizes a set of numbers into lines with a proven minimum guarantee, and the <a href="{{ url('/budget-wheel-finder/') }}">Budget Wheel Finder</a> shows every wheel that fits what you want to spend.</p>
+  </section>
+
+  <div class="note"><strong>Play responsibly.</strong> Lottery games are for adults only: 18+ in most states, 19+ in some, 21+ in Arizona, Iowa and Louisiana. Results here are unofficial, so always confirm with your state lottery. If you or someone you know has a gambling problem, call or text 1-800-GAMBLER.</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll("[data-lp-tab]").forEach((tab) => tab.addEventListener("click", (e) => {
+  e.preventDefault();
+  document.querySelectorAll("[data-lp-tab]").forEach((t) => t.classList.toggle("on", t === tab));
+  document.querySelectorAll("[data-lp-panel]").forEach((p) => { p.hidden = p.dataset.lpPanel !== tab.dataset.lpTab; });
+}));
+</script>
+{% endblock %}

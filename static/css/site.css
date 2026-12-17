@@ -250,3 +250,5 @@ select{border-radius:999px;padding-right:30px}
 @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
   .glass,.result-card,.tool-panel,.game-card,.checker-form,.qp-controls,.stat-trio>div,.freq,.price-card,.wheel-summary div,.results-table,.state-grid a,.chips a,.filter-group,.app-band-inner,.jackpot-list{background:rgba(255,255,255,.92)}
 }
+
+.lp-card{padding:18px 20px;border-radius:20px}.lp-card h3{margin:0 0 6px;font-size:17px}.lp-card p{margin:0;color:var(--muted)}

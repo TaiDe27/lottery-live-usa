@@ -197,6 +197,10 @@ class Builder:
                     finder={"games": [{k: v for k, v in g.items() if k != "history"} for g in wg["lotto"] + wg["keno"]],
                             "counts": wheel_counts()})
         self.render("pricing.html", "/pricing/")
+        # Paid-ad landing page: no courier links, noindex, kept out of the sitemap.
+        lp_games = [g for g in ("powerball", "mega-millions") if g in site.games and site.games[g]["checker_supported"]]
+        self.render("lp_check_numbers.html", "/lp/check-lottery-numbers/", sitemap=False, lp_games=lp_games,
+                    lp_payloads={g: game_payload(site.games[g]) for g in lp_games})
         self.render("account.html", "/account/", sitemap=False)
         for name in ("terms", "privacy", "refund-policy", "contact"):
             self.render(f"legal_{name.replace('-', '_')}.html", f"/{name}/")
