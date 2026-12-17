@@ -77,6 +77,7 @@
     </ul>
     {% else %}
     <p>Drawings: {{ game.draw_days|join(', ') }} at {{ game.draw_time_local }} {{ game.tz_abbr }}.</p>
+    {% if game.ticket_price %}<p>Price: ${{ '%.2f'|format(game.ticket_price) }} per play.</p>{% endif %}
     {% endif %}
   </section>
 

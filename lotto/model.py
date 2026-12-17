@@ -140,6 +140,8 @@ class Site:
             "is_multistate": is_multistate or len(set(state_codes)) > 1,
             "home_state_code": home_code, "state_codes": sorted(set(state_codes)),
             "shape": rule["shape"], "pick": pick, "match_kind": kind, "match_rule": raw.get("matchRule"),
+            # Display-only price for games with no pickRule (Powerball Xs & Os, NE MyDaY, MI Poker Lotto).
+            "ticket_price": raw.get("ticketPrice"),
             "payout": raw.get("payoutTable") or [], "draw_schedule": raw.get("drawSchedule") or "",
             "jackpot_description": raw.get("jackpotDescription"), "overall_odds": raw.get("overallOddsText"),
             "power_play": raw.get("powerPlay"), "multiplier_label": raw.get("multiplierLabel"),
