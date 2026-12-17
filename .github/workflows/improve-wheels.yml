@@ -1,9 +1,9 @@
 name: Improve wheel tables (La Jolla + long annealing)
 
 # Shrinks the existing abbreviated wheel tables with pools up to 20 (backend/scripts/improve_wheels.py):
-#  - "t if t" tables: best-known designs from the La Jolla Covering Repository (ljcr.dmgordon.org).
-#    The "ljcr" job always prints the repository's stated terms first; it only merges when
-#    ljcr_apply is "true", so the terms can be read before any of its data is used.
+#  - "t if t" tables: best-known designs from the La Jolla Covering Repository (Daniel M. Gordon), frozen in
+#    2026 and published on Zenodo under CC BY 4.0 (doi:10.5281/zenodo.19735294). The "ljcr" job prints the
+#    dataset's licence and only merges when ljcr_apply is "true".
 #  - "t if m" (m > t) tables: a long simulated-annealing run per table, started from the current table.
 # Every candidate is proven by weak_verify.c, merged only if it has strictly fewer lines, re-checked
 # by backend/tests/wheel.test.js before each commit, and the API Lambda's code is then updated.
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       ljcr_apply:
-        description: 'Merge La Jolla designs ("true" only after checking the printed terms)'
+        description: 'Merge La Jolla designs that are smaller than ours (CC BY 4.0, credited on the site)'
         required: false
         default: "false"
       run_sa:
@@ -49,15 +49,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Show the La Jolla Covering Repository's stated terms
+      - name: Show the dataset's licence (La Jolla Covering Repository on Zenodo)
         run: |
-          for page in "" table.html; do
-            echo "== https://ljcr.dmgordon.org/cover/$page"
-            curl -sL --max-time 60 "https://ljcr.dmgordon.org/cover/$page" | sed 's/<[^>]*>/ /g' \
-              | grep -i -E "copyright|terms|permission|licen|cite|citation|may be used|free|reproduc|acknowledg" | head -20 || true
-          done
-      - name: Fetch and verify every "t if t" table
-        run: python3 backend/scripts/improve_wheels.py --ljcr "$RUNNER_TEMP/ljcr"
+          curl -sL --max-time 60 https://zenodo.org/api/records/19735294 \
+            | python3 -c "import sys,json;m=json.load(sys.stdin)['metadata'];print(m['title'],m.get('version'),'licence:',m['license'])"
+      - name: Stream covers.json (about 4 GB) and verify every "t if t" table
+        run: |
+          curl -sL --fail --max-time 3000 https://zenodo.org/api/records/19735294/files/covers.json/content \
+            | python3 backend/scripts/improve_wheels.py --ljcr "$RUNNER_TEMP/ljcr"
       - name: Commit the improved tables to main
         if: github.event.inputs.ljcr_apply == 'true'
         run: |

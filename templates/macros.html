@@ -58,7 +58,7 @@
 
 {% macro game_card(game, state=None) -%}
 <a class="game-card" href="{{ url(game.path) }}">
-  <div class="gc-head"><h3>{{ game.name }}</h3><time>{{ game.latest.drawDate.strftime('%a, %b %-d') }}</time></div>
+  <div class="gc-head"><h3 class="game-title accent-{{ game.special_color }}">{{ game.name }}</h3><time>{{ game.latest.drawDate.strftime('%a, %b %-d') }}</time></div>
   {{ balls(game, game.latest, 'sm') }}
   {% if game.jackpot %}<div class="gc-jackpot">Next jackpot <b>{{ game.jackpot.text }}</b></div>{% endif %}
 </a>

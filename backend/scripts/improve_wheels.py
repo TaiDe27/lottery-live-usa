@@ -3,7 +3,8 @@
 
 Two sources of smaller tables, each proven by weak_verify.c before it can be used:
   * "t if t" tables: the best-known covering design C(v, k, t) from the La Jolla Covering Repository
-    (ljcr.dmgordon.org), downloaded on a GitHub Actions runner.
+    (Daniel M. Gordon; frozen 2026 and published on Zenodo under CC BY 4.0, doi:10.5281/zenodo.19735294),
+    streamed on a GitHub Actions runner.
   * "t if m" tables (m > t): a long simulated-annealing run (cover_sa.c) started from the current table,
     in several rounds with different seeds, each round starting from the best cover so far.
 A table is replaced only when the new one is verified and has strictly fewer lines; nothing else in
@@ -13,20 +14,17 @@ wheels-data.json is touched. Where a La Jolla design is used, backend/wheels-pro
 Usage:
   improve_wheels.py --list [--sa|--ljcr]       JSON list of tables, for the CI matrix
   improve_wheels.py --one K V T M OUT.json     anneal one m>t table (--sa-minutes N, default 25)
-  improve_wheels.py --ljcr OUT_DIR             fetch + verify every t-if-t table from La Jolla
+  improve_wheels.py --ljcr OUT_DIR < covers.json   verify La Jolla designs for every t-if-t table
   improve_wheels.py --merge FILE...            add improved tables (never a bigger one)
-  improve_wheels.py --parse-ljcr FILE V K      parse a saved La Jolla page (for tests)
 """
 from __future__ import annotations
 
-import html
 import json
 import re
 import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -35,10 +33,12 @@ DATA = HERE.parents[0] / "src" / "api" / "wheels-data.json"
 PROVENANCE = HERE.parents[0] / "wheels-provenance.json"
 WHEELS_PAGE = ROOT / "templates" / "wheels.html"
 MAX_POOL = 20
-LJCR_URL = "https://ljcr.dmgordon.org/cover/show_cover.php?v={v}&k={k}&t={t}"
-LJCR_CREDIT = ('    <p class="fine">Some "match t if t" tables use best-known designs from the '
-               '<a href="https://ljcr.dmgordon.org/cover/table.html" rel="noopener">La Jolla Covering Repository</a> '
-               '(ljcr.dmgordon.org); every table is verified by us before use.</p>\n')
+LJCR_URL = "https://doi.org/10.5281/zenodo.19735294"
+LJCR_SOURCE = "La Jolla Covering Repository, Daniel M. Gordon, CC BY 4.0"
+LJCR_CREDIT = ('    <p class="fine">Some "match t if t" tables use best-known covering designs from the '
+               '<a href="https://doi.org/10.5281/zenodo.19735294" rel="noopener">La Jolla Covering Repository</a> '
+               'by Daniel M. Gordon, licensed <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a> '
+               '(converted to our format); every table is verified by us before use.</p>\n')
 
 
 def arg(name, default, cast):
@@ -84,54 +84,56 @@ def tables():
 
 
 # MARK: - La Jolla Covering Repository ("t if t" = covering design C(v, k, t))
+# covers.json (about 4 GB) is line-oriented: '"C(v,k,t)": [' then one '[a,b,...],' block per line, 1-based.
 
-def parse_ljcr(text, v, k):
-    """Blocks of a La Jolla covering page: lines of exactly k distinct numbers in 1..v (or 0..v-1)."""
-    blocks = re.findall(r"<pre[^>]*>(.*?)</pre>", text, flags=re.S | re.I)
-    text = "\n".join(blocks) if blocks else text  # the design itself is in <pre> when the page has one
-    text = html.unescape(re.sub(r"<[^>]+>", "\n", text))
-    lines = []
-    for raw in text.splitlines():
-        nums = raw.split()
-        if len(nums) == k and all(n.isdigit() for n in nums):
-            lines.append([int(n) for n in nums])
-    if not lines:
-        return []
-    lo = min(min(l) for l in lines)
-    hi = max(max(l) for l in lines)
-    shift = 1 if lo >= 1 and hi <= v else (0 if lo >= 0 and hi <= v - 1 else None)
-    if shift is None:
-        return []
-    return [sorted(n - shift for n in l) for l in lines]
+COVER_KEY = re.compile(r'^\s*"(C\(\d+,\d+,\d+\))"\s*:\s*\[')
 
 
-def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "lottery-live-usa wheel verifier"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read().decode("utf-8", "replace")
+def read_covers(stream, wanted):
+    """Collects the blocks of the wanted 'C(v,k,t)' names from a covers.json stream, line by line."""
+    found, name, block = {}, None, None
+    for raw in stream:
+        line = raw.decode() if isinstance(raw, bytes) else raw
+        m = COVER_KEY.match(line)
+        if m:
+            if name in wanted:
+                found[name] = block
+                if len(found) == len(wanted):
+                    return found
+            name, block = m.group(1), []
+            continue
+        if name in wanted and line.lstrip().startswith("["):
+            nums = re.findall(r"\d+", line)
+            if nums:
+                block.append([int(n) for n in nums])
+    if name in wanted:
+        found[name] = block
+    return found
 
 
-def run_ljcr(out_dir):
+def run_ljcr(out_dir, stream):
     verifier = compile_c("weak_verify")
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    for tb in [x for x in tables() if x["t"] == x["m"]]:
-        k, v, t, m, cur = tb["k"], tb["v"], tb["t"], tb["m"], tb["lines"]
-        url = LJCR_URL.format(v=v, k=k, t=t)
-        try:
-            lines = parse_ljcr(fetch(url), v, k)
-        except Exception as e:  # noqa: BLE001 - report and continue with the next table
-            print(f"k={k} v={v} {t} if {t}: fetch failed ({e})")
+    todo = {f"C({x['v']},{x['k']},{x['t']})": x for x in tables() if x["t"] == x["m"]}
+    designs = read_covers(stream, set(todo))
+    improved = 0
+    for name, tb in sorted(todo.items(), key=lambda kv: (kv[1]["k"], kv[1]["v"], kv[1]["t"])):
+        k, v, t, cur = tb["k"], tb["v"], tb["t"], tb["lines"]
+        raw = designs.get(name)
+        if not raw:
+            print(f"k={k} v={v} {t} if {t}: not in the dataset")
             continue
-        finally:
-            time.sleep(1)  # be gentle with the repository
-        ok = bool(lines) and verify(verifier, lines, v, k, t, m)
+        lines = [sorted(n - 1 for n in b) for b in raw]
+        ok = verify(verifier, lines, v, k, t, t)
         better = ok and len(lines) < cur
-        print(f"k={k} v={v} {t} if {t}: ours {cur}, La Jolla {len(lines) if lines else '-'}"
-              f"{' (verified)' if ok else ' (NOT verified - ignored)' if lines else ''}{' -> IMPROVED' if better else ''}")
+        improved += better
+        print(f"k={k} v={v} {t} if {t}: ours {cur}, La Jolla {len(lines)}"
+              f"{'' if ok else ' (FAILED verification - ignored)'}{' -> IMPROVED' if better else ''}")
         if better:
             (out_dir / f"ljcr_{k}_{v}_{t}.json").write_text(json.dumps(
-                {"k": k, "v": v, "g": f"{t}-{m}", "lines": encode(lines), "source": "ljcr", "url": url, "old": cur}))
+                {"k": k, "v": v, "g": f"{t}-{t}", "lines": encode(lines), "source": "ljcr", "url": LJCR_URL, "old": cur}))
+    print(f"{len(designs)} of {len(todo)} designs found, {improved} smaller than ours")
     return 0
 
 
@@ -181,7 +183,7 @@ def merge(paths):
         byg[r["g"]] = r["lines"]
         key = f"{r['k']}:{r['v']}:{r['g']}"
         if r.get("source") == "ljcr":
-            prov[key] = {"source": "La Jolla Covering Repository (ljcr.dmgordon.org)", "url": r["url"], "lines": len(r["lines"])}
+            prov[key] = {"source": LJCR_SOURCE, "url": r["url"], "lines": len(r["lines"])}
         else:
             prov.pop(key, None)  # our own annealed table replaced whatever was there
         print(f"k={r['k']} v={r['v']} {r['g']}: {len(old)} -> {len(r['lines'])} lines ({r.get('source')})")
@@ -213,13 +215,9 @@ def main():
         k, v, t, m = (int(x) for x in sys.argv[i + 1:i + 5])
         return run_one(k, v, t, m, sys.argv[i + 5])
     if "--ljcr" in sys.argv:
-        return run_ljcr(sys.argv[sys.argv.index("--ljcr") + 1])
+        return run_ljcr(sys.argv[sys.argv.index("--ljcr") + 1], sys.stdin.buffer)
     if "--merge" in sys.argv:
         return merge([p for p in sys.argv[sys.argv.index("--merge") + 1:] if not p.startswith("--")])
-    if "--parse-ljcr" in sys.argv:
-        i = sys.argv.index("--parse-ljcr")
-        print(json.dumps(parse_ljcr(Path(sys.argv[i + 1]).read_text(), int(sys.argv[i + 2]), int(sys.argv[i + 3]))))
-        return 0
     print(__doc__)
     return 2
 

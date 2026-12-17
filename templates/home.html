@@ -11,8 +11,7 @@
   {% for gid in ['powerball', 'mega-millions'] if gid in site.games %}{% set g = site.games[gid] %}
     <div class="result-card">
       <div class="rc-main">
-        <h2><a href="{{ url(g.path) }}">{{ g.name }}</a></h2>
-        <div class="rc-label">{{ g.latest.drawDate.strftime('%A, %b %-d, %Y') }}</div>
+        <div class="rc-head"><h2 class="game-title accent-{{ g.special_color }}"><a href="{{ url(g.path) }}">{{ g.name }}</a></h2><time>{{ g.latest.drawDate.strftime('%a, %b %-d, %Y') }}</time></div>
         {{ m.balls(g, g.latest, 'lg') }}
         {{ m.jackpot_line(g) }}
       </div>
