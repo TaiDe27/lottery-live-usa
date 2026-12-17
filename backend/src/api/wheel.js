@@ -1,5 +1,6 @@
 "use strict";
-// Wheel engine: lotto full / key / abbreviated wheels and Pick 2-5 positional wheels, with filters.
+// Wheel engine: lotto (Pick 4-7) and Keno (8/9/10-spot) full / key / abbreviated wheels and Pick 2-5
+// positional wheels, with filters.
 // Every request is checked against the caller's tier here (server side) so paid features can't be
 // unlocked from the browser.
 
@@ -92,22 +93,38 @@ function hypergeomAtLeast(N, drawn, v, m) {
   return p;
 }
 
-// MARK: - Lotto wheels
+// MARK: - Lotto and Keno wheels
 
-function lottoWheel(req, tier) {
-  const { k, lo, hi } = req;
-  if (![k, lo, hi].every(isInt) || k < 3 || k > 7 || lo >= hi || hi - lo > 99) throw new WheelError(400, "bad_game", "Invalid game rules.");
+// Keno: 20 of 80 numbers are drawn and each ticket plays k "spots".
+const KENO = { lo: 1, hi: 80, drawn: 20 };
+
+// Chance that all `keys` are drawn and at least `need` of the other `rest` pool numbers are too.
+function keyedChance(N, drawn, keys, rest, need) {
+  let p = 0;
+  for (let x = need; x <= Math.min(rest, drawn - keys); x++) p += (comb(rest, x) * comb(N - keys - rest, drawn - keys - x)) / comb(N, drawn);
+  return p;
+}
+
+function lottoWheel(req, tier, keno = false) {
+  const { k } = req;
+  const lo = keno ? KENO.lo : req.lo;
+  const hi = keno ? KENO.hi : req.hi;
+  const kOk = keno ? k >= 8 && k <= 10 : k >= 3 && k <= 7;
+  if (![k, lo, hi].every(isInt) || !kOk || lo >= hi || hi - lo > 99) throw new WheelError(400, "bad_game", "Invalid game rules.");
   const pool = uniqSorted(req.pool || []);
   if (!pool.every((n) => isInt(n) && n >= lo && n <= hi)) throw new WheelError(400, "bad_pool", `Numbers must be between ${lo} and ${hi}.`);
   if (pool.length < k + 1) throw new WheelError(400, "bad_pool", `Choose at least ${k + 1} numbers.`);
-  if (pool.length > 40) throw new WheelError(400, "bad_pool", "Choose at most 40 numbers.");
   const type = req.type || "full";
+  // Abbreviated tables go up to a game's whole number field; full and key wheels stay at 40.
+  const maxPool = type === "abbreviated" ? 80 : 40;
+  if (pool.length > maxPool) throw new WheelError(400, "bad_pool", `Choose at most ${maxPool} numbers.`);
   const filters = req.filters || {};
   const goldUsed = usedFilters(filters, LOTTO_GOLD_FILTERS);
   const platUsed = usedFilters(filters, LOTTO_PLATINUM_FILTERS);
   if (goldUsed.length) need(tier, "gold", "filters");
   if (platUsed.length) need(tier, "platinum", "advanced filters");
   const N = hi - lo + 1;
+  const drawn = keno ? KENO.drawn : k;
   const maxLines = TIERS[tier] ? PAID_MAX_LINES : FREE_MAX_LINES;
   let lines, guarantee, probability, probabilityText, notes = [];
 
@@ -118,9 +135,15 @@ function lottoWheel(req, tier) {
     const keep = lottoFilter(filters, { lo, hi, history: req.history });
     lines = [];
     for (const line of combinations(pool, k)) if (keep(line)) lines.push(line);
-    guarantee = `Jackpot line included if all ${k} winning numbers are among your ${pool.length}`;
-    probability = comb(pool.length, k) / comb(N, k);
-    probabilityText = "Chance all winning numbers fall in your pool";
+    if (keno) {
+      guarantee = `If ${k} or more of your ${pool.length} numbers are drawn, one ticket hits all ${k} spots`;
+      probability = hypergeomAtLeast(N, drawn, pool.length, k);
+      probabilityText = `Chance at least ${k} of your numbers are drawn`;
+    } else {
+      guarantee = `Jackpot line included if all ${k} winning numbers are among your ${pool.length}`;
+      probability = comb(pool.length, k) / comb(N, k);
+      probabilityText = "Chance all winning numbers fall in your pool";
+    }
     if (goldUsed.length || platUsed.length) notes.push("Filters removed some lines, so the full-wheel guarantee no longer applies to the removed combinations.");
   } else if (type === "key") {
     need(tier, "gold", "key wheels");
@@ -136,17 +159,17 @@ function lottoWheel(req, tier) {
       if (keep(line)) lines.push(line);
     }
     guarantee = `Every line contains your key number${keys.length > 1 ? "s" : ""} ${keys.join(", ")}. Jackpot line included if the keys and the other winning numbers are all in your pool`;
-    probability = comb(rest.length, k - keys.length) / comb(N, k);
-    probabilityText = "Chance the keys are drawn and the rest fall in your pool";
+    probability = keno ? keyedChance(N, drawn, keys.length, rest.length, k - keys.length) : comb(rest.length, k - keys.length) / comb(N, k);
+    probabilityText = keno ? `Chance the keys and at least ${k - keys.length} of your other numbers are drawn` : "Chance the keys are drawn and the rest fall in your pool";
   } else if (type === "abbreviated") {
     need(tier, "platinum", "abbreviated wheels");
     const [t, m] = String(req.guarantee || "").split("-").map(Number);
     const table = ((tables()[String(k)] || {})[String(pool.length)] || {})[`${t}-${m}`];
     if (!table) throw new WheelError(400, "no_table", "No abbreviated wheel is available for this pool size and guarantee.", { available: availableGuarantees(k, pool.length) });
     lines = table.map((code) => [...code].map((c) => pool[c.charCodeAt(0) - 65]));
-    guarantee = `At least one line matches ${t} if ${m} of the winning numbers are among your ${pool.length}`;
-    probability = hypergeomAtLeast(N, k, pool.length, m);
-    probabilityText = `Chance at least ${m} winning numbers fall in your pool (the condition for the guarantee)`;
+    guarantee = `At least one ${keno ? "ticket" : "line"} matches ${t} if ${m} of the ${keno ? "drawn numbers" : "winning numbers"} are among your ${pool.length}`;
+    probability = hypergeomAtLeast(N, drawn, pool.length, m);
+    probabilityText = `Chance at least ${m} ${keno ? "drawn numbers" : "winning numbers"} fall in your pool (the condition for the guarantee)`;
     if (goldUsed.length || platUsed.length) notes.push("Filters are not applied to abbreviated wheels because removing lines would break the guarantee.");
   } else {
     throw new WheelError(400, "bad_type", "Unknown wheel type.");
@@ -163,7 +186,9 @@ function lottoWheel(req, tier) {
     guarantee,
     probability,
     probabilityText,
-    jackpotOdds: `Each line has the same 1 in ${comb(N, k).toLocaleString("en-US")} chance at the main numbers as any other line.`,
+    jackpotOdds: keno
+      ? `Each ${k}-spot ticket has the same 1 in ${Math.round(1 / hypergeomAtLeast(N, drawn, k, k)).toLocaleString("en-US")} chance of hitting all ${k} spots as any other ${k}-spot ticket.`
+      : `Each line has the same 1 in ${comb(N, k).toLocaleString("en-US")} chance at the main numbers as any other line.`,
     notes,
   };
 }
@@ -268,6 +293,7 @@ function generate(req, tier = "free") {
   if (!TIERS.hasOwnProperty(tier)) tier = "free";
   if (req.kind === "digits") return digitsWheel(req, tier);
   if (req.kind === "lotto") return lottoWheel(req, tier);
+  if (req.kind === "keno") return lottoWheel({ ...req, specials: [] }, tier, true);
   throw new WheelError(400, "bad_kind", "Unknown wheel kind.");
 }
 

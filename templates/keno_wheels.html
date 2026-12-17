@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Keno Wheel Generator – 8, 9 &amp; 10-Spot Full, Key &amp; Abbreviated Wheels{% endblock %}
+{% block description %}Free Keno wheel generator for 8-spot, 9-spot and 10-spot tickets. Build full wheels, key wheels and abbreviated wheels with proven minimum guarantees and the exact cost at your state's ticket price.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Keno wheels', '/keno-wheels/')]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>Keno wheel generator</h1>
+  <p class="lede">Spread your favorite Keno numbers across 8, 9 or 10-spot tickets — full wheels, key wheels, or abbreviated wheels with a proven minimum guarantee.</p>
+</div></section>
+<div class="wrap" id="lotto-wheel-app">
+  {% include "_lotto_wheel_panel.html" %}
+  <section class="block" data-out></section>
+
+  <section class="block prose">
+    <h2>How Keno wheels work</h2>
+    <p>Keno draws 20 numbers from 1 to 80. A wheel arranges a pool of numbers you choose into several tickets with the same number of spots. A <strong>full wheel</strong> plays every combination, so if enough of your numbers are drawn, one ticket hits every spot. An <strong>abbreviated wheel</strong> plays far fewer tickets and guarantees a minimum match — for example, "match 6 if 7" means: if 7 of the drawn numbers are among your numbers, at least one ticket hits 6 spots.</p>
+    <p>Keno prizes and ticket prices differ by state, so check your state's prize table for what each match pays, and set your ticket price above to see the exact cost. We have no Keno draw history, so filters that use past draws aren't available here.</p>
+    <div class="note"><strong>What a wheel can't do:</strong> every ticket has exactly the same chance as any other ticket with the same number of spots. A wheel doesn't change the odds or the expected return; it only organizes your numbers and controls how prizes are spread across your tickets. Guarantees apply only when their condition is met, and we show you the chance of that next to every wheel.</div>
+  </section>
+</div>
+<script type="application/json" id="wheel-games">{{ wheel_games|tojson_compact|replace('</', '<\\/')|safe }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url('/static/js/wheels.js') }}?v={{ asset_version }}" defer></script>{% endblock %}

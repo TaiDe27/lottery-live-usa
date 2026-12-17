@@ -1,4 +1,4 @@
-/* Lottery Live USA — lotto wheel and Pick 3/4 positional wheel generators (computed by the API). */
+/* Lottery Live USA — lotto / Keno wheel and Pick 2-5 positional wheel generators (computed by the API). */
 (function () {
   "use strict";
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -20,6 +20,27 @@
     }
   }
   const selected = (container) => $$(".pool-n.on", container).map((b) => Number(b.dataset.n));
+  const money = (x) => "$" + x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // Lotto Max sells lines 4 for $6, so a wheel's cost rounds up to a whole set of 4.
+  const costOf = (game, lines) => (game.priceRule === "lottomax" ? Math.ceil(lines / 4) * 6 : lines * game.price);
+  const priceText = (game) => (game.priceRule === "lottomax" ? "$6 per 4 lines" : `${money(game.price)} per ${game.kind === "keno" ? "ticket" : "line"}`);
+
+  // Strong guarantees are recommended: every "t if t", plus the tiers that reach a real prize level.
+  // Everything else goes in the "More guarantees" catalog.
+  const STRONG = { 4: ["3-4"], 5: ["3-4", "4-5"], 6: ["4-6", "5-6"], 7: ["5-7", "6-7"], 8: ["6-7", "7-8"], 9: ["6-8", "7-9"], 10: ["6-9", "8-10"] };
+  const isStrong = (k, g) => { const [t, m] = g.split("-").map(Number); return t === m || (STRONG[k] || []).includes(g); };
+  // Prize for matching exactly t main numbers (no special ball). "$0" only when the game's prize
+  // table exists and pays nothing for that match.
+  const floorFor = (game, t) => game.floorText || (game.floors ? game.floors[t] || "$0" : "Prize table unavailable");
+
+  // Number of distinct orders of a digit line: what a box bet on it covers.
+  const boxWays = (digits) => {
+    const fact = (x) => (x <= 1 ? 1 : x * fact(x - 1));
+    const counts = {};
+    digits.forEach((d) => (counts[d] = (counts[d] || 0) + 1));
+    return Object.values(counts).reduce((a, c) => a / fact(c), fact(digits.length));
+  };
 
   function upgradeMessage(err) {
     const tier = err.data && err.data.required === "platinum" ? "Platinum" : "Gold";
@@ -32,7 +53,7 @@
     summary.className = "wheel-summary";
     summary.innerHTML = `
       <div><b>${res.count.toLocaleString("en-US")}</b><span>lines${res.truncated ? " (list truncated)" : ""}</span></div>
-      ${res.cost != null ? `<div><b>$${res.cost.toLocaleString("en-US", { minimumFractionDigits: 2 })}</b><span>cost at $${game.price.toFixed(2)}/line</span></div>` : ""}
+      ${game.price ? `<div><b>${money(costOf(game, res.count))}</b><span>cost at ${priceText(game)}</span></div>` : ""}
       <div><b>${odds(res.probability)}</b><span>${res.probabilityText}</span></div>`;
     out.append(summary);
     const g = document.createElement("p");
@@ -68,6 +89,10 @@
       l.m.forEach((n) => balls.append(Object.assign(document.createElement("span"), { className: "ball", textContent: n })));
       if (!specialFirst) sp.forEach((b) => balls.append(b));
       li.append(balls);
+      if (game.digits) {
+        const ways = boxWays(l.m);
+        li.append(Object.assign(document.createElement("span"), { className: "box-ways", textContent: `Box: ${ways} way${ways === 1 ? "" : "s"}` }));
+      }
       list.append(li);
     });
     out.append(list);
@@ -100,7 +125,7 @@
     const poolGrid = $("[data-pool]", root);
     const keyGrid = $("[data-keys]", root);
     const specialGrid = $("[data-specials]", root);
-    const guarantee = $("[data-guarantee]", root);
+    const guaranteeBox = $("[data-guarantees]", root);
     const count = $("[data-pool-count]", root);
     let game = null;
 
@@ -116,17 +141,34 @@
         keyGrid.append(b);
       });
     };
+    const option = (g, n, recommended) => {
+      const [t, m] = g.split("-").map(Number);
+      const unit = game.kind === "keno" ? "tickets" : "lines";
+      return `<label class="g-opt"><input type="radio" name="guarantee" value="${g}">
+        <b>Match ${t} if ${m}</b>${recommended ? ' <em class="tier free">Recommended</em>' : ""}
+        <span>${n.toLocaleString("en-US")} ${unit} · total cost ${game.price ? money(costOf(game, n)) : "—"} · minimum prize: ${floorFor(game, t)}</span></label>`;
+    };
     const refreshGuarantees = async () => {
       const v = selected(poolGrid).length;
-      guarantee.innerHTML = "<option value=''>Loading…</option>";
+      guaranteeBox.innerHTML = "<p class='fine'>Loading…</p>";
       try {
         const res = await window.LLUMember.api(`/wheel/options?k=${game.k}&v=${v}`);
-        const opts = Object.entries(res.guarantees);
-        guarantee.innerHTML = opts.length
-          ? opts.map(([g, n]) => { const [t, m] = g.split("-"); return `<option value="${g}">Match ${t} if ${m} of the winning numbers are in your pool — ${n} lines</option>`; }).join("")
-          : `<option value="">No abbreviated wheel for ${v} numbers (available for ${game.k + 1}–20)</option>`;
+        const opts = Object.entries(res.guarantees).sort(([, x], [, y]) => x - y);
+        const strong = opts.filter(([g]) => isStrong(game.k, g));
+        const weak = opts.filter(([g]) => !isStrong(game.k, g));
+        if (!opts.length) {
+          guaranteeBox.innerHTML = `<p class="fine">No abbreviated wheel for ${v} numbers. Choose a different number of numbers.</p>`;
+          return;
+        }
+        guaranteeBox.innerHTML =
+          (strong.length ? `<div class="g-list">${strong.map(([g, n]) => option(g, n, floorFor(game, Number(g.split("-")[0])) !== "$0")).join("")}</div>` : "") +
+          (weak.length ? `<details class="g-more"${strong.length ? "" : " open"}><summary>More guarantees (${weak.length})</summary>
+            <p class="fine">Lower guaranteed matches. The minimum prize can be $0 — check the total cost before you play.</p>
+            <div class="g-list">${weak.map(([g, n]) => option(g, n, false)).join("")}</div></details>` : "");
+        const first = $("input[name=guarantee]", guaranteeBox);
+        if (first) first.checked = true;
       } catch {
-        guarantee.innerHTML = "<option value=''>Couldn't load guarantees</option>";
+        guaranteeBox.innerHTML = "<p class='fine'>Couldn't load guarantees.</p>";
       }
     };
     const onPool = () => {
@@ -135,18 +177,59 @@
       if (type() === "key") refreshKeys();
       if (type() === "abbreviated") refreshGuarantees();
     };
+    const setRules = () => {
+      $("[data-rules]", root).textContent = `${game.kind === "keno" ? `${game.k} spots from ${game.lo}–${game.hi}, 20 numbers drawn` : `Pick ${game.k} from ${game.lo}–${game.hi}`}${game.special ? ` + ${game.specialName || "special ball"} ${game.special[0]}–${game.special[1]}` : ""} · ${priceText(game)}`;
+    };
     const setGame = (id) => {
-      game = games.find((g) => g.id === id) || games[0];
+      const base = games.find((g) => g.id === id) || games[0];
+      game = { ...base };
       grid(poolGrid, game.lo, game.hi, onPool);
+      const tag = $("[data-game-tag]", root);
+      tag.hidden = !game.tag;
+      tag.textContent = game.tag || "";
+      const note = $("[data-game-note]", root);
+      note.hidden = !game.note;
+      note.textContent = game.note || "";
+      $("[data-custom-box]", root).hidden = !game.editableRange && !game.editablePrice;
+      $("[data-range-box]", root).hidden = !game.editableRange;
+      $("[data-price-box]", root).hidden = !game.editablePrice;
+      $("[data-lo]", root).value = game.lo;
+      $("[data-hi]", root).value = game.hi;
+      $("[data-price]", root).value = game.price.toFixed(2);
+      const noHistory = !(game.history && game.history.length);
+      $$("[data-needs-history]", root).forEach((el) => {
+        el.hidden = noHistory;
+        if (noHistory) $$("input", el).forEach((i) => { i.checked = false; i.value = ""; });
+      });
+      $("[data-no-history]", root).hidden = !noHistory;
       $("[data-special-box]", root).hidden = !game.special;
       if (game.special) {
         grid(specialGrid, game.special[0], game.special[1]);
         $("[data-special-name]", root).textContent = game.specialName || "Special ball";
       }
-      $("[data-rules]", root).textContent = `Pick ${game.k} from ${game.lo}–${game.hi}${game.special ? ` + ${game.specialName || "special ball"} ${game.special[0]}–${game.special[1]}` : ""} · $${game.price.toFixed(2)} per line`;
-      $("[data-game-link]", root).href = game.path;
+      setRules();
+      $("[data-game-link-box]", root).hidden = !game.path;
+      if (game.path) $("[data-game-link]", root).href = game.path;
       onPool();
     };
+    const onRange = () => {
+      const lo = Math.round(num($("[data-lo]", root).value));
+      const hi = Math.round(num($("[data-hi]", root).value));
+      if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo < 0 || hi > 99 || hi - lo < game.k) return;
+      game.lo = lo; game.hi = hi;
+      grid(poolGrid, lo, hi, onPool);
+      setRules();
+      onPool();
+    };
+    $("[data-lo]", root).addEventListener("change", onRange);
+    $("[data-hi]", root).addEventListener("change", onRange);
+    $("[data-price]", root).addEventListener("input", () => {
+      const p = num($("[data-price]", root).value);
+      if (p === undefined || !(p >= 0)) return;
+      game.price = p;
+      setRules();
+      if (type() === "abbreviated") refreshGuarantees();
+    });
     $$("input[name=type]", root).forEach((r) => r.addEventListener("change", () => {
       $("[data-key-box]", root).hidden = type() !== "key";
       $("[data-guarantee-box]", root).hidden = type() !== "abbreviated";
@@ -160,9 +243,10 @@
         const v = i.type === "checkbox" ? (i.checked || undefined) : num(i.value);
         if (v !== undefined) f[i.dataset.filter] = v;
       });
+      const chosen = $("input[name=guarantee]:checked", guaranteeBox);
       generate(root, {
-        kind: "lotto", k: game.k, lo: game.lo, hi: game.hi, price: game.price, type: type(),
-        pool: selected(poolGrid), keys: selected(keyGrid), guarantee: guarantee.value,
+        kind: game.kind || "lotto", k: game.k, lo: game.lo, hi: game.hi, price: game.price, type: type(),
+        pool: selected(poolGrid), keys: selected(keyGrid), guarantee: chosen ? chosen.value : "",
         specials: game.special ? selected(specialGrid) : [], specialRange: game.special, specialMode: $("[data-special-mode]", root).value,
         filters: f, history: game.history,
       }, game, game.id === "2by2");
@@ -199,7 +283,7 @@
         posBox.append(row);
       }
       $("[data-patterns]", root).innerHTML = PATTERNS[game.digits].map(([v, label]) => `<label><input type="checkbox" value="${v}" data-pattern> ${label}</label>`).join("");
-      $("[data-rules]", root).textContent = `${game.digits} digits from 0–9 · $${game.price.toFixed(2)} per line`;
+      $("[data-rules]", root).textContent = `${game.digits} digits from 0–9 · ${money(game.price)} per line`;
       $("[data-game-link]", root).href = game.path;
     };
     select.addEventListener("change", () => setGame(select.value));

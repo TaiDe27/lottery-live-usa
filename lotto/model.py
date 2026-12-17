@@ -101,7 +101,9 @@ class Site:
                                     key=lambda s: s["name"])
             home = self.state_by_code.get(game["home_state_code"]) if game["home_state_code"] else None
             game["home_state"] = home
-            game["display_name"] = game["name"] if game["is_multistate"] or not home else f"{home['name']} {game['name']}"
+            # "Texas Two Step" already names its state; prefixing it again gave "Texas Texas Two Step".
+            named = home and game["name"].lower().startswith(home["name"].lower() + " ")
+            game["display_name"] = game["name"] if game["is_multistate"] or not home or named else f"{home['name']} {game['name']}"
 
     # MARK: - Game assembly
 

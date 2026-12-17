@@ -9,8 +9,12 @@
 - Never display `payoutNote` from config.json: it holds internal data-verification notes.
 - Backend (AWS SAM, ap-southeast-2, stack `lottery-live-usa`): `backend/deploy.sh` (reads secrets from the
   git-ignored `backend/.secrets.env`). Test: `node --test backend/tests/wheel.test.js`.
-- Abbreviated wheel tables: `python3 backend/scripts/build_wheels.py` (~95 min on 4 cores: greedy + simulated annealing via cover_sa.c, needs a C compiler) regenerates
-  `backend/src/api/wheels-data.json`; every table is exhaustively verified before writing.
+- Abbreviated wheel tables (pools up to 20): `python3 backend/scripts/build_wheels.py [--only K,K]` (~95 min on 4 cores for
+  everything: greedy + simulated annealing via cover_sa.c, needs a C compiler) regenerates `backend/src/api/wheels-data.json`;
+  `--only` rebuilds just those line sizes (k 4-7 lotto incl. Pick 7, 8-10 Keno) and keeps every other table untouched.
+  Every table is exhaustively verified before writing.
+- Guarantee classes (static/js/wheels.js `STRONG`): every "t if t" plus the listed prize-level tiers are recommended; the rest
+  are in the "More guarantees" catalog with total cost and minimum prize ("$0" only when the game's prize table pays nothing).
 - PayPal plans + webhook: `backend/scripts/setup-paypal.sh sandbox|live` (prompts for credentials).
 - Paid features are enforced only in `backend/src/api/wheel.js` (server side); the browser just shows lock labels.
 - Paddle rejected the domain (lottery = gambling category); payments use PayPal subscriptions instead.

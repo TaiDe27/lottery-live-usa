@@ -6,6 +6,7 @@ const tables = require("../src/api/wheels-data.json");
 
 const pb = { kind: "lotto", k: 5, lo: 1, hi: 69, price: 2, specialRange: [1, 26] };
 const combos = (arr, k) => (k === 0 ? [[]] : arr.flatMap((x, i) => combos(arr.slice(i + 1), k - 1).map((c) => [x, ...c])));
+const comb = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i; return Math.round(r); };
 
 test("every precomputed abbreviated wheel really meets its guarantee", () => {
   for (const [k, byV] of Object.entries(tables)) {
@@ -15,7 +16,8 @@ test("every precomputed abbreviated wheel really meets its guarantee", () => {
         const sets = lines.map((code) => new Set([...code].map((c) => c.charCodeAt(0) - 65)));
         assert.ok(sets.every((s) => s.size === Number(k)), `k=${k} v=${v} ${g} line size`);
         const pool = Array.from({ length: Number(v) }, (_, i) => i);
-        if (Number(v) > 14 && m > 4) continue; // exhaustively verified by build_wheels.py; keep the test fast
+        // Big tables are exhaustively verified when they are built (build_wheels.py / weak_verify.c); keep the test fast.
+        if ((Number(v) > 14 && m > 4) || comb(Number(v), m) > 20000) continue;
         for (const ms of combos(pool, m)) {
           assert.ok(sets.some((s) => ms.filter((x) => s.has(x)).length >= t), `k=${k} v=${v} ${g} misses ${ms}`);
         }
@@ -67,4 +69,33 @@ test("positional wheel: straight count, box dedupe and coverage", () => {
   const singles = wheel.generate({ ...d, positions: [[1, 2, 3], [1, 2, 3], [1, 2, 3]], filters: { box: true, patterns: ["111"] } }, "platinum");
   assert.equal(singles.count, 1);
   assert.throws(() => wheel.generate({ ...d, positions: [[1], [2], [3]], filters: { box: true } }, "free"), (e) => e.extra.required === "gold");
+});
+
+test("Pick 7 (Lotto Max 7/52) abbreviated wheel uses the 7-number tables", () => {
+  const lm = { kind: "lotto", k: 7, lo: 1, hi: 52, price: 1.5 };
+  const pool = [1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45];
+  const r = wheel.generate({ ...lm, pool, type: "abbreviated", guarantee: "5-7" }, "platinum");
+  assert.equal(r.count, tables["7"]["12"]["5-7"].length);
+  assert.ok(r.lines.every((l) => l.m.length === 7 && l.m.every((n) => pool.includes(n))));
+  assert.ok(r.probability > 0 && r.probability < 1);
+});
+
+test("Keno wheels: 8-10 spots on 1-80, 20 drawn; other spot sizes rejected", () => {
+  const keno = { kind: "keno", k: 8, price: 1 };
+  const pool = [3, 7, 11, 19, 24, 33, 41, 48, 52, 60, 66, 77];
+  const r = wheel.generate({ ...keno, pool, type: "abbreviated", guarantee: "6-7" }, "platinum");
+  assert.equal(r.count, tables["8"]["12"]["6-7"].length);
+  assert.ok(r.lines.every((l) => l.m.length === 8 && l.s.length === 0));
+  // At least 7 of 12 chosen numbers among 20 drawn from 80.
+  assert.ok(Math.abs(r.probability - wheel.hypergeomAtLeast(80, 20, 12, 7)) < 1e-12);
+  const full = wheel.generate({ ...keno, k: 10, pool: pool.slice(0, 11), type: "full" }, "free");
+  assert.equal(full.count, 11);
+  assert.throws(() => wheel.generate({ ...keno, k: 7, pool, type: "full" }, "free"), /Invalid game rules/);
+  assert.throws(() => wheel.generate({ ...keno, pool: [0, ...pool], type: "full" }, "free"), /between 1 and 80/);
+});
+
+test("abbreviated pools may cover a whole number field; full wheels stay at 40", () => {
+  const big = Array.from({ length: 45 }, (_, i) => i + 1);
+  assert.throws(() => wheel.generate({ ...pb, pool: big, type: "full" }, "platinum"), /at most 40/);
+  assert.throws(() => wheel.generate({ ...pb, pool: big, type: "abbreviated", guarantee: "4-4" }, "platinum"), (e) => e.code === "no_table");
 });

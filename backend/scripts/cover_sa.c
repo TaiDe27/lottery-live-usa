@@ -1,5 +1,6 @@
 /* Simulated-annealing improver for lottery wheels (covering designs), used by build_wheels.py.
  *
+ * Lines are 64-bit masks, so pools of up to 63 numbers.
  * Usage: cover_sa v k t m seconds seed [t0 cool tmin stuck maxiter]  < initial_lines  > best_lines
  * stdin: one line per ticket, each a bitmask (decimal) of its k pool positions; may be empty.
  * stdout: the smallest fully covering set of lines found, same format.
@@ -18,7 +19,7 @@
 #include <time.h>
 
 static int V, K, T, M, NS;
-static uint32_t *ms;      /* all m-subsets as bitmasks */
+static uint64_t *ms;      /* all m-subsets as bitmasks */
 static int **byel;        /* byel[x] = indices of m-subsets containing x */
 static int *byel_n;
 static int *cov;          /* number of current lines covering each m-subset */
@@ -30,14 +31,14 @@ static long STUCK = 2000000, MAXITER = 20000000;
 static inline uint64_t rnd(void) { rs ^= rs << 13; rs ^= rs >> 7; rs ^= rs << 17; return rs; }
 static inline int rint_(int n) { return (int)(rnd() % (uint64_t)n); }
 static inline double rdbl(void) { return (rnd() >> 11) * (1.0 / 9007199254740992.0); }
-static inline int covers(uint32_t L, uint32_t S) { return __builtin_popcount(L & S) >= T; }
+static inline int covers(uint64_t L, uint64_t S) { return __builtin_popcountll(L & S) >= T; }
 
 static double now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec * 1e-9; }
 
 static void unc_add(int s) { upos[s] = nunc; unc[nunc++] = s; }
 static void unc_del(int s) { int p = upos[s], last = unc[--nunc]; unc[p] = last; upos[last] = p; upos[s] = -1; }
 
-static void load(uint32_t *lines, int n) {
+static void load(uint64_t *lines, int n) {
   memset(cov, 0, sizeof(int) * NS);
   nunc = 0;
   for (int s = 0; s < NS; s++) {
@@ -47,7 +48,7 @@ static void load(uint32_t *lines, int n) {
   }
 }
 
-static void addline(uint32_t L, int sign) {
+static void addline(uint64_t L, int sign) {
   for (int s = 0; s < NS; s++) if (covers(L, ms[s])) {
     if (sign > 0) { if (cov[s]++ == 0) unc_del(s); }
     else { if (--cov[s] == 0) unc_add(s); }
@@ -55,14 +56,14 @@ static void addline(uint32_t L, int sign) {
 }
 
 /* Change in uncovered count when one line goes from L to L2 = L - a + b. */
-static int delta(uint32_t L, uint32_t L2, int a, int b) {
+static int delta(uint64_t L, uint64_t L2, int a, int b) {
   int d = 0;
-  uint32_t ab = (1u << a) | (1u << b);
+  uint64_t ab = (1ull << a) | (1ull << b);
   for (int pass = 0; pass < 2; pass++) {
     int x = pass ? b : a;
     for (int j = 0; j < byel_n[x]; j++) {
       int s = byel[x][j];
-      if (pass && (ms[s] & (1u << a))) continue; /* already seen in pass 0 */
+      if (pass && (ms[s] & (1ull << a))) continue; /* already seen in pass 0 */
       (void)ab;
       int o = covers(L, ms[s]), n = covers(L2, ms[s]);
       if (o && !n && cov[s] == 1) d++;
@@ -72,12 +73,12 @@ static int delta(uint32_t L, uint32_t L2, int a, int b) {
   return d;
 }
 
-static void apply(uint32_t L, uint32_t L2, int a, int b) {
+static void apply(uint64_t L, uint64_t L2, int a, int b) {
   for (int pass = 0; pass < 2; pass++) {
     int x = pass ? b : a;
     for (int j = 0; j < byel_n[x]; j++) {
       int s = byel[x][j];
-      if (pass && (ms[s] & (1u << a))) continue;
+      if (pass && (ms[s] & (1ull << a))) continue;
       int o = covers(L, ms[s]), n = covers(L2, ms[s]);
       if (o && !n) { if (--cov[s] == 0) unc_add(s); }
       else if (!o && n) { if (cov[s]++ == 0) unc_del(s); }
@@ -85,32 +86,32 @@ static void apply(uint32_t L, uint32_t L2, int a, int b) {
   }
 }
 
-static int pick_bit(uint32_t mask) { /* uniformly random set bit */
-  int c = __builtin_popcount(mask), r = rint_(c);
+static int pick_bit(uint64_t mask) { /* uniformly random set bit */
+  int c = __builtin_popcountll(mask), r = rint_(c);
   while (r--) mask &= mask - 1;
-  return __builtin_ctz(mask);
+  return __builtin_ctzll(mask);
 }
 
 /* Anneal n lines toward zero uncovered; returns 1 on success. */
-static int anneal(uint32_t *lines, int n, long maxiter, double deadline) {
+static int anneal(uint64_t *lines, int n, long maxiter, double deadline) {
   load(lines, n);
   double temp = T0;
   int best = nunc;
   long since = 0;
   for (long it = 0; it < maxiter && nunc; it++) {
     if ((it & 1023) == 0 && now() > deadline) return 0;
-    uint32_t U = ms[unc[rint_(nunc)]];
+    uint64_t U = ms[unc[rint_(nunc)]];
     /* Nurmela-Ostergard neighbourhood: move a line that already shares the most numbers with U
        (t-1 at best), so a single swap makes it cover U. */
     int i = 0, bo = -1, ties = 0;
     for (int j = 0; j < n; j++) {
-      int o = __builtin_popcount(lines[j] & U);
+      int o = __builtin_popcountll(lines[j] & U);
       if (o > bo) { bo = o; i = j; ties = 1; }
       else if (o == bo && rint_(++ties) == 0) i = j;
     }
-    uint32_t L = lines[i];
+    uint64_t L = lines[i];
     int a = pick_bit(L & ~U), b = pick_bit(U & ~L);
-    uint32_t L2 = (L & ~(1u << a)) | (1u << b);
+    uint64_t L2 = (L & ~(1ull << a)) | (1ull << b);
     int d = delta(L, L2, a, b);
     if (d <= 0 || rdbl() < exp(-d / temp)) { apply(L, L2, a, b); lines[i] = L2; }
     temp *= COOL;
@@ -121,23 +122,23 @@ static int anneal(uint32_t *lines, int n, long maxiter, double deadline) {
   return nunc == 0;
 }
 
-static uint32_t randline(void) {
-  uint32_t L = 0;
-  while (__builtin_popcount(L) < K) L |= 1u << rint_(V);
+static uint64_t randline(void) {
+  uint64_t L = 0;
+  while (__builtin_popcountll(L) < K) L |= 1ull << rint_(V);
   return L;
 }
 
 /* Sampled greedy cover, for tables too large for the exhaustive Python greedy. */
-static int greedy(uint32_t *lines, int cap) {
+static int greedy(uint64_t *lines, int cap) {
   int n = 0;
   load(lines, 0);
   while (nunc && n < cap) {
-    uint32_t bestL = 0; int bestg = -1;
+    uint64_t bestL = 0; int bestg = -1;
     for (int c = 0; c < 400; c++) {
-      uint32_t U = ms[unc[rint_(nunc)]], L = U;
+      uint64_t U = ms[unc[rint_(nunc)]], L = U;
       /* start from a line covering U: take K elements, preferring those in U */
-      while (__builtin_popcount(L) > K) L &= ~(1u << pick_bit(L));
-      while (__builtin_popcount(L) < K) L |= 1u << rint_(V);
+      while (__builtin_popcountll(L) > K) L &= ~(1ull << pick_bit(L));
+      while (__builtin_popcountll(L) < K) L |= 1ull << rint_(V);
       int g = 0;
       for (int s = 0; s < NS; s++) if (!cov[s] && covers(L, ms[s])) g++;
       if (g > bestg) { bestg = g; bestL = L; }
@@ -164,20 +165,25 @@ int main(int argc, char **argv) {
   /* enumerate m-subsets */
   int cap = 1;
   for (int i = 0; i < M; i++) cap = cap * (V - i) / (i + 1);
-  ms = malloc(sizeof(uint32_t) * cap);
+  ms = malloc(sizeof(uint64_t) * cap);
   NS = 0;
-  for (uint32_t x = 0; x < (1u << V); x++) if (__builtin_popcount(x) == M) ms[NS++] = x;
+  /* all M-bit masks below 2^V in increasing order (Gosper's hack); pools of up to 63 numbers */
+  for (uint64_t x = (1ull << M) - 1; x < (1ull << V); ) {
+    ms[NS++] = x;
+    uint64_t c = x & -x, r = x + c;
+    x = (((r ^ x) >> 2) / c) | r;
+  }
   byel = malloc(sizeof(int *) * V); byel_n = calloc(V, sizeof(int));
   for (int e = 0; e < V; e++) {
     byel[e] = malloc(sizeof(int) * NS);
-    for (int s = 0; s < NS; s++) if (ms[s] & (1u << e)) byel[e][byel_n[e]++] = s;
+    for (int s = 0; s < NS; s++) if (ms[s] & (1ull << e)) byel[e][byel_n[e]++] = s;
   }
   cov = malloc(sizeof(int) * NS); unc = malloc(sizeof(int) * NS); upos = malloc(sizeof(int) * NS);
 
   int maxlines = 100000;
-  uint32_t *best = malloc(sizeof(uint32_t) * maxlines), *cur = malloc(sizeof(uint32_t) * maxlines);
+  uint64_t *best = malloc(sizeof(uint64_t) * maxlines), *cur = malloc(sizeof(uint64_t) * maxlines);
   int nb = 0; unsigned long long x;
-  while (nb < maxlines && scanf("%llu", &x) == 1) best[nb++] = (uint32_t)x;
+  while (nb < maxlines && scanf("%llu", &x) == 1) best[nb++] = (uint64_t)x;
   if (!nb) nb = greedy(best, maxlines);
   load(best, nb);
   if (nunc) { fprintf(stderr, "initial lines do not cover\n"); return 1; }
@@ -195,10 +201,10 @@ int main(int argc, char **argv) {
     int n = 0;
     for (int i = 0; i < nb; i++) if (i != drop) cur[n++] = best[i];
     if (anneal(cur, n, maxiter, deadline)) {
-      memcpy(best, cur, sizeof(uint32_t) * n); nb = n;
+      memcpy(best, cur, sizeof(uint64_t) * n); nb = n;
     }
     load(best, nb);
   }
-  for (int i = 0; i < nb; i++) printf("%u\n", best[i]);
+  for (int i = 0; i < nb; i++) printf("%llu\n", (unsigned long long)best[i]);
   return 0;
 }

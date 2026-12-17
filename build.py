@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -30,8 +31,57 @@ SUPPORT_EMAIL = "tktksupport@gmail.com"
 PRICES = {"gold": {"month": 4.95, "year": 44.55}, "platinum": {"month": 7.95, "year": 71.55}}
 
 
+def prize_floors(game: dict, k: int) -> dict | None:
+    """Prize for matching exactly t main numbers and no special ball, for t = 1..k, read from the
+    game's payout table. None when the game has no payout data at all (shown as "Prize table
+    unavailable"); "$0" only when the table exists and has no prize for that tier."""
+    if not game["payout"]:
+        return None
+    tiers = {t.get("tierKey"): t for t in game["payout"]}
+    # Many games' payout data lists only the top tier(s). A missing tier only proves "$0" when the table
+    # also lists a tier with that many or fewer main numbers (so it really goes that low); otherwise it's unknown.
+    lowest_listed = min((int(re.match(r"\d+", str(key)).group()) for key in tiers if re.match(r"\d+", str(key))), default=k + 1)
+    floors = {}
+    for t in range(1, k + 1):
+        tier = next((tiers[key] for key in (str(t), f"{t}+0", f"{t}of{k}") if key in tiers), None)
+        if tier is None:
+            floors[t] = "$0" if lowest_listed <= t else "Prize table unavailable"
+        elif tier.get("isJackpotTier"):
+            floors[t] = "Jackpot"
+        elif tier.get("basePrize") is not None:
+            floors[t] = format_money(Decimal(str(tier["basePrize"]))) if Decimal(str(tier["basePrize"])) > 0 else "$0"
+        else:
+            floors[t] = "Varies"
+    return floors
+
+
+# 7-number games aren't in the US data, so the lotto wheel offers a Lotto Max preset (Canada, 7/52 since
+# April 14, 2026: $6 for 4 lines) and a generic Pick 7 whose number range and price the user sets.
+# Neither has draw history, so filters that use past draws are hidden for them.
+PICK7_GAMES = [
+    {"id": "lotto-max", "name": "Lotto Max · 7/52", "group": "Canada", "tag": "CANADA · Lotto Max · 7/52",
+     "k": 7, "lo": 1, "hi": 52, "special": None, "specialName": None, "price": 1.5, "priceRule": "lottomax",
+     "path": None, "history": [], "editableRange": True,
+     "floors": {3: "Free Play", 4: "$20", 5: "Share of prize pool", 6: "Share of prize pool", 7: "Jackpot"},
+     "note": "Lotto Max prizes: 3 numbers = Free Play, 3 + Bonus = $20, 4 numbers = $20, 4 + Bonus, 5 and 6 numbers "
+             "share prize pools, 7 numbers = jackpot. Lines are sold 4 for $6, so the cost rounds up to a whole set of 4."},
+    {"id": "pick-7", "name": "Pick 7 (any 7-number game)", "group": "Pick 7", "tag": None,
+     "k": 7, "lo": 1, "hi": 52, "special": None, "specialName": None, "price": 1.0, "editablePrice": True,
+     "path": None, "history": [], "editableRange": True, "floorText": "Depends on the game",
+     "note": "Set your game's number range and price per line."},
+]
+
+# Keno: 20 of 80 numbers are drawn; prizes and ticket prices differ by state.
+KENO_GAMES = [
+    {"id": f"keno-{k}", "name": f"{k}-spot Keno", "group": "Keno", "kind": "keno", "k": k, "lo": 1, "hi": 80,
+     "special": None, "specialName": None, "price": 1.0, "editablePrice": True, "path": None, "history": [],
+     "floorText": "Varies by state — check your state's prize table"}
+    for k in (8, 9, 10)
+]
+
+
 def wheel_games(site: Site) -> dict:
-    """Games the wheel tools support: unique-number lotto games and positional digit games."""
+    """Games the wheel tools support: unique-number lotto games, positional digit games and Keno."""
     lotto, digits = [], []
     featured = ["powerball", "mega-millions", "lotto-america", "millionaire-for-life", "powerball-double-play", "2by2"]
     rank = lambda g: (not g["is_multistate"], featured.index(g["id"]) if g["id"] in featured else 99, g["display_name"])
@@ -44,12 +94,12 @@ def wheel_games(site: Site) -> dict:
         if p.get("mainMustBeUnique", True) and g["match_kind"] in ("combinationMatch", "bullseyeMatch") and 4 <= p["mainCount"] <= 7:
             lotto.append({**base, "k": p["mainCount"], "lo": p["mainRangeLower"], "hi": p["mainRangeUpper"],
                           "special": [p["specialRangeLower"], p["specialRangeUpper"]] if p.get("specialCount") and p.get("specialRangeLower") is not None else None,
-                          "specialName": p.get("specialName"),
+                          "specialName": p.get("specialName"), "floors": prize_floors(g, p["mainCount"]),
                           "history": [d["mainNumbers"] for d in g["drawings"][:30]]})
         elif not p.get("mainMustBeUnique", True) and g["match_kind"].startswith("positionalDigits") and 2 <= p["mainCount"] <= 5 \
                 and p["mainRangeLower"] == 0 and p["mainRangeUpper"] == 9:
             digits.append({**base, "digits": p["mainCount"], "history": [d["mainNumbers"] for d in g["drawings"][:30]]})
-    return {"lotto": lotto, "digits": digits}
+    return {"lotto": lotto + PICK7_GAMES, "digits": digits, "keno": KENO_GAMES}
 
 
 def game_payload(game: dict) -> dict:
@@ -130,6 +180,7 @@ class Builder:
         wg = wheel_games(site)
         self.render("wheels.html", "/lottery-wheels/", wheel_games=wg["lotto"])
         self.render("pick_wheels.html", "/pick-3-pick-4-wheels/", wheel_games=wg["digits"])
+        self.render("keno_wheels.html", "/keno-wheels/", wheel_games=wg["keno"], keno=True)
         self.render("pricing.html", "/pricing/")
         self.render("account.html", "/account/", sitemap=False)
         for name in ("terms", "privacy", "refund-policy", "contact"):
