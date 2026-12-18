@@ -4,7 +4,7 @@
   "use strict";
 
   // Header dropdowns (<details>): a click anywhere outside an open menu closes it, and opening one closes the others.
-  document.addEventListener("click", (e) => {
+  if (typeof document !== "undefined") document.addEventListener("click", (e) => {
     document.querySelectorAll("details.states-menu[open]").forEach((d) => {
       if (!d.contains(e.target)) d.removeAttribute("open");
     });
