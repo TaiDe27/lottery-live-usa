@@ -23,7 +23,6 @@
     <h2>Popular games</h2>
     <div class="chips">{% for gid in ['powerball', 'mega-millions', 'lotto-america', 'millionaire-for-life', 'powerball-double-play', '2by2'] if gid in site.games %}<a href="{{ url(site.games[gid].path) }}{{ anchor }}">{{ site.games[gid].name }}</a>{% endfor %}</div>
   </section>
-  {% if is_qp %}<div class="note"><strong>Good to know:</strong> quick picks are completely random. Every combination has exactly the same chance of winning, whether you choose it yourself or let a generator pick it.</div>
-  {% else %}<div class="note"><strong>Always confirm:</strong> results on this site are unofficial. Have your ticket checked by a lottery retailer or your state lottery before discarding or claiming it.</div>{% endif %}
+  {% if not is_qp %}<div class="note"><strong>Always confirm:</strong> results on this site are unofficial. Have your ticket checked by a lottery retailer or your state lottery before discarding or claiming it.</div>{% endif %}
 </div>
 {% endblock %}
