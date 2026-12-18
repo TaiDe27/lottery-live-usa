@@ -9,6 +9,7 @@
   <p class="lede">Turn your favorite numbers into an organized set of lines — full wheels, key wheels, or abbreviated wheels with a proven minimum guarantee. Pick 4, Pick 5, Pick 6 and Pick 7 games, including Canada's Lotto Max.</p>
 </div></section>
 <div class="wrap" id="lotto-wheel-app">
+  {{ m.wheel_pitch(url('/budget-wheel-finder/')) }}
   <p class="fine">Not sure how many numbers to play? <a href="{{ url('/budget-wheel-finder/') }}">Find a wheel by budget →</a></p>
   {% include "_lotto_wheel_panel.html" %}
   <section class="block" data-out></section>

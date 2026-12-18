@@ -273,3 +273,9 @@ select{border-radius:999px;padding-right:30px}
 .ha-scan{color:#fff;background:linear-gradient(180deg,#4f9bff 0%,#1f6fe8 58%,#1559cc 100%);box-shadow:0 14px 30px -14px rgba(31,111,232,.9),inset 0 1px 0 rgba(255,255,255,.45)}
 @media(max-width:520px){.hero-actions{gap:10px}.ha-btn{flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px}.ha-btn b{font-size:15px}.ha-btn svg{width:26px;height:26px}}
 .tools-list a.tl-finder{color:#007aff;font-weight:700}
+.wheel-pitch{background:rgba(255,255,255,.92);border:1px solid var(--glass-line);border-radius:20px;box-shadow:var(--shadow);padding:18px 22px;margin-bottom:18px}
+.wheel-pitch h3{margin:0 0 6px;color:var(--navy);font-size:19px;font-weight:900}
+.wheel-pitch p{margin:0 0 8px;color:var(--ink);line-height:1.55}
+.wheel-pitch p.fine{color:var(--muted);font-size:13px}
+.wheel-pitch .more{font-weight:700}
+.hero-pitch{grid-column:1/-1;margin:0}

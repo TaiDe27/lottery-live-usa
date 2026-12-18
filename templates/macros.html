@@ -64,3 +64,16 @@
 {% macro game_badge(game) -%}
 <span class="game-badge ball special {{ game.special_color }}" aria-hidden="true">{{ {'powerball': 'PB', 'mega-millions': 'MB'}.get(game.id, game.name[:2]|upper) }}</span>
 {%- endmacro %}
+
+{# Wheel pitch: the honest "minimum prize" benefit. Figures checked against the 10-number match-4-if-5 table
+   (14 lines) over all 252 draws inside the pool, at base Powerball prizes ($7 / $100 / $1M). Never claim
+   that a wheel improves the odds: it does not (same odds per line, fewer small wins than spread lines). #}
+{% macro wheel_pitch(link=None, cls='') -%}
+<div class="wheel-pitch {{ cls }}">
+  <h3>Same $28. Smarter lines.</h3>
+  <p>$28 buys 14 Powerball lines either way. Picked at random, those 14 lines guarantee nothing. A wheel spreads 10 numbers of your choice across 14 lines so that <strong>if all 5 white balls drawn are among your 10</strong>, at least one line matches 4 — <strong>at least $142</strong> in all, about <strong>$186 on average</strong>, with a 1-in-18 chance that a line matches all 5 white balls for <strong>$1 million</strong>. Covering every combination of your 10 numbers would take 252 lines ($504).</p>
+  <p class="fine">Wheels don't change the odds of any single line. All 5 drawn white balls land in a given set of 10 numbers about once in 44,600 draws. Base prizes without Power Play (California prizes are pari-mutuel); the jackpot also requires the Powerball.</p>
+  {% if link %}<a class="more" href="{{ link }}">Find a wheel for your budget →</a>{% endif %}
+</div>
+{%- endmacro %}
+

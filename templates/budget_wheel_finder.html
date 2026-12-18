@@ -8,6 +8,7 @@
   <h1>Budget Wheel Finder</h1>
   <p class="lede">Start with what you want to spend. Choose a game and a budget, and see every wheel that fits — how many numbers it uses, what it guarantees, how many lines it plays and what it costs.</p>
 </div></section>
+<div class="wrap">{{ m.wheel_pitch() }}</div>
 <div class="wrap" id="budget-finder-app" data-lotto-url="{{ url('/lottery-wheels/') }}" data-keno-url="{{ url('/keno-wheels/') }}">
   <div class="tool-panel">
     <div class="step"><label class="big-label">1. Game</label>{% with wheel_games = finder.games %}{% include "_wheel_select.html" %}{% endwith %}
