@@ -1,4 +1,4 @@
-{% macro balls(game, d, size='') -%}
+{% macro balls(game, d, size='', tag=None) -%}
 <div class="balls {{ size }}">
 {% if game.shape == 'teamPick' %}
   {% for t in d.winningTeams or [] %}<span class="ball team">{{ t }}</span>{% endfor %}
@@ -8,7 +8,7 @@
   {% for p in d.derbyPositions or [] %}<span class="ball horse" title="{{ loop.index }}{{ ['st','nd','rd'][loop.index0] }} place">{{ p }}</span>{% endfor %}
   {% if d.derbyRaceTime %}<span class="ball-extra">Race time {{ d.derbyRaceTime }}</span>{% endif %}
 {% else %}
-  {% set specials %}{% for s in d.specialNumbers %}<span class="ball special {{ game.special_color }}">{{ s }}</span>{% endfor %}{% endset %}
+  {% set specials %}{% for s in d.specialNumbers %}<span class="ball special {{ game.special_color }}{% if tag %} has-tag{% endif %}">{{ s }}{% if tag %}<i class="ball-tag">{{ tag }}</i>{% endif %}</span>{% endfor %}{% endset %}
   {% if game.special_first %}{{ specials }}{% endif %}
   {% for n in d.mainNumbers %}<span class="ball">{{ n }}</span>{% endfor %}
   {% if not game.special_first %}{{ specials }}{% endif %}
@@ -57,4 +57,16 @@
   {% if game.payout_rows %}<a href="{{ url(game.path ~ 'odds/') }}" class="{{ 'on' if active == 'odds' }}">Prizes &amp; Odds</a>{% endif %}
   {% if game.stats %}<a href="{{ url(game.path ~ 'statistics/') }}" class="{{ 'on' if active == 'stats' }}">Hot &amp; Cold</a>{% endif %}
 </nav>
+{%- endmacro %}
+
+
+{# Our own badge (not the official logos): a 3D ball in the game's special-ball colour with a simple glyph. #}
+{% macro game_badge(game) -%}
+<span class="game-badge ball special {{ game.special_color }}" aria-hidden="true">
+{%- if game.id == 'mega-millions' -%}
+<svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>
+{%- else -%}
+<svg viewBox="0 0 24 24"><path d="M13.6 2 5 13.4h5.6L9.4 22 19 9.8h-5.8z"/></svg>
+{%- endif -%}
+</span>
 {%- endmacro %}

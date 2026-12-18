@@ -249,3 +249,19 @@ select{border-radius:999px;padding-right:30px}
 }
 
 .lp-card{padding:18px 20px;border-radius:20px}.lp-card h3{margin:0 0 6px;font-size:17px}.lp-card p{margin:0;color:var(--muted)}
+.ball.has-tag{position:relative;overflow:visible}
+.ball-tag{position:absolute;right:-7px;bottom:-5px;font-style:normal;font-size:10px;font-weight:800;line-height:1;padding:3px 4px;border-radius:8px;background:#fff;color:var(--navy);text-shadow:none;box-shadow:0 2px 6px -2px rgba(23,62,130,.45)}
+.home-head{flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:14px}
+.game-badge{width:54px!important;height:54px!important;flex:none}
+.game-badge svg{width:26px;height:26px;fill:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+.game-badge.gold svg{fill:#fff8dc}
+.hh-title{flex:1;min-width:0}
+.hh-title .game-title{padding-left:0}
+.hh-title .game-title::before{display:none}
+.hh-title time{display:block;margin-top:2px}
+.hh-jackpot{text-align:right;display:flex;flex-direction:column}
+.hh-jackpot span{font-size:12.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.hh-jackpot b{font-size:22px;color:var(--navy);font-weight:900}
+.hh-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.btn-goto{white-space:nowrap}
+@media(max-width:520px){.home-head{flex-wrap:wrap}.hh-jackpot{text-align:left;width:100%}.game-badge{width:44px!important;height:44px!important}}
