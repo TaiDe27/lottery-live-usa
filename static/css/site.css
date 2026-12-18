@@ -33,14 +33,14 @@ h3{font-size:17px;font-weight:800}
 .brand{color:var(--navy);font-weight:800;font-size:19px;display:flex;align-items:center;gap:10px;white-space:nowrap;letter-spacing:-.01em}.brand b{color:var(--blue)}.brand:hover{text-decoration:none}
 .brand-logo{width:34px;height:34px;border-radius:9px;box-shadow:0 4px 10px -4px rgba(23,62,130,.45)}
 .mainnav{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:15px}
-.mainnav a,.mainnav summary{color:var(--ink);font-weight:600;cursor:pointer;padding:7px 11px;border-radius:999px}.mainnav a:hover,.mainnav summary:hover{background:rgba(31,111,232,.09);color:var(--blue-ink);text-decoration:none}
+.mainnav a,.mainnav summary{color:var(--ink);font-weight:600;cursor:pointer;padding:7px 11px;border-radius:999px;white-space:nowrap}.mainnav a:hover,.mainnav summary:hover{background:rgba(31,111,232,.09);color:var(--blue-ink);text-decoration:none}
 .nav-app{background:linear-gradient(180deg,#4f9bff 0%,#1f6fe8 58%,#1559cc 100%);color:#fff!important;padding:8px 16px!important;box-shadow:0 8px 18px -8px rgba(31,111,232,.7),inset 0 1px 0 rgba(255,255,255,.45)}
 .nav-app:hover{filter:brightness(1.06);background:linear-gradient(180deg,#4f9bff 0%,#1f6fe8 58%,#1559cc 100%)!important}
 .nav-toggle{display:none;margin-left:auto;background:var(--glass-strong);border:1px solid var(--glass-line);border-radius:12px;color:var(--navy);font-size:22px;width:44px;height:40px;cursor:pointer}
 .states-menu{position:relative}.states-menu summary{list-style:none}.states-menu summary::-webkit-details-marker{display:none}.states-menu summary::after{content:" ▾";font-size:12px}
 .states-grid{position:absolute;right:-120px;top:44px;background:rgba(255,255,255,.99);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--glass-line);border-radius:18px;box-shadow:0 24px 60px -18px rgba(23,62,130,.45);padding:16px;display:grid;grid-template-columns:repeat(3,170px);gap:2px 12px;max-height:70vh;overflow:auto}
 .states-grid a{color:var(--ink);font-weight:500;padding:4px 8px;font-size:14px;border-radius:8px}
-@media(max-width:900px){.nav-toggle{display:block}.mainnav{display:none;position:absolute;left:12px;right:12px;top:68px;background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--glass-line);border-radius:20px;box-shadow:0 24px 60px -18px rgba(23,62,130,.45);flex-direction:column;align-items:stretch;padding:12px;gap:2px}.nav-open .mainnav{display:flex}.states-grid{position:static;grid-template-columns:repeat(2,1fr);margin-top:8px;box-shadow:none;background:transparent;border:0;padding:4px 0}.nav-app{margin-top:6px;text-align:center}}
+@media(max-width:1100px){.nav-toggle{display:block}.mainnav{display:none;position:absolute;left:12px;right:12px;top:68px;background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--glass-line);border-radius:20px;box-shadow:0 24px 60px -18px rgba(23,62,130,.45);flex-direction:column;align-items:stretch;padding:12px;gap:2px}.nav-open .mainnav{display:flex}.states-grid{position:static;grid-template-columns:repeat(2,1fr);margin-top:8px;box-shadow:none;background:transparent;border:0;padding:4px 0}.nav-app{margin-top:6px;text-align:center}}
 
 .crumbs{font-size:13px;color:var(--muted);padding-top:14px}.crumbs a{color:var(--muted)}
 
@@ -178,7 +178,7 @@ select{border-radius:999px;padding-right:30px}
 /* Tools menu, wheel tools, pricing, account */
 .tools-list{position:absolute;right:0;top:44px;background:rgba(255,255,255,.99);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--glass-line);border-radius:18px;box-shadow:0 24px 60px -18px rgba(23,62,130,.45);padding:8px;display:flex;flex-direction:column;min-width:230px;z-index:30}
 .tools-list a{color:var(--ink);font-weight:600;padding:8px 12px;border-radius:12px;font-size:14px}.tools-list a:hover{background:var(--blue-l);text-decoration:none}
-@media(max-width:900px){.tools-list{position:static;box-shadow:none;background:transparent;border:0;padding:4px 0 0}.tools-list a{color:var(--ink)}}
+@media(max-width:1100px){.tools-list{position:static;box-shadow:none;background:transparent;border:0;padding:4px 0 0}.tools-list a{color:var(--ink)}}
 .narrow{max-width:760px}
 .tool-panel{border-radius:24px;margin-top:0;padding:24px;position:relative}
 .step{padding:14px 0;border-bottom:1px solid rgba(207,221,243,.85)}.step:last-of-type{border-bottom:0}
