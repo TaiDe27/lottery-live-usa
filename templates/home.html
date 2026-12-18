@@ -3,6 +3,16 @@
 {% block title %}Lottery Live USA – Live Lottery Results &amp; Winning Numbers for Every State{% endblock %}
 {% block content %}
 <section class="hero hero-home"><div class="wrap">
+  <div class="hero-actions">
+    <a class="ha-btn ha-scan" href="{{ app_store_url }}" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></svg>
+      <span><b>Scan your tickets</b><small>In the Lottery Live app</small></span>
+    </a>
+    <a class="ha-btn ha-wheel" href="{{ url('/budget-wheel-finder/') }}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4v5.5M12 14.5V20M4 12h5.5M14.5 12H20"/></svg>
+      <span><b>Budget Wheel Finder</b><small>Wheels that fit your budget</small></span>
+    </a>
+  </div>
   <h1>Live US lottery results</h1>
   <p class="lede">Winning numbers, jackpots and drawing times for Powerball, Mega Millions and {{ site.games|length }} games across {{ site.states|length }} state and territory lotteries.</p>
 </div></section>

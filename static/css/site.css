@@ -265,3 +265,12 @@ select{border-radius:999px;padding-right:30px}
 .hh-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .btn-goto{white-space:nowrap}
 @media(max-width:520px){.home-head{flex-wrap:wrap}.hh-jackpot{text-align:left;width:100%}.game-badge{width:44px!important;height:44px!important}}
+.hero-actions{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:640px;margin-bottom:22px}
+.ha-btn{display:flex;align-items:center;gap:14px;padding:14px 20px;border-radius:18px;font-weight:800;text-decoration:none!important;transition:transform .15s,filter .15s}
+.ha-btn:hover{transform:translateY(-1px);filter:brightness(1.04)}
+.ha-btn svg{width:30px;height:30px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ha-btn b{display:block;font-size:17px;line-height:1.2}
+.ha-btn small{display:block;font-size:12.5px;font-weight:600;opacity:.8;margin-top:2px}
+.ha-scan{color:#fff;background:linear-gradient(180deg,#4f9bff 0%,#1f6fe8 58%,#1559cc 100%);box-shadow:0 14px 30px -14px rgba(31,111,232,.9),inset 0 1px 0 rgba(255,255,255,.45)}
+.ha-wheel{color:var(--blue-ink);background:var(--blue-l);border:1px solid rgba(31,111,232,.18)}
+@media(max-width:520px){.hero-actions{gap:10px}.ha-btn{flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px}.ha-btn b{font-size:15px}.ha-btn svg{width:26px;height:26px}}
