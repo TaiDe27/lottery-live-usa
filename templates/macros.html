@@ -60,13 +60,7 @@
 {%- endmacro %}
 
 
-{# Our own badge (not the official logos): a 3D ball in the game's special-ball colour with a simple glyph. #}
+{# Our own badge (not the official logos): a 3D ball in the game's special-ball colour labelled PB / MB. #}
 {% macro game_badge(game) -%}
-<span class="game-badge ball special {{ game.special_color }}" aria-hidden="true">
-{%- if game.id == 'mega-millions' -%}
-<svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>
-{%- else -%}
-<svg viewBox="0 0 24 24"><path d="M13.6 2 5 13.4h5.6L9.4 22 19 9.8h-5.8z"/></svg>
-{%- endif -%}
-</span>
+<span class="game-badge ball special {{ game.special_color }}" aria-hidden="true">{{ {'powerball': 'PB', 'mega-millions': 'MB'}.get(game.id, game.name[:2]|upper) }}</span>
 {%- endmacro %}

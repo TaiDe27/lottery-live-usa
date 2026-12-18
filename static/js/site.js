@@ -3,6 +3,13 @@
 (function () {
   "use strict";
 
+  // Header dropdowns (<details>): a click anywhere outside an open menu closes it, and opening one closes the others.
+  document.addEventListener("click", (e) => {
+    document.querySelectorAll("details.states-menu[open]").forEach((d) => {
+      if (!d.contains(e.target)) d.removeAttribute("open");
+    });
+  });
+
   const $ = (sel, root) => (root || document).querySelector(sel);
   const el = (tag, attrs, children) => {
     const node = document.createElement(tag);
