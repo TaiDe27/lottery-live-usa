@@ -12,8 +12,6 @@ from zoneinfo import ZoneInfo
 from .interpreter import make_drawings
 
 CDN_PREFIX = "https://cdn.jsdelivr.net/gh/TaiDe27/Lotto-Live-Data@main/"
-COURIER_NAMES = {"jackpocket": "Jackpocket", "lottocom": "Lotto.com", "jackpotcom": "Jackpot.com"}
-COURIER_HOMES = {"jackpocket": "https://jackpocket.com", "lottocom": "https://lotto.com", "jackpotcom": "https://jackpot.com"}
 TYPE_ORDER = {"multiStateJackpot": 0, "inStateJackpot": 1, "dailyNumbers": 2, "dailyDerby": 3, "other": 4}
 # Matching kinds the browser-side checker (static/js/site.js) implements; anything else links to the app.
 CHECKER_KINDS = {"combinationMatch", "positionalDigits", "positionalDigitsWithAddOn", "membershipPick", "bullseyeMatch"}
@@ -87,7 +85,7 @@ class Site:
             code = cfg["stateCode"]
             meta = state_meta.get(code, {})
             state = {"code": code, "slug": slug, "name": meta.get("name", code),
-                     "courier": cfg.get("routedCourierPlatform") or "none", "game_ids": []}
+                     "game_ids": []}
             self.states.append(state)
             for raw in cfg["games"]:
                 gid = raw["id"]
@@ -158,7 +156,7 @@ class Site:
             "payout": raw.get("payoutTable") or [], "draw_schedule": raw.get("drawSchedule") or "",
             "jackpot_description": raw.get("jackpotDescription"), "overall_odds": raw.get("overallOddsText"),
             "power_play": raw.get("powerPlay"), "multiplier_label": raw.get("multiplierLabel"),
-            "buy_urls": raw.get("buyTicketBaseURLs") or {}, "tz": tz, "tz_abbr": TZ_ABBR.get(tz, ""),
+            "tz": tz, "tz_abbr": TZ_ABBR.get(tz, ""),
             "drawings": drawings, "latest": drawings[0],
             "special_first": raw["id"] in SPECIAL_POOL_PRINTED_FIRST,
             "special_color": self._special_color(raw),
@@ -286,14 +284,6 @@ class Site:
         games = [g for g in self.games.values() if g["jackpot"] and g["type"] in ("multiStateJackpot", "inStateJackpot")
                  and g["match_kind"] != "membershipPick"]
         return sorted(games, key=lambda g: -g["jackpot"]["amount"])
-
-    def courier_link(self, state: dict | None, game: dict) -> dict | None:
-        """Same routing as the app's CourierRoutingService (no affiliate IDs configured yet)."""
-        if not state or state["courier"] == "none":
-            return None
-        platform = state["courier"]
-        url = game["buy_urls"].get(platform) or COURIER_HOMES.get(platform)
-        return {"platform": platform, "name": COURIER_NAMES.get(platform, platform), "url": url} if url else None
 
     def last_updated(self) -> datetime | None:
         dates = [g["latest"]["drawDate"] for g in self.games.values()]

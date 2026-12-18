@@ -142,7 +142,7 @@ class Builder:
         self.env.globals.update(
             url=lambda p: f"{self.base_path}{p}", abs_url=lambda p: f"{self.site_url}{p}", site=site,
             app_store_url=APP_STORE_URL, privacy_url=PRIVACY_URL, terms_url=TERMS_URL, us_zones=US_ZONES,
-            build_time=site.now, last_updated=site.last_updated(), courier_link=site.courier_link, money=format_money,
+            build_time=site.now, last_updated=site.last_updated(), money=format_money,
             asset_version=site.now.strftime("%Y%m%d%H%M"),
             google_site_verification=os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip(),
             api_url=os.environ.get("API_URL", DEFAULT_API_URL).rstrip("/"), support_email=SUPPORT_EMAIL,
@@ -197,7 +197,7 @@ class Builder:
                     finder={"games": [{k: v for k, v in g.items() if k != "history"} for g in wg["lotto"] + wg["keno"]],
                             "counts": wheel_counts()})
         self.render("pricing.html", "/pricing/")
-        # Paid-ad landing page: no courier links, noindex, kept out of the sitemap.
+        # Paid-ad landing page: noindex, kept out of the sitemap.
         lp_games = [g for g in ("powerball", "mega-millions") if g in site.games and site.games[g]["checker_supported"]]
         self.render("lp_check_numbers.html", "/lp/check-lottery-numbers/", sitemap=False, lp_games=lp_games,
                     lp_payloads={g: game_payload(site.games[g]) for g in lp_games})

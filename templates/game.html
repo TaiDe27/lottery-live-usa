@@ -25,7 +25,6 @@
     </div>
     {{ m.countdown(game) }}
   </div>
-  {% if game.is_multistate %}{{ m.buy_selector(game) }}{% else %}{{ m.buy_button(state, game) }}{% endif %}
   {{ m.game_tabs(game, 'results') }}
 
   <section class="block">

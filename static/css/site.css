@@ -101,7 +101,6 @@ h3{font-size:17px;font-weight:800}
   background:linear-gradient(180deg,#4f9bff 0%,#1f6fe8 58%,#1559cc 100%);box-shadow:0 10px 22px -10px rgba(31,111,232,.8),inset 0 1px 0 rgba(255,255,255,.45)}
 .btn:hover{filter:brightness(1.06);text-decoration:none}
 .btn-gold{background:linear-gradient(180deg,#4f9bff 0%,#1f6fe8 58%,#1559cc 100%)}
-.btn-buy{background:linear-gradient(180deg,#3fc879 0%,#16a34a 58%,#13803c 100%);box-shadow:0 10px 22px -10px rgba(22,163,74,.75),inset 0 1px 0 rgba(255,255,255,.4);margin-top:18px}
 .btn-light{background:rgba(255,255,255,.75);color:var(--blue-ink);border:1px solid var(--glass-line);box-shadow:0 8px 20px -12px rgba(23,62,130,.45)}
 .btn-light:hover{background:#fff}
 .btn-big{margin-top:16px;font-size:17px;padding:15px 34px;box-shadow:0 16px 34px -12px rgba(31,111,232,.85),inset 0 1px 0 rgba(255,255,255,.5)}
@@ -109,7 +108,6 @@ h3{font-size:17px;font-weight:800}
 .link-btn{background:none;border:0;color:var(--blue-ink);font-weight:700;cursor:pointer;font:inherit;font-size:14px}
 
 .fine{font-size:12.5px;color:var(--muted);margin-top:6px}
-.buy-select{margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:600}
 select,.num-in{font:inherit;padding:9px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.85);color:var(--ink)}
 select{border-radius:999px;padding-right:30px}
 
@@ -167,7 +165,6 @@ select{border-radius:999px;padding-right:30px}
 .freq-col{flex:1;min-width:12px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
 .freq-bar{width:100%;background:linear-gradient(180deg,#6aa8ff,#1f6fe8);border-radius:4px 4px 0 0;min-height:2px}.freq-col span{position:absolute;bottom:-20px;font-size:9.5px;color:var(--muted)}
 .big-label{font-weight:800;display:block;margin-bottom:8px;color:var(--navy)}.big-select{width:100%;max-width:520px;font-size:17px}
-.courier-note{margin-top:18px;color:var(--muted);font-size:14.5px}
 .prose p{margin-bottom:14px}.prose h2{margin-top:18px}
 
 /* App promo band and footer */

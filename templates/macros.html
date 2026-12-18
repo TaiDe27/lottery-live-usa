@@ -29,28 +29,6 @@
 </div>
 {%- endmacro %}
 
-{% macro buy_button(state, game) -%}
-{% set link = courier_link(state, game) %}
-{% if link %}
-<a class="btn btn-buy" href="{{ link.url }}" rel="sponsored noopener" target="_blank">Buy {{ game.name }} tickets online · {{ link.name }}</a>
-<p class="fine">Online ticket courier available in {{ state.name }}. 18+ only; availability and fees set by the courier.</p>
-{% endif %}
-{%- endmacro %}
-
-{% macro buy_selector(game) -%}
-{% set options = [] %}
-{% for s in game.states %}{% set l = courier_link(s, game) %}{% if l %}{% set _ = options.append((s, l)) %}{% endif %}{% endfor %}
-{% if options %}
-<div class="buy-select">
-  <label for="buy-state">Buy {{ game.name }} online in your state:</label>
-  <select id="buy-state" onchange="if(this.value)window.open(this.value,'_blank','noopener')">
-    <option value="">Choose a state…</option>
-    {% for s, l in options %}<option value="{{ l.url }}">{{ s.name }} — {{ l.name }}</option>{% endfor %}
-  </select>
-</div>
-{% endif %}
-{%- endmacro %}
-
 {% macro jackpot_line(game) -%}
 {% if game.jackpot %}<div class="jackpot"><span>Next est. jackpot</span><b>{{ game.jackpot.text }}</b>{% if game.jackpot.cash_text %}<small>Cash value {{ game.jackpot.cash_text }}</small>{% endif %}</div>
 {% elif game.fixed_top_prize %}<div class="jackpot"><span>Top prize</span><b>{{ game.fixed_top_prize }}</b></div>{% endif %}
