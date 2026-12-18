@@ -279,3 +279,4 @@ select{border-radius:999px;padding-right:30px}
 .wheel-pitch p.fine{color:var(--muted);font-size:13px}
 .wheel-pitch .more{font-weight:700}
 .hero-pitch{grid-column:1/-1;margin:0}
+.nw{white-space:nowrap}
