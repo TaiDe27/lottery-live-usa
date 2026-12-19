@@ -4,9 +4,7 @@
   "use strict";
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => [...(root || document).querySelectorAll(sel)];
-  const cfg = window.LLU || {};
   const R = window.LLUWheelRules;
-  const TIER_RANK = { free: 0, gold: 1, platinum: 2 };
 
   function init(root, data) {
     const select = $("[data-game]", root);
@@ -15,7 +13,6 @@
     const results = $("[data-results]", root);
     let budget = 20;
     let game = null;
-    let userTier = "free";
 
     const effectiveGame = () => {
       const base = data.games.find((g) => g.id === select.value) || data.games[0];
@@ -66,20 +63,18 @@
         ? `${options.length} wheel${options.length === 1 ? "" : "s"} fit a budget of ${R.money(budget)}.`
         : `No wheel fits a budget of ${R.money(budget)} for this game. Try a larger budget.`;
       results.innerHTML = options.map((o) => {
-        const lock = o.lock && TIER_RANK[userTier] < TIER_RANK[o.lock];
+        // Every row opens the wheel builder with this wheel set up; membership is asked for only at Generate.
         const badge = o.pinned ? `<em class="tier free">${o.pinLabel || "Recommended"}</em> ` : "";
-        const cls = `<em class="tier ${o.lock || "free"}">${o.lock ? (lock ? "🔒 " : "") + (o.lock === "gold" ? "Gold" : "Platinum") : "Free"}</em>`;
         const strength = o.type === "full" ? "" : ` · ${o.strong ? "Strong" : "Weak"} guarantee`;
-        const href = lock ? cfg.pricing : builderUrl(o);
+        const href = builderUrl(o);
         return `<div class="finder-row${o.pinned ? " pinned" : ""}" role="button" tabindex="0" aria-expanded="false">
           <span class="finder-main">${badge}<b>${o.v} numbers</b> · ${guaranteeText(o)}${strength}</span>
-          <span class="finder-meta">${o.lines.toLocaleString("en-US")} ${game.kind === "keno" ? "ticket" : "line"}${o.lines === 1 ? "" : "s"} · total cost <b>${R.money(o.cost)}</b> · minimum prize: ${o.floor} ${cls}</span>
+          <span class="finder-meta">${o.lines.toLocaleString("en-US")} ${game.kind === "keno" ? "ticket" : "line"}${o.lines === 1 ? "" : "s"} · total cost <b>${R.money(o.cost)}</b> · minimum prize: ${o.floor}</span>
           ${o.pinNote ? `<span class="finder-meta">${o.pinNote}</span>` : ""}
-          ${lock ? `<span class="finder-meta">Needs ${o.lock === "gold" ? "Gold" : "Platinum"}</span>` : ""}
           <span class="finder-more">How does this wheel work? <i aria-hidden="true">▾</i></span>
           <div class="finder-explain" hidden>
             ${R.explainOption(game, o).map((t) => `<p>${t}</p>`).join("")}
-            <a class="btn${lock ? " btn-light" : ""}" href="${href}">${lock ? `See ${o.lock === "gold" ? "Gold" : "Platinum"} plans` : "Open this wheel"} →</a>
+            <a class="btn" href="${href}">Open this wheel →</a>
           </div>
         </div>`;
       }).join("");
@@ -132,7 +127,6 @@
     const start = new URLSearchParams(location.search).get("game");
     if (start && data.games.some((g) => g.id === start)) select.value = start;
     setGame();
-    if (window.LLUMember) window.LLUMember.me().then((u) => { if (u && u.tier) { userTier = u.tier; render(); } });
   }
 
   document.addEventListener("DOMContentLoaded", () => {
