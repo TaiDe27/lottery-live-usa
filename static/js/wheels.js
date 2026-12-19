@@ -205,6 +205,7 @@
       // "x / y selected": y is the Finder's pool size, or the fewest numbers a wheel needs.
       const need = poolLimit || game.k + 1;
       count.textContent = `${v} / ${need} selected`;
+      $$("[data-pool-need]", root).forEach((el) => (el.textContent = `(${need} numbers need to be selected)`));
       const short = $("[data-pool-short]", root);
       short.hidden = v >= need;
       short.textContent = v >= need ? "" : `Pick ${need - v} more number${need - v === 1 ? "" : "s"}${poolLimit ? "" : " to build a wheel"}.`;

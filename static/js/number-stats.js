@@ -295,7 +295,7 @@
       (n < MIN_DRAWS ? ` Only ${plural(n, "draw")} so far, so treat these figures as a rough guide.` : "");
   };
   // One view: red dot = among the most drawn, blue dot = among the least drawn, number = draws since last drawn.
-  const legend = (n, what) => `<b class="legend-how">Click a ${what} to select it. Click it again to deselect it.</b><br><span class="dot dot-hot"></span> Red dot: among the most drawn (hot numbers). <span class="dot dot-cold"></span> Blue dot: among the least drawn (cold numbers). Number under each ${what}: draws since it last came up (0 = the latest draw, – = not in the last ${plural(n, "draw")}).`;
+  const legend = (n, what) => `<b class="legend-how">Click a ${what} to select it. Click it again to deselect it.</b> <b class="pool-short" data-pool-need></b><br><span class="dot dot-hot"></span> Red dot: among the most drawn (hot numbers). <span class="dot dot-cold"></span> Blue dot: among the least drawn (cold numbers). Number under each ${what}: draws since it last came up (0 = the latest draw, – = not in the last ${plural(n, "draw")}).`;
   const agoText = (r, n) => (r.ago === null ? `not in ${n}` : r.ago === 0 ? "latest" : `${r.ago} ago`);
 
   // MARK: - UI helpers
