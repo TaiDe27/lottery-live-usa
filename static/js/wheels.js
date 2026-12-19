@@ -193,6 +193,12 @@
     // From the Budget Wheel Finder (?v=): "Pick your N numbers", and no more than N.
     const poolLimit = Math.round(num(params.get("v"))) || 0;
     const limitNote = $("[data-pool-limit]", root);
+    // How many numbers are still to be selected (nothing once enough are picked); shown in the grid legend.
+    const needText = () => {
+      if (!game) return "";
+      const left = Math.max(0, (poolLimit || game.k + 1) - selected(poolGrid).length);
+      return left ? `(${left} more number${left === 1 ? "" : "s"} need${left === 1 ? "s" : ""} to be selected)` : "";
+    };
     const onPool = (tapped) => {
       if (poolLimit && selected(poolGrid).length > poolLimit) {
         if (tapped && tapped.classList) tapped.classList.remove("on");
@@ -205,9 +211,7 @@
       // "x / y selected": y is the Finder's pool size, or the fewest numbers a wheel needs.
       const need = poolLimit || game.k + 1;
       count.textContent = `${v} / ${need} selected`;
-      // How many numbers are still to be selected (nothing once enough are picked).
-      const left = Math.max(0, need - v);
-      $$("[data-pool-need]", root).forEach((el) => (el.textContent = left ? `(${left} more number${left === 1 ? "" : "s"} need${left === 1 ? "s" : ""} to be selected)` : ""));
+      $$("[data-pool-need]", root).forEach((el) => (el.textContent = needText()));
       const short = $("[data-pool-short]", root);
       short.hidden = v >= need;
       short.textContent = v >= need ? "" : `Pick ${need - v} more number${need - v === 1 ? "" : "s"}${poolLimit ? "" : " to build a wheel"}.`;
@@ -275,7 +279,7 @@
     }));
     select.addEventListener("change", () => setGame(select.value));
     if (window.LLUNumberStats && $("[data-heat-bar]", root)) {
-      stats = window.LLUNumberStats.poolStats(statsEls(root), { poolGrid, specialGrid, onChange: onPool, sources, poolSize: poolLimit });
+      stats = window.LLUNumberStats.poolStats(statsEls(root), { poolGrid, specialGrid, onChange: onPool, sources, poolSize: poolLimit, needText });
       specialGrid.addEventListener("click", () => stats.update());
       withTier(stats);
       // A generated wheel's lines are backtested on the same draws (Gold).
