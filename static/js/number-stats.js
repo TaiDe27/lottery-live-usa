@@ -210,6 +210,71 @@
     return chosen.sort((a, b) => a - b).map((n) => ({ n, reasons: random.has(n) ? ["Random"] : [...(reasons[n] || [])] }));
   }
 
+  // MARK: - Pick 2-5 (positional digits)
+
+  const digitalRoot = (sum) => (sum === 0 ? 0 : 1 + ((sum - 1) % 9)); // same as the API's root-sum filter
+  // Distinct orders of a set of digits: what a box bet on it covers (1 = all the same digit).
+  const boxWays = (d) => {
+    const f = (x) => (x <= 1 ? 1 : x * f(x - 1));
+    const c = {};
+    d.forEach((x) => (c[x] = (c[x] || 0) + 1));
+    return Object.values(c).reduce((w, n) => w / f(n), f(d.length));
+  };
+  // Draws by how many positions' drawn digit was among the digits chosen for that position (sel[i] = digits).
+  function digitPoolTest(draws, sel) {
+    const out = {};
+    draws.forEach((d) => { const m = d.filter((x, i) => (sel[i] || []).includes(x)).length; out[m] = (out[m] || 0) + 1; });
+    return out;
+  }
+  // Wheel lines on past draws. Straight play wins on the exact order; box play on any order, paid by the
+  // drawn result's box ways ("box6way"). prizes: {straight: 500, box6way: 80, ...}.
+  function digitLineTest(lines, draws, prizes, box) {
+    let straight = 0, boxed = 0, total = 0, unknown = 0;
+    const key = (d) => [...d].sort().join("");
+    draws.forEach((d) => {
+      const exact = d.join(","), sorted = key(d);
+      lines.forEach((l) => {
+        if (!box) {
+          if (l.m.join(",") === exact) { straight++; if (typeof prizes.straight === "number") total += prizes.straight; else unknown++; }
+        } else if (key(l.m) === sorted) {
+          const w = boxWays(d);
+          const p = prizes[`box${w}way`];
+          if (w === 1) { straight++; if (typeof prizes.straight === "number") total += prizes.straight; else unknown++; }
+          else { boxed++; if (typeof p === "number") total += p; else unknown++; }
+        }
+      });
+    });
+    return { straight, boxed, total, unknown };
+  }
+  // Smart Picks for digit games: per position, `quota` digits from each source, the rest at random, `per` digits in all.
+  function digitSmartPick(o) {
+    const rng = o.rng || Math.random;
+    return o.prow.map((rows) => {
+      const t = thresholds(rows);
+      const chosen = [], why = {};
+      const take = (key, label, k) => {
+        rows.map((r) => ({ n: r.n, k: key(r), x: rng() })).sort((a, b) => a.k - b.k || a.x - b.x).forEach((e) => {
+          if (k > 0 && chosen.length < o.per && !chosen.includes(e.n)) { chosen.push(e.n); why[e.n] = [label]; k--; }
+        });
+      };
+      take((r) => -r.count, "Hot", o.quota.hot || 0);
+      take((r) => -agoKey(r), "Long since drawn", o.quota.seen || 0);
+      take((r) => r.count, "Cold", o.quota.cold || 0);
+      while (chosen.length < Math.min(o.per, rows.length)) {
+        const left = rows.map((r) => r.n).filter((n) => !chosen.includes(n));
+        const n = left[Math.floor(rng() * left.length)];
+        chosen.push(n);
+        why[n] = ["Random"];
+      }
+      rows.forEach((r) => {
+        if (!why[r.n] || why[r.n][0] === "Random") return;
+        if (r.count >= t.hot && !why[r.n].includes("Hot")) why[r.n].push("Hot");
+        if (r.count <= t.cold && !why[r.n].includes("Cold")) why[r.n].push("Cold");
+      });
+      return chosen.sort((a, b) => a - b).map((n) => ({ n, reasons: why[n] }));
+    });
+  }
+
   // MARK: - Text
 
   const pct = (x) => Math.round(x * 100) + "%";
@@ -557,10 +622,15 @@
     };
   }
 
-  /** Pick 2-5: per-position marks and cards. el: {bar, note, legend, cards, body, windowSel?}; opts: {posBox} */
+  /**
+   * Pick 2-5: per-position marks and cards, Smart Picks, Bias Tracker and Test Drive.
+   * el: {bar, note, legend, cards, body, windowSel?, bias, biasBox, smart, smartBox, test, testBox}; opts: {posBox}
+   */
   function digitStats(el, opts) {
     let mode = "off", all = null, stats = null, prow = [], tier = "free", win = 0, game = null;
     const grids = () => [...opts.posBox.querySelectorAll(".pos-row .pool")];
+    const sel = () => grids().map((g) => [...g.querySelectorAll(".pool-n.on")].map((b) => Number(b.dataset.n)));
+    const gold = () => allowed(tier, "gold");
     const repaint = () => {
       if (!stats) return;
       grids().forEach((g, i) => prow[i] && paint(g, prow[i], mode));
@@ -568,48 +638,162 @@
       el.legend.hidden = mode === "off";
     };
     modeSwitch(el.bar, (m) => { mode = m; repaint(); });
-    el.body.addEventListener("click", (e) => {
-      if (e.target.closest("[data-csv]")) {
-        const n = stats.main.length, out = [["position", "digit", "times_drawn", "share_of_draws", "draws_since_last"]];
-        prow.forEach((rows, i) => rows.forEach((r) => out.push([i + 1, r.n, r.count, (r.count / n).toFixed(4), r.ago === null ? "" : r.ago])));
-        csvDownload(`${game.id}-stats-${n}-draws.csv`, out);
-        return;
-      }
-      const b = e.target.closest("[data-pos]");
-      if (!b) return;
-      const g = grids()[Number(b.dataset.pos)];
-      const t = g && g.querySelector(`.pool-n[data-n="${b.dataset.add}"]`);
+    const addDigit = (pos, d) => {
+      const g = grids()[pos];
+      const t = g && g.querySelector(`.pool-n[data-n="${d}"]`);
       if (t) t.classList.add("on");
-      b.classList.add("on");
-    });
-    function render() {
-      stats = cut(all, allowed(tier, "gold") ? win : 0);
+    };
+
+    const cardsHtml = () => {
       const n = stats.main.length;
-      prow = positions(stats.main, game.digits);
-      el.note.textContent = basis(stats, "");
       const sums = sumRanges(stats.main, 0, 9, game.digits);
       const cell = (rows, i, label) => `<div class="stat-balls">${rows.map((r) => `<span class="stat-ball">${ball(r.n, `data-pos="${i}" data-add="${r.n}"`)}<small>${label(r)}</small></span>`).join("")}</div>`;
       const cards = prow.map((rows, i) => card(`Position ${i + 1}`,
         `<h5>Most drawn</h5>${cell([...rows].sort(byHot).slice(0, 3), i, (r) => plural(r.count, "time"))}
          <h5>Least drawn</h5>${cell([...rows].sort(byCold).slice(0, 3), i, (r) => plural(r.count, "time"))}
          <h5>Longest since drawn</h5>${cell([...rows].sort(byAgo).slice(0, 3), i, (r) => agoText(r, n))}`, null, tier));
-      cards.push(card("Sum of the digits drawn", `<p>Past draws added up to between <b>${sums.min}</b> and <b>${sums.max}</b>. Most common ranges:</p>
+      cards.push(card("Sum of the digits drawn", `<p>Past draws added up to between <b>${sums.min}</b> and <b>${sums.max}</b> (average ${Math.round(sums.avg)}). Most common ranges:</p>
         <ul class="stat-ul">${sums.ranges.slice(0, 3).map((r) => `<li>${r.from}–${r.to}: ${plural(r.count, "draw")}</li>`).join("")}</ul>`, "gold", tier));
-      el.body.innerHTML = `<p class="fine">Tap a digit to add it to that position.</p><div class="stat-cards">${cards.join("")}</div><div class="stat-csv">${csvButton(tier)}</div>`;
+      return `<p class="fine">Tap a digit to add it to that position.</p><div class="stat-cards">${cards.join("")}</div><div class="stat-csv">${csvButton(tier)}</div>`;
+    };
+
+    // Bias Tracker: the latest draws next to the whole window.
+    const biasHtml = () => {
+      if (!gold()) return `<div class="stat-cards">${locked("Bias Tracker", "gold")}</div>`;
+      const n = stats.main.length, k = game.digits;
+      const r = Math.min(RECENT, Math.max(1, Math.floor(n / 2)));
+      const recent = stats.main.slice(0, r);
+      const latest = `the latest ${plural(r, "draw")}`, whole = `all ${n}`;
+      const avg = (ds, f) => (ds.length ? ds.reduce((a, d) => a + d.filter(f).length, 0) / ds.length : 0);
+      const fmt = (x) => (Math.round(x * 10) / 10).toString();
+      const sum = (d) => d.reduce((a, b) => a + b, 0);
+      const distinct = (ds) => { const c = {}; ds.forEach((d) => { const x = new Set(d).size; c[x] = (c[x] || 0) + 1; }); return c; };
+      const dR = distinct(recent), dA = distinct(stats.main);
+      const dLabel = (x) => (x === k ? "All different" : x === 1 ? "All the same" : `${x} different digits`);
+      const roots = (ds) => { const c = {}; ds.forEach((d) => { const x = digitalRoot(sum(d)); c[x] = (c[x] || 0) + 1; }); return c; };
+      const rR = roots(recent), rA = roots(stats.main);
+      const t = prow.map((rows) => thresholds(rows));
+      let hot = 0, cold = 0;
+      recent.forEach((d) => d.forEach((x, i) => { const row = prow[i][x]; if (row.count >= t[i].hot) hot++; if (row.count <= t[i].cold) cold++; }));
+      const sk = {};
+      recent.forEach((d, j) => d.forEach((x, i) => {
+        let m = j + 1;
+        while (m < stats.main.length && stats.main[m][i] !== x) m++;
+        const key = m < stats.main.length ? String(m - j - 1) : "first";
+        sk[key] = (sk[key] || 0) + 1;
+      }));
+      const skKeys = Object.keys(sk).sort((a, b) => (a === "first") - (b === "first") || Number(a) - Number(b));
+      const skTotal = Object.values(sk).reduce((a, b) => a + b, 0) || 1;
+      const cmpBars = (keys, cR, cA, label) => {
+        const top = Math.max(...keys.map((x) => Math.max((cR[x] || 0) / r, (cA[x] || 0) / n))) || 1;
+        return bars(keys.map((x) => ({ label: label(x), share: (cR[x] || 0) / r / top, cmp: (cA[x] || 0) / n / top, text: `${pct((cR[x] || 0) / r)} · ${pct((cA[x] || 0) / n)}` })));
+      };
+      const dKeys = [...new Set([...Object.keys(dR), ...Object.keys(dA)])].map(Number).sort((a, b) => b - a);
+      const rKeys = [...new Set([...Object.keys(rR), ...Object.keys(rA)])].map(Number).sort((a, b) => a - b);
+      const cards = [
+        card("Odd / even", `<p>Odd digits per draw: <b>${fmt(avg(recent, (x) => x % 2))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x % 2))} across ${whole}.</p>`, null, tier),
+        card("Low / high", `<p>High digits (5–9) per draw: <b>${fmt(avg(recent, (x) => x >= 5))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x >= 5))} across ${whole}.</p>`, null, tier),
+        card("Sum", `<p>Average sum: <b>${fmt(recent.reduce((a, d) => a + sum(d), 0) / r)}</b> in ${latest}, ${fmt(stats.main.reduce((a, d) => a + sum(d), 0) / n)} across ${whole}.</p><p class="fine">Latest sums, newest first: ${recent.map(sum).join(", ")}</p>`, null, tier),
+        card("Repeated digits", cmpBars(dKeys, dR, dA, dLabel) + `<p class="fine">${latest.charAt(0).toUpperCase() + latest.slice(1)} · ${whole}. The line marks ${whole}.</p>`, null, tier),
+        card("Hot / cold", `<p>Of the ${plural(r * k, "digit")} drawn in ${latest}, <b>${hot}</b> are among the most drawn in their position and <b>${cold}</b> among the least drawn, across ${whole}.</p>`, null, tier),
+        card("Skips", bars(skKeys.map((x) => ({ label: x, share: sk[x] / skTotal, text: `${sk[x]} (${pct(sk[x] / skTotal)})` })))
+          + `<p class="fine">For each digit drawn in ${latest}: how many draws had passed since the same digit came up in that position (0 = also in the draw before; first = not earlier in these draws).</p>`, null, tier),
+        card("Root sum", cmpBars(rKeys, rR, rA, (x) => String(x)) + `<p class="fine">Root sum: add the digits, then add the result's digits until one digit is left. ${latest.charAt(0).toUpperCase() + latest.slice(1)} · ${whole}.</p>`, null, tier),
+        card("Percentage", prow.map((rows, i) => `<h5>Position ${i + 1}</h5><div class="stat-balls">${[...rows].sort(byHot).slice(0, 3).map((x) => `<span class="stat-ball">${ball(x.n, `data-pos="${i}" data-add="${x.n}"`)}<small>${pct(x.count / n)}</small></span>`).join("")}</div>`).join("")
+          + `<p class="fine">Share of the ${n} draws each digit appeared in, by position.</p>`, null, tier),
+      ];
+      return `<p class="fine">The latest ${plural(r, "draw")} compared with all ${n} draws above.</p><div class="stat-cards">${cards.join("")}</div>`;
+    };
+
+    const smartHtml = () => {
+      if (!gold()) return `<div class="stat-cards">${locked("Smart Picks", "gold")}</div>`;
+      const q = (name, label, val) => `<label class="sp-q">${label} <input type="number" min="0" max="10" value="${val}" data-q="${name}"></label>`;
+      return `<p class="fine">Smart Picks fills the digits for each position from the stats you choose, so you don't have to read every chart yourself.</p>
+        <div class="sp-form">
+          <label class="sp-q">Digits per position <input type="number" min="1" max="10" value="3" data-sp-size></label>
+          ${q("hot", "Most drawn", 1)}${q("seen", "Longest since drawn", 1)}${q("cold", "Least drawn", 0)}
+          <span class="fine sp-check">The rest are picked at random.</span>
+        </div>
+        <button type="button" class="btn" data-sp-go>Smart Pick</button>
+        <div data-sp-out></div>`;
+    };
+    const runSmart = () => {
+      const box = el.smart;
+      const per = Math.min(10, Math.max(1, Number($q(box, "[data-sp-size]").value) || 3));
+      const quota = {};
+      box.querySelectorAll("[data-q]").forEach((i) => (quota[i.dataset.q] = Math.max(0, Number(i.value) || 0)));
+      const picks = digitSmartPick({ prow, per, quota });
+      grids().forEach((g) => g.querySelectorAll(".pool-n.on").forEach((b) => b.classList.remove("on")));
+      picks.forEach((ps, i) => ps.forEach((p) => addDigit(i, p.n)));
+      $q(box, "[data-sp-out]").innerHTML = picks.map((ps, i) => `<div class="sp-row"><span class="pos-label">Position ${i + 1}</span><div class="sp-result">${ps.map((p) => `<span class="stat-ball">${ball(p.n, `data-pos="${i}" data-add="${p.n}"`, true)}<span class="sp-tags">${p.reasons.map((x) => `<i>${x}</i>`).join("")}</span></span>`).join("")}</div></div>`).join("")
+        + `<p class="fine">Added to the positions above. Tap Smart Pick again for a different set.</p>`;
+    };
+
+    const testHtml = () => (gold()
+      ? `<p class="fine">See how your digits would have done in the draws above.</p><button type="button" class="btn btn-light" data-test-pool>Test my digits</button><div data-test-out></div>`
+      : `<div class="stat-cards">${locked("Test Drive", "gold")}</div>`);
+    const runPoolTest = () => {
+      const out = $q(el.test, "[data-test-out]");
+      const s = sel();
+      if (!s.some((x) => x.length)) { out.innerHTML = `<p class="fine">Pick some digits first.</p>`; return; }
+      const n = stats.main.length, k = game.digits, res = digitPoolTest(stats.main, s);
+      const keys = Object.keys(res).map(Number).sort((a, b) => b - a);
+      out.innerHTML = `<p>In the last ${plural(n, "draw")}, this many positions' drawn digit was among the digits you chose for that position:</p>`
+        + bars(keys.map((m) => ({ label: `${m} of ${k}`, share: res[m] / n, text: plural(res[m], "draw") })))
+        + `<p class="fine">${k} of ${k} means one of your straight lines matched that draw exactly. After you generate a wheel, its lines are tested too, with the prizes they would have won.</p>`;
+    };
+
+    el.body.addEventListener("click", (e) => {
+      if (e.target.closest("[data-csv]")) {
+        const n = stats.main.length, out = [["position", "digit", "times_drawn", "share_of_draws", "draws_since_last"]];
+        prow.forEach((rows, i) => rows.forEach((r) => out.push([i + 1, r.n, r.count, (r.count / n).toFixed(4), r.ago === null ? "" : r.ago])));
+        csvDownload(`${game.id}-stats-${n}-draws.csv`, out);
+      }
+    });
+    [el.body, el.bias, el.smart, el.test].forEach((box) => box && box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-pos]");
+      if (b) { addDigit(Number(b.dataset.pos), b.dataset.add); b.classList.add("on"); return; }
+      if (box === el.smart && e.target.closest("[data-sp-go]")) runSmart();
+      if (box === el.test && e.target.closest("[data-test-pool]")) runPoolTest();
+    }));
+
+    function render() {
+      stats = cut(all, gold() ? win : 0);
+      prow = positions(stats.main, game.digits);
+      el.note.textContent = basis(stats, "");
+      el.body.innerHTML = cardsHtml();
+      if (el.bias) el.bias.innerHTML = biasHtml();
+      if (el.smart) el.smart.innerHTML = smartHtml();
+      if (el.test) el.test.innerHTML = testHtml();
       repaint();
     }
     function set(g) {
       game = g;
       all = g.stats && g.stats.main && g.stats.main.length ? g.stats : null;
-      [el.bar, el.cards].forEach((x) => (x.hidden = !all));
+      [el.bar, el.cards, el.biasBox, el.smartBox, el.testBox].forEach((x) => x && (x.hidden = !all));
       if (!all) { stats = null; return; }
       if (el.windowSel) windowSelect(el.windowSel, all.main.length, tier, win);
       render();
     }
     if (el.windowSel) el.windowSel.addEventListener("change", () => { win = Number(el.windowSel.value) || 0; if (all) render(); });
-    return { set, update: repaint, setTier(t) { tier = t || "free"; if (game) set(game); } };
+    return {
+      set, update: repaint, setTier(t) { tier = t || "free"; if (game) set(game); },
+      // After a wheel is generated: test its lines on the same draws (Gold).
+      lines(res, box) {
+        if (!box || !stats) return;
+        if (!gold()) { box.innerHTML = `<div class="stat-cards">${locked("Test these lines on past draws", "gold")}</div>`; return; }
+        const n = stats.main.length, isBox = !!(res.request && res.request.filters && res.request.filters.box);
+        const prizes = game.prizes || {};
+        const r = digitLineTest(res.lines, stats.main, prizes, isBox);
+        const cost = res.lines.length * n * (game.price || 0);
+        box.innerHTML = `<h4>Your ${plural(res.lines.length, "line")} (${isBox ? "box" : "straight"}) over the last ${plural(n, "draw")}</h4>
+          <p>Cost: <b>${money(cost)}</b> · Prizes: <b>${money(r.total)}</b>${r.unknown ? ` plus ${plural(r.unknown, "win")} we don't have an amount for` : ""}.</p>
+          <p>${isBox ? `Box wins: ${plural(r.boxed, "time")}${r.straight ? ` · exact-order wins on triples: ${plural(r.straight, "time")}` : ""}` : `Straight wins: ${plural(r.straight, "time")}`}.</p>
+          <p class="fine">Prizes for a ${money(game.price || 1)} play from this game's prize table, without add-ons such as Fireball or Wild Ball.</p>`;
+      },
+    };
   }
 
   root.LLUNumberStats = { MIN_DRAWS, RECENT, freq, thresholds, balance, pastShares, bands, bandShares, sumRanges, pairs, splits, lastDigits, adjacent,
-    companions, skips, positions, poolTest, lineTest, smartPick, basis, poolStats, digitStats };
+    companions, skips, positions, poolTest, lineTest, smartPick, digitalRoot, boxWays, digitPoolTest, digitLineTest, digitSmartPick, basis, poolStats, digitStats };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -98,7 +98,7 @@
     try {
       const res = await window.LLUMember.api("/wheel", { method: "POST", body });
       renderResult(out, res, game, specialFirst);
-      root.dispatchEvent(new CustomEvent("wheel:result", { detail: res }));
+      root.dispatchEvent(new CustomEvent("wheel:result", { detail: { ...res, request: body } }));
       out.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (e) {
       err.innerHTML = e.status === 402 ? upgradeMessage(e) : e.message;
@@ -316,6 +316,13 @@
     let game = null;
     const stats = window.LLUNumberStats && $("[data-heat-bar]", root) ? window.LLUNumberStats.digitStats(statsEls(root), { posBox }) : null;
     withTier(stats);
+    // A generated wheel's lines are backtested on the same draws (Gold).
+    if (stats) root.addEventListener("wheel:result", (e) => {
+      const box = document.createElement("section");
+      box.className = "wheel-backtest";
+      $("[data-out]", root).append(box);
+      stats.lines(e.detail, box);
+    });
     const setGame = (id) => {
       game = games.find((g) => g.id === id) || games[0];
       posBox.innerHTML = "";

@@ -107,6 +107,16 @@ def backtest_prizes(game: dict) -> dict:
     return out
 
 
+def digit_prizes(game: dict) -> dict:
+    """Straight and box prizes for the Pick 2-5 wheel backtest: {"straight": 500, "box6way": 80, ...}."""
+    out = {}
+    for t in game["payout"] or []:
+        key = str(t.get("tierKey") or "")
+        if (key == "straight" or re.fullmatch(r"box\d+way", key)) and t.get("basePrize") is not None:
+            out[key] = float(t["basePrize"])
+    return out
+
+
 def keno_stat_sources(site: Site) -> list:
     """Keno-style games with draw data (numbers 1-80). Keno wheels aren't tied to a state, so the stats
     panel lets the user pick whose draws to look at; the one with the most draws comes first."""
@@ -143,7 +153,7 @@ def wheel_games(site: Site) -> dict:
         elif not p.get("mainMustBeUnique", True) and g["match_kind"].startswith("positionalDigits") and 2 <= p["mainCount"] <= 5 \
                 and p["mainRangeLower"] == 0 and p["mainRangeUpper"] == 9:
             digits.append({**base, "digits": p["mainCount"], "history": [d["mainNumbers"] for d in g["drawings"][:30]],
-                           "stats": draw_stats(g)})
+                           "stats": draw_stats(g), "prizes": digit_prizes(g)})
     return {"lotto": lotto + PICK7_GAMES, "digits": digits, "keno": KENO_GAMES}
 
 

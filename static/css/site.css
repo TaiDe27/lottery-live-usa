@@ -350,3 +350,4 @@ select{border-radius:999px;padding-right:30px}
 .wheel-backtest{margin-top:18px}
 .wheel-backtest h4{margin:0 0 6px}
 @media(max-width:520px){.heat-window{display:block;margin:8px 0 0}}
+.sp-row{display:flex;align-items:flex-start;gap:12px;margin-top:10px;flex-wrap:wrap}.sp-row .pos-label{padding-top:8px}.sp-row .sp-result{margin-top:0}

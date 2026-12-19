@@ -94,3 +94,21 @@ test("Smart Picks: sources first, then random, with reasons; never repeats a num
   assert.equal(picks.filter((p) => p.reasons[0] === "Random").length, 3);
   for (const p of picks) for (const r of p.reasons) assert.doesNotMatch(r, /due|smart|recommend/i);
 });
+
+test("Pick 2-5: root sum, box ways, position test, line backtest, Smart Picks", () => {
+  assert.deepEqual([S.digitalRoot(0), S.digitalRoot(9), S.digitalRoot(19), S.digitalRoot(27)], [0, 9, 1, 9]);
+  assert.deepEqual([S.boxWays([1, 2, 3]), S.boxWays([1, 1, 2]), S.boxWays([7, 7, 7]), S.boxWays([1, 2, 3, 4])], [6, 3, 1, 24]);
+  const d = [[1, 2, 3], [3, 2, 1], [7, 7, 7]];
+  assert.deepEqual(plain(S.digitPoolTest(d, [[1], [2], [3, 7]])), { 3: 1, 1: 2 });
+  const prizes = { straight: 500, box6way: 80, box3way: 160 };
+  const st = S.digitLineTest([{ m: [1, 2, 3] }], d, prizes, false);
+  assert.deepEqual([st.straight, st.boxed, st.total], [1, 0, 500]);
+  const bx = S.digitLineTest([{ m: [1, 2, 3] }, { m: [7, 7, 7] }], d, prizes, true);
+  assert.deepEqual([bx.straight, bx.boxed, bx.total], [1, 2, 660]); // two 6-way box wins + 777 exact
+  let seed = 7;
+  const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const picks = S.digitSmartPick({ prow: S.positions(d, 3), per: 3, quota: { hot: 1, seen: 1 }, rng });
+  assert.equal(picks.length, 3);
+  for (const ps of picks) { assert.equal(new Set(ps.map((p) => p.n)).size, 3); assert.ok(ps.every((p) => p.reasons.length)); }
+  assert.ok(picks[0].some((p) => p.reasons.includes("Hot")));
+});
