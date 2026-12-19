@@ -21,7 +21,7 @@
     </div>
     <div class="step"><label class="big-label">2. Budget</label>
       <div class="budget-row">
-        {% for b in [5, 10, 20, 28, 50, 100] %}<button type="button" class="budget-btn{{ ' on' if b == 20 }}" data-budget="{{ b }}">${{ b }}</button>{% endfor %}
+        {% for b in [5, 10, 20, 28, 50, 102] %}<button type="button" class="budget-btn{{ ' on' if b == 20 }}" data-budget="{{ b }}">${{ b }}</button>{% endfor %}
         <label class="budget-custom">Custom $<input type="number" data-custom-budget min="1" step="1" placeholder="e.g. 35"></label>
       </div>
     </div>
