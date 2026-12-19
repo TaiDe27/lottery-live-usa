@@ -34,7 +34,7 @@ jobs:
       - name: Tests
         run: |
           python -m unittest discover -s tests
-          node --test tests/site_js.test.mjs
+          node --test tests/site_js.test.mjs tests/wheel_rules.test.mjs tests/number_stats.test.mjs
           node --test backend/tests/wheel.test.js
       - name: Build
         env:

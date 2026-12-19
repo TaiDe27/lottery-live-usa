@@ -19,6 +19,7 @@
     <p>Keno prizes and ticket prices differ by state, so check your state's prize table for what each match pays, and set your ticket price above to see the exact cost. We have no Keno draw history, so filters that use past draws aren't available here.</p>
   </section>
 </div>
+<script type="application/json" id="stats-sources">{{ keno_sources|tojson_compact|replace('</', '<\\/')|safe }}</script>
 <script type="application/json" id="wheel-games">{{ wheel_games|tojson_compact|replace('</', '<\\/')|safe }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ url('/static/js/wheel-rules.js') }}?v={{ asset_version }}" defer></script><script src="{{ url('/static/js/wheels.js') }}?v={{ asset_version }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url('/static/js/wheel-rules.js') }}?v={{ asset_version }}" defer></script><script src="{{ url('/static/js/number-stats.js') }}?v={{ asset_version }}" defer></script><script src="{{ url('/static/js/wheels.js') }}?v={{ asset_version }}" defer></script>{% endblock %}

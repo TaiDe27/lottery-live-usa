@@ -20,7 +20,6 @@
 </div></section>
 <div class="wrap">
   {{ m.game_tabs(game, 'stats') }}
-  <div class="note"><strong>Historical statistics only.</strong> Every drawing is independent and random, so past frequency does not make any number more or less likely to be drawn next. No number is ever "due".</div>
   <section class="block">
     {{ pool(game.stats.main_label, game.stats.main) }}
     {% if game.stats.special %}{{ pool(game.stats.special_label, game.stats.special) }}{% endif %}

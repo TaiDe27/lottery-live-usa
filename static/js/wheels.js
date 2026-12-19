@@ -109,7 +109,14 @@
 
   // MARK: - Lotto wheels
 
-  function initLotto(root, games) {
+  // Hot / cold / last-seen marks, balance and stats cards (number-stats.js), when the page has them.
+  const statsEls = (root) => ({
+    bar: $("[data-heat-bar]", root), note: $("[data-heat-note]", root), legend: $("[data-heat-legend]", root),
+    balance: $("[data-balance]", root), cards: $("[data-stats-cards]", root), body: $("[data-stats-body]", root),
+    source: $("[data-stats-source]", root),
+  });
+
+  function initLotto(root, games, sources) {
     const select = $("[data-game]", root);
     const poolGrid = $("[data-pool]", root);
     const keyGrid = $("[data-keys]", root);
@@ -168,7 +175,9 @@
         guaranteeBox.innerHTML = "<p class='fine'>Couldn't load guarantees.</p>";
       }
     };
+    let stats = null;
     const onPool = () => {
+      if (stats) stats.update();
       const v = selected(poolGrid).length;
       count.textContent = `${v} selected`;
       if (type() === "key") refreshKeys();
@@ -207,6 +216,7 @@
       setRules();
       $("[data-game-link-box]", root).hidden = !game.path;
       if (game.path) $("[data-game-link]", root).href = game.path;
+      if (stats) stats.set(game);
       onPool();
     };
     const onRange = () => {
@@ -233,6 +243,10 @@
       onPool();
     }));
     select.addEventListener("change", () => setGame(select.value));
+    if (window.LLUNumberStats && $("[data-heat-bar]", root)) {
+      stats = window.LLUNumberStats.poolStats(statsEls(root), { poolGrid, specialGrid, onChange: onPool, sources });
+      specialGrid.addEventListener("click", () => stats.update());
+    }
     $("[data-clear]", root).onclick = () => { $$(".pool-n.on", poolGrid).forEach((b) => b.classList.remove("on")); onPool(); };
     $("[data-generate]", root).addEventListener("click", () => {
       const f = {};
@@ -283,6 +297,7 @@
     const select = $("[data-game]", root);
     const posBox = $("[data-positions]", root);
     let game = null;
+    const stats = window.LLUNumberStats && $("[data-heat-bar]", root) ? window.LLUNumberStats.digitStats(statsEls(root), { posBox }) : null;
     const setGame = (id) => {
       game = games.find((g) => g.id === id) || games[0];
       posBox.innerHTML = "";
@@ -299,6 +314,7 @@
       $("[data-patterns]", root).innerHTML = PATTERNS[game.digits].map(([v, label]) => `<label><input type="checkbox" value="${v}" data-pattern> ${label}</label>`).join("");
       $("[data-rules]", root).textContent = `${game.digits} digits from 0–9 · ${money(game.price)} per line`;
       $("[data-game-link]", root).href = game.path;
+      if (stats) stats.set(game);
     };
     select.addEventListener("change", () => setGame(select.value));
     $("[data-all]", root).onclick = () => $$(".pool-n", posBox).forEach((b) => b.classList.add("on"));
@@ -329,7 +345,8 @@
     const games = JSON.parse(data.textContent);
     const lotto = document.getElementById("lotto-wheel-app");
     const digits = document.getElementById("digit-wheel-app");
-    if (lotto) initLotto(lotto, games);
+    const src = document.getElementById("stats-sources");
+    if (lotto) initLotto(lotto, games, src ? JSON.parse(src.textContent) : null);
     if (digits) initDigits(digits, games);
   });
 })();

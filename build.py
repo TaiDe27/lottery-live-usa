@@ -80,6 +80,27 @@ KENO_GAMES = [
 ]
 
 
+def draw_stats(game: dict) -> dict | None:
+    """Every stored draw (newest first) for the pick-your-numbers stats on the wheel pages: hot/cold,
+    draws since last seen, balance and the stats cards are all computed in the browser from this."""
+    drawings = game["drawings"]
+    if not drawings:
+        return None
+    return {"main": [d["mainNumbers"] for d in drawings], "special": [d["specialNumbers"] for d in drawings],
+            "through": drawings[0]["drawDate"].strftime("%b %-d, %Y")}
+
+
+def keno_stat_sources(site: Site) -> list:
+    """Keno-style games with draw data (numbers 1-80). Keno wheels aren't tied to a state, so the stats
+    panel lets the user pick whose draws to look at; the one with the most draws comes first."""
+    out = []
+    for g in site.games.values():
+        p = g["pick"]
+        if p and p.get("mainRangeLower") == 1 and p.get("mainRangeUpper") == 80 and len(g["drawings"]) >= 10:
+            out.append({"id": g["id"], "name": g["display_name"], "stats": draw_stats(g)})
+    return sorted(out, key=lambda x: (-len(x["stats"]["main"]), x["name"]))
+
+
 def wheel_games(site: Site) -> dict:
     """Games the wheel tools support: unique-number lotto games, positional digit games and Keno."""
     lotto, digits = [], []
@@ -100,10 +121,11 @@ def wheel_games(site: Site) -> dict:
                           "states": [[st["code"], st["name"]] for st in g["states"]],
                           "special": [p["specialRangeLower"], p["specialRangeUpper"]] if p.get("specialCount") and p.get("specialRangeLower") is not None else None,
                           "specialName": p.get("specialName"), "floors": prize_floors(g, p["mainCount"]),
-                          "history": [d["mainNumbers"] for d in g["drawings"][:30]]})
+                          "history": [d["mainNumbers"] for d in g["drawings"][:30]], "stats": draw_stats(g)})
         elif not p.get("mainMustBeUnique", True) and g["match_kind"].startswith("positionalDigits") and 2 <= p["mainCount"] <= 5 \
                 and p["mainRangeLower"] == 0 and p["mainRangeUpper"] == 9:
-            digits.append({**base, "digits": p["mainCount"], "history": [d["mainNumbers"] for d in g["drawings"][:30]]})
+            digits.append({**base, "digits": p["mainCount"], "history": [d["mainNumbers"] for d in g["drawings"][:30]],
+                           "stats": draw_stats(g)})
     return {"lotto": lotto + PICK7_GAMES, "digits": digits, "keno": KENO_GAMES}
 
 
@@ -192,9 +214,10 @@ class Builder:
         wg = wheel_games(site)
         self.render("wheels.html", "/lottery-wheels/", wheel_games=wg["lotto"])
         self.render("pick_wheels.html", "/pick-3-pick-4-wheels/", wheel_games=wg["digits"])
-        self.render("keno_wheels.html", "/keno-wheels/", wheel_games=wg["keno"], keno=True)
+        self.render("keno_wheels.html", "/keno-wheels/", wheel_games=wg["keno"], keno=True,
+                    keno_sources=keno_stat_sources(site))
         self.render("budget_wheel_finder.html", "/budget-wheel-finder/",
-                    finder={"games": [{k: v for k, v in g.items() if k != "history"} for g in wg["lotto"] + wg["keno"]],
+                    finder={"games": [{k: v for k, v in g.items() if k not in ("history", "stats")} for g in wg["lotto"] + wg["keno"]],
                             "counts": wheel_counts()})
         self.render("pricing.html", "/pricing/")
         # Paid-ad landing page: noindex, kept out of the sitemap.
