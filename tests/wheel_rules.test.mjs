@@ -33,6 +33,8 @@ test("cost: per line, and Lotto Max in whole sets of 4 for $6", () => {
 test("10 numbers 4-if-5 is pinned only for Pick 5, only when this game's cost fits", () => {
   assert.equal(lineCounts["5"]["10"]["4-5"], 14);
   assert.equal(pinned(powerball, 28).g, "4-5");          // 14 x $2 = $28
+  assert.equal(pinned(powerball, 28).pinLabel, "Best value");
+  assert.equal(pinned(powerball, 101).g, "4-5");         // 4-if-4 needs 51 x $2 = $102
   assert.equal(pinned(powerball, 27), undefined);        // just over budget
   assert.equal(pinned(megaMillions, 28), undefined);     // 14 x $5 = $70
   assert.equal(pinned(megaMillions, 70).v, 10);
@@ -41,6 +43,18 @@ test("10 numbers 4-if-5 is pinned only for Pick 5, only when this game's cost fi
   assert.equal(pinned(idaho, 42).g, "4-5");
   assert.equal(pinned(pick6, 1000), undefined);          // Pick 6's 4-if-5 is weak: never pinned
   assert.equal(R.isStrong(6, "4-5"), false);
+});
+
+test("with budget for it, 10 numbers 4-if-4 is pinned instead, as the pool pick", () => {
+  assert.equal(lineCounts["5"]["10"]["4-4"], 51);
+  const p = pinned(powerball, 102);
+  assert.equal(p.g, "4-4");
+  assert.equal(p.v, 10);
+  assert.equal(p.pinLabel, "Recommended for pools");
+  assert.match(p.pinNote, /51 lines among 4–5 people: about \$20\.40–\$25\.50 each/);
+  assert.equal(R.finderOptions(powerball, lineCounts, 102).filter((o) => o.pinned).length, 1);
+  assert.equal(pinned(megaMillions, 254).g, "4-5");      // 51 x $5 = $255
+  assert.equal(pinned(megaMillions, 255).g, "4-4");
 });
 
 test("every listed option fits the budget, and full wheels are free up to 1,000 lines", () => {

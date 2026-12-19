@@ -67,13 +67,14 @@
         : `No wheel fits a budget of ${R.money(budget)} for this game. Try a larger budget.`;
       results.innerHTML = options.map((o) => {
         const lock = o.lock && TIER_RANK[userTier] < TIER_RANK[o.lock];
-        const badge = o.pinned ? '<em class="tier free">Recommended</em> ' : "";
+        const badge = o.pinned ? `<em class="tier free">${o.pinLabel || "Recommended"}</em> ` : "";
         const cls = `<em class="tier ${o.lock || "free"}">${o.lock ? (lock ? "🔒 " : "") + (o.lock === "gold" ? "Gold" : "Platinum") : "Free"}</em>`;
         const strength = o.type === "full" ? "" : ` · ${o.strong ? "Strong" : "Weak"} guarantee`;
         const href = lock ? cfg.pricing : builderUrl(o);
         return `<a class="finder-row${o.pinned ? " pinned" : ""}" href="${href}">
           <span class="finder-main">${badge}<b>${o.v} numbers</b> · ${guaranteeText(o)}${strength}</span>
           <span class="finder-meta">${o.lines.toLocaleString("en-US")} ${game.kind === "keno" ? "ticket" : "line"}${o.lines === 1 ? "" : "s"} · total cost <b>${R.money(o.cost)}</b> · minimum prize: ${o.floor} ${cls}</span>
+          ${o.pinNote ? `<span class="finder-meta">${o.pinNote}</span>` : ""}
           ${lock ? `<span class="finder-meta">Needs ${o.lock === "gold" ? "Gold" : "Platinum"} — tap to see plans</span>` : ""}
         </a>`;
       }).join("");

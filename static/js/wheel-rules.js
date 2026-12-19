@@ -57,11 +57,21 @@
       out.push({ type: "full", v, g: `${k}-${k}`, t: k, m: k, lines, cost, strong: true, floor: floorFor(game, k),
         lock: lines > FREE_MAX_LINES ? "gold" : null, pinned: false });
     }
-    // "10 numbers, match 4 if 5" is recommended for 5-number lotto games only, and only when it fits the
-    // budget at this game's real price (the list above already dropped it otherwise).
+    // Recommendation, 5-number lotto games only, at this game's real price (the list above already dropped
+    // anything over budget): "10 numbers, match 4 if 4" when it fits (the pool pick, about 51 lines), otherwise
+    // "10 numbers, match 4 if 5" (best value, about 14 lines).
     if (k === 5 && game.kind !== "keno") {
-      const pin = out.find((o) => o.type === "abbreviated" && o.v === 10 && o.g === "4-5");
-      if (pin && pin.floor !== "$0") pin.pinned = true;
+      const find = (g) => out.find((o) => o.type === "abbreviated" && o.v === 10 && o.g === g && o.floor !== "$0");
+      const pool = find("4-4");
+      const value = find("4-5");
+      if (pool) {
+        pool.pinned = true;
+        pool.pinLabel = "Recommended for pools";
+        pool.pinNote = `Split ${pool.lines} lines among 4–5 people: about ${money(pool.cost / 5)}–${money(pool.cost / 4)} each.`;
+      } else if (value) {
+        value.pinned = true;
+        value.pinLabel = "Best value";
+      }
     }
     return out;
   }
