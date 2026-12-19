@@ -15,7 +15,7 @@
       b.className = "pool-n";
       b.textContent = n;
       b.dataset.n = n;
-      b.addEventListener("click", () => { b.classList.toggle("on"); onChange && onChange(); });
+      b.addEventListener("click", () => { b.classList.toggle("on"); onChange && onChange(b); });
       container.append(b);
     }
   }
@@ -155,6 +155,10 @@
     };
     const refreshGuarantees = async () => {
       const v = selected(poolGrid).length;
+      if (v <= game.k) {
+        guaranteeBox.innerHTML = `<p class="fine">Pick at least ${game.k + 1} numbers above to see the promises for that many numbers.</p>`;
+        return;
+      }
       if (!window.LLUWheelRules.poolAllowed(game, v)) {
         guaranteeBox.innerHTML = `<p class="fine">Abbreviated wheels go up to ${window.LLUWheelRules.POOL_PLATINUM_MAX} numbers, or all ${game.hi - game.lo + 1}. Choose a different number of numbers.</p>`;
         return;
@@ -186,10 +190,24 @@
       }
     };
     let stats = null;
-    const onPool = () => {
+    // From the Budget Wheel Finder (?v=): "Pick your N numbers", and no more than N.
+    const poolLimit = Math.round(num(params.get("v"))) || 0;
+    const limitNote = $("[data-pool-limit]", root);
+    const onPool = (tapped) => {
+      if (poolLimit && selected(poolGrid).length > poolLimit) {
+        if (tapped && tapped.classList) tapped.classList.remove("on");
+        else selected(poolGrid).slice(poolLimit).forEach((n) => $(`.pool-n[data-n="${n}"]`, poolGrid).classList.remove("on"));
+        limitNote.hidden = false;
+        limitNote.textContent = `The wheel you chose in the Budget Wheel Finder uses ${poolLimit} numbers. Tap a selected number to remove it first.`;
+      } else if (limitNote && tapped) limitNote.hidden = true;
       if (stats) stats.update();
       const v = selected(poolGrid).length;
-      count.textContent = `${v} selected`;
+      // "x / y selected": y is the Finder's pool size, or the fewest numbers a wheel needs.
+      const need = poolLimit || game.k + 1;
+      count.textContent = `${v} / ${need} selected`;
+      const short = $("[data-pool-short]", root);
+      short.hidden = v >= need;
+      short.textContent = v >= need ? "" : `Pick ${need - v} more number${need - v === 1 ? "" : "s"}${poolLimit ? "" : " to build a wheel"}.`;
       if (type() === "key") refreshKeys();
       if (type() === "abbreviated") refreshGuarantees();
     };
@@ -221,7 +239,7 @@
       $("[data-special-box]", root).hidden = !game.special;
       if (game.special) {
         grid(specialGrid, game.special[0], game.special[1]);
-        $("[data-special-name]", root).textContent = game.specialName || "Special ball";
+        $$("[data-special-name]", root).forEach((el) => (el.textContent = game.specialName || "Special ball"));
       }
       setRules();
       $("[data-game-link-box]", root).hidden = !game.path;
@@ -254,7 +272,7 @@
     }));
     select.addEventListener("change", () => setGame(select.value));
     if (window.LLUNumberStats && $("[data-heat-bar]", root)) {
-      stats = window.LLUNumberStats.poolStats(statsEls(root), { poolGrid, specialGrid, onChange: onPool, sources });
+      stats = window.LLUNumberStats.poolStats(statsEls(root), { poolGrid, specialGrid, onChange: onPool, sources, poolSize: poolLimit });
       specialGrid.addEventListener("click", () => stats.update());
       withTier(stats);
       // A generated wheel's lines are backtested on the same draws (Gold).
@@ -320,11 +338,9 @@
       typeInput.checked = true;
       typeInput.dispatchEvent(new Event("change"));
     }
-    const wantedPool = Math.round(num(params.get("v")));
+    const wantedPool = poolLimit;
     if (wantedPool > 0) {
-      const hint = $("[data-finder-hint]", root);
-      hint.hidden = false;
-      hint.textContent = `From the Budget Wheel Finder: choose ${wantedPool} numbers${wantedGuarantee && wantedType === "abbreviated" ? `, then the "Match ${wantedGuarantee.replace("-", " if ")}" guarantee is selected for you` : ""}.`;
+      $("[data-pool-title]", root).textContent = `2. Pick your ${wantedPool} numbers`;
     }
   }
 

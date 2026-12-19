@@ -46,6 +46,19 @@
       return `Match ${opt.t} if ${opt.m}`;
     };
 
+    // What all the lines win together, when exactly m of the drawn numbers are in the pool.
+    const dollars = (x) => "$" + Math.round(x).toLocaleString("en-US");
+    const prizeText = (sp) => ` · at least <b>${dollars(sp.min)}</b>${sp.avg !== null ? ` · average <b>${dollars(sp.avg)}</b>` : ""} · up to <b>${sp.maxText || dollars(sp.max)}</b>`;
+    const conditionText = (o, sp) => {
+      const drawn = game.special ? "main numbers drawn" : "numbers drawn";
+      let t = o.m === game.k ? `If all ${game.k} ${drawn} are among your ${o.v} numbers.` : `If exactly ${o.m} of the ${game.k} ${drawn} are among your ${o.v} numbers.`;
+      if (sp.top > 0 && sp.avg !== null) {
+        const odds = Math.round(1 / sp.top);
+        t += ` The average leaves out the ${odds <= 1 ? "" : `1-in-${odds.toLocaleString("en-US")} `}chance that a line matches all ${game.k} (${sp.topText}).`;
+      }
+      return t;
+    };
+
     const render = () => {
       game = effectiveGame();
       const sort = $("[data-sort]", root).value;
@@ -64,16 +77,18 @@
         : `No wheel fits a budget of ${R.money(budget)} for this game. Try a larger budget.`;
       results.innerHTML = options.map((o) => {
         // Every row opens the wheel builder with this wheel set up; membership is asked for only at Generate.
-        const badge = o.pinned ? `<em class="tier free">${o.pinLabel || "Recommended"}</em> ` : "";
+        const badge = o.pinRank ? `<em class="tier free">${o.pinLabel}</em> ` : "";
+        const spread = R.prizeSpread(game, o, ((data.spreads || {})[(data.ids || {})[game.id]] || {})[`${o.v}-${o.g}`]);
         const strength = o.type === "full" ? "" : ` · <span class="g-${o.strong ? "strong" : "weak"}">${o.strong ? "Strong" : "Weak"} guarantee</span>`;
         const href = builderUrl(o);
-        return `<div class="finder-row${o.pinned ? " pinned" : ""}" role="button" tabindex="0" aria-expanded="false">
+        return `<div class="finder-row${o.pinRank ? " pinned" : ""}" role="button" tabindex="0" aria-expanded="false">
           <span class="finder-main">${badge}<b>${o.v} numbers</b> · ${guaranteeText(o)}${strength}</span>
-          <span class="finder-meta">${o.lines.toLocaleString("en-US")} ${game.kind === "keno" ? "ticket" : "line"}${o.lines === 1 ? "" : "s"} · total cost <b>${R.money(o.cost)}</b>${o.type === "full" ? "" : ` · minimum prize: ${o.floor}`}</span>
+          <span class="finder-meta">${o.lines.toLocaleString("en-US")} ${game.kind === "keno" ? "ticket" : "line"}${o.lines === 1 ? "" : "s"} · total cost <b>${R.money(o.cost)}</b>${o.type === "full" ? "" : spread ? prizeText(spread) : ` · minimum prize: ${o.floor}`}</span>
+          ${spread ? `<span class="finder-meta">${conditionText(o, spread)}</span>` : ""}
           ${o.pinNote ? `<span class="finder-meta">${o.pinNote}</span>` : ""}
           <span class="finder-more">How does this wheel work? <i aria-hidden="true">▾</i></span>
           <div class="finder-explain" hidden>
-            ${R.explainOption(game, o).map((t) => `<p>${t}</p>`).join("")}
+            ${R.explainOption(game, o, spread).map((t) => `<p>${t}</p>`).join("")}
             <a class="btn" href="${href}">Open this wheel →</a>
           </div>
         </div>`;

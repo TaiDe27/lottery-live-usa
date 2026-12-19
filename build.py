@@ -87,6 +87,7 @@ def draw_stats(game: dict) -> dict | None:
     if not drawings:
         return None
     return {"main": [d["mainNumbers"] for d in drawings], "special": [d["specialNumbers"] for d in drawings],
+            "dates": [d["drawDate"].strftime("%b %-d") for d in drawings],
             "through": drawings[0]["drawDate"].strftime("%b %-d, %Y")}
 
 
@@ -173,6 +174,55 @@ def usable_table_count(site: Site) -> int:
     return sum(len(gs) for k, vs in tables.items() for v, gs in vs.items() if int(v) <= 56 or int(v) in fields.get(k, set()))
 
 
+def prize_value(text) -> float | None:
+    """Dollar amount of a minimum-prize text ("$7", "$1,000", "$1 Million"); None when it isn't a fixed amount."""
+    m = re.fullmatch(r"\$([\d,.]+)( Million)?", str(text or "").strip())
+    return float(m.group(1).replace(",", "")) * (1e6 if m.group(2) else 1) if m else None
+
+
+def prize_spreads(games: list) -> dict:
+    """What all the lines of each abbreviated table win together when exactly m of the drawn numbers are in the
+    pool, for each distinct prize table among `games`: {"spreads": {id: {"v-g": [min, avg, max, maxText, top]}},
+    "ids": {game id: id}}. Read from data/wheel-stats.json (build_wheel_stats.py): cumulative match vectors C_t,
+    so a draw's total is sum_t C_t (p_t - p_{t-1}) for prizes p_t that never fall. avg leaves out draws where a
+    line matches all k numbers (top = their share); a prize that isn't a fixed amount counts as nothing extra,
+    and maxText names it when the best draws reach it. Tables added later have no entry (the finder then shows
+    the minimum prize)."""
+    path = ROOT / "data" / "wheel-stats.json"
+    if not path.exists():
+        return {"spreads": {}, "ids": {}}
+    stats = json.loads(path.read_text())
+    spreads, ids, by_vec = {}, {}, {}
+    for g in games:
+        k, floors = g["k"], g.get("floors")
+        if g.get("kind") == "keno" or not floors or str(k) not in stats:
+            continue
+        vec = tuple(floors.get(t) or "$0" for t in range(1, k + 1))
+        key = (k, vec)
+        if key not in by_vec:
+            p, unknown = [0.0], []
+            for t, text in enumerate(vec, 1):
+                val = prize_value(text)
+                if val is None:
+                    unknown.append(t)
+                p.append(p[-1] if val is None else max(val, p[-1]))
+            total = lambda C: sum(c * (p[i + 1] - p[i]) for i, c in enumerate(C))
+            out = {}
+            for v, gs in stats[str(k)].items():
+                for gk, st in gs.items():
+                    t_guar = int(gk.split("-")[0])
+                    if t_guar in unknown:
+                        continue
+                    reach = [t for t in unknown if any(C[t - 1] > 0 for C in st["max"])]
+                    avg_ok = st["avg"] is not None and not any(t < k and st["avg"][t - 1] > 0 for t in unknown)
+                    out[f"{v}-{gk}"] = [round(min(map(total, st["min"]))), round(total(st["avg"])) if avg_ok else None,
+                                        round(max(map(total, st["max"]))), vec[max(reach) - 1] if reach else None, st["top"]]
+            by_vec[key] = str(len(by_vec))
+            spreads[by_vec[key]] = out
+        ids[g["id"]] = by_vec[key]
+    return {"spreads": spreads, "ids": ids}
+
+
 def game_payload(game: dict) -> dict:
     """Everything the browser-side checker / quick-pick generator needs for one game."""
     def money(v):
@@ -255,7 +305,7 @@ class Builder:
                     keno_sources=keno_stat_sources(site))
         self.render("budget_wheel_finder.html", "/budget-wheel-finder/",
                     finder={"games": [{k: v for k, v in g.items() if k not in ("history", "stats", "prizes")} for g in wg["lotto"] + wg["keno"]],
-                            "counts": wheel_counts()})
+                            "counts": wheel_counts(), **prize_spreads(wg["lotto"])})
         self.render("pricing.html", "/pricing/", table_count=usable_table_count(site))
         # Paid-ad landing page: noindex, kept out of the sitemap.
         lp_games = [g for g in ("powerball", "mega-millions") if g in site.games and site.games[g]["checker_supported"]]

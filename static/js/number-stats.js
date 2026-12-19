@@ -294,11 +294,8 @@
     return `Based on the last ${plural(n, `${source ? source + " " : ""}draw`)}, through ${stats.through}.` +
       (n < MIN_DRAWS ? ` Only ${plural(n, "draw")} so far, so treat these figures as a rough guide.` : "");
   };
-  const LEGEND = {
-    hot: (n) => `Number under each ball: times drawn in the last ${plural(n, "draw")}. Red dot: among the most drawn.`,
-    cold: (n) => `Number under each ball: times drawn in the last ${plural(n, "draw")}. Blue dot: among the least drawn.`,
-    seen: (n) => `Number under each ball: draws since it last came up (0 = the latest draw, – = not in the last ${plural(n, "draw")}).`,
-  };
+  // One view: red dot = among the most drawn, blue dot = among the least drawn, number = draws since last drawn.
+  const legend = (n, what) => `<span class="dot dot-hot"></span> Red dot: among the most drawn. <span class="dot dot-cold"></span> Blue dot: among the least drawn. Number under each ${what}: draws since it last came up (0 = the latest draw, – = not in the last ${plural(n, "draw")}).`;
   const agoText = (r, n) => (r.ago === null ? `not in ${n}` : r.ago === 0 ? "latest" : `${r.ago} ago`);
 
   // MARK: - UI helpers
@@ -339,8 +336,9 @@
     const [text, btn] = ABOUT[key || title] || ABOUT[title.split(":")[0]] || ["", "Show"];
     return `<div class="stat-card teaser"><h4>${title}</h4>${text ? `<p>${text}</p>` : ""}<button type="button" class="btn btn-light" data-unlock="${need}" data-what="${esc(title)}">${btn}</button><p class="unlock-msg" hidden></p></div>`;
   };
-  const card = (title, body, need, tier) => (allowed(tier, need)
-    ? `<div class="stat-card"><h4>${title}</h4>${body}</div>` : locked(title, need));
+  // chart: key of the full chart behind this card ("Go full chart" button), when it has one.
+  const card = (title, body, need, tier, chart) => (allowed(tier, need)
+    ? `<div class="stat-card"><h4>${title}</h4>${body}${chart ? `<button type="button" class="link-btn full-btn" data-chart="${chart}">Go full chart →</button>` : ""}</div>` : locked(title, need));
   // Tapping a teaser's button names the plan it needs.
   if (typeof document !== "undefined") document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("[data-unlock]");
@@ -368,21 +366,15 @@
       const r = by[Number(b.dataset.n)];
       if (mode === "off" || !r) return;
       b.classList.add("heat");
-      if (mode === "hot" && r.count >= t.hot) b.classList.add("heat-hot");
-      if (mode === "cold" && r.count <= t.cold) b.classList.add("heat-cold");
+      if (r.count >= t.hot) b.classList.add("heat-hot");
+      else if (r.count <= t.cold) b.classList.add("heat-cold");
       const sub = document.createElement("small");
       sub.className = "heat-sub";
-      sub.textContent = mode === "seen" ? (r.ago === null ? "–" : r.ago) : r.count;
+      sub.textContent = r.ago === null ? "–" : r.ago;
       b.append(sub);
     });
   }
 
-  function modeSwitch(bar, onMode) {
-    bar.querySelectorAll("[data-heat]").forEach((b) => b.addEventListener("click", () => {
-      bar.querySelectorAll("[data-heat]").forEach((x) => x.classList.toggle("on", x === b));
-      onMode(b.dataset.heat);
-    }));
-  }
 
   // History window: Gold picks the last 20 / 50 / 100 draws (only sizes below what's stored); everyone else sees every draw.
   function windowSelect(sel, total, tier, current) {
@@ -403,7 +395,7 @@
     if (msg) msg.hidden = true;
     apply(w);
   }
-  const cut = (stats, n) => (n ? { main: stats.main.slice(0, n), special: (stats.special || []).slice(0, n), through: stats.through } : stats);
+  const cut = (stats, n) => (n ? { main: stats.main.slice(0, n), special: (stats.special || []).slice(0, n), dates: (stats.dates || []).slice(0, n), through: stats.through } : stats);
 
   function csvDownload(name, rows) {
     const a = document.createElement("a");
@@ -414,21 +406,171 @@
     a.remove();
   }
 
+
+  // MARK: - Full charts (pop-up), drawn as SVG: columns, grouped columns, horizontal bars, lines.
+  // One series in the site blue (two-series charts add a grey "all draws" series and a legend); every mark has a
+  // hover value and the chart has a table view.
+
+  const C_MAIN = "#1f6fe8", C_SOFT = "#9fb7d9", C_GRID = "rgba(23,62,130,.12)", C_TEXT = "#5b6b84";
+  const fmtN = (x) => (Math.round(x * 10) / 10).toLocaleString("en-US");
+  const svgText = (x, y, t, a = "middle", extra = "") => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="11" fill="${C_TEXT}" ${extra}>${t}</text>`;
+  // Rounded top (4px), square at the baseline.
+  const colPath = (x, y, w, h) => {
+    if (h <= 0) return "";
+    const r = Math.min(4, w / 2, h);
+    return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+  };
+  const niceMax = (v) => { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
+  // Axis top with 4 even steps; counts (whole numbers) get whole-number steps.
+  const axisMax = (v, whole) => (whole ? Math.max(4, Math.ceil(v / 4) * 4) : niceMax(v));
+  const svgOpen = (w, h) => `<svg class="fc-svg" viewBox="0 0 ${w} ${h}" style="width:${w}px">`;
+  const refLine = (pad, W, y, ref, unit) => `<line x1="${pad.l}" x2="${pad.l + W}" y1="${y}" y2="${y}" stroke="${C_TEXT}" stroke-width="1.5" stroke-dasharray="6 4"/>`
+    + svgText(pad.l + W + 6, y - 2, ref.label, "start") + svgText(pad.l + W + 6, y + 11, fmtN(ref.value) + (unit || ""), "start", 'font-weight="700"');
+  const yAxis = (W, H, pad, max, unit) => {
+    let g = "";
+    for (let i = 0; i <= 4; i++) {
+      const v = (max / 4) * i, y = pad.t + H - (H * i) / 4;
+      g += `<line x1="${pad.l}" x2="${pad.l + W}" y1="${y}" y2="${y}" stroke="${C_GRID}"/>` + svgText(pad.l - 6, y + 4, fmtN(v) + (unit || ""), "end");
+    }
+    return g;
+  };
+  // series: [{name, color, values[]}], labels[], tips(i, s) -> text; ref: {value, label}
+  function columnChart({ labels, series, ref, unit, tip }) {
+    const n = labels.length, per = series.length;
+    const slot = Math.max(per * 8 + 4, Math.min(48, 940 / n));
+    const pad = { t: 16, r: ref ? 64 : 16, b: 34, l: 44 }, W = n * slot, H = 220;
+    const whole = !unit && series.every((s) => s.values.every((v) => Number.isInteger(v) && v <= 20));
+    const max = axisMax(Math.max(1e-9, ...series.flatMap((s) => s.values), ref ? ref.value : 0), whole);
+    const bw = Math.min(24, (slot - 6 - (per - 1) * 2) / per);
+    let g = yAxis(W, H, pad, max, unit);
+    labels.forEach((lab, i) => {
+      const x0 = pad.l + i * slot + (slot - (bw * per + (per - 1) * 2)) / 2;
+      series.forEach((s, j) => {
+        const v = s.values[i] || 0, h = (H * v) / max, x = x0 + j * (bw + 2);
+        g += `<path d="${colPath(x, pad.t + H - h, bw, h)}" fill="${(s.colorAt && s.colorAt(i)) || s.color}"/>`;
+        g += `<rect x="${x - 1}" y="${pad.t}" width="${bw + 2}" height="${H}" fill="transparent" data-tip="${esc(tip(i, s, v))}"/>`;
+      });
+      if (n <= 40 || i % Math.ceil(n / 40) === 0) g += svgText(pad.l + i * slot + slot / 2, pad.t + H + 16, lab);
+    });
+    if (ref) g += refLine(pad, W, pad.t + H - (H * ref.value) / max, ref, unit);
+    g += `<line x1="${pad.l}" x2="${pad.l + W}" y1="${pad.t + H}" y2="${pad.t + H}" stroke="${C_TEXT}"/>`;
+    return `${svgOpen(pad.l + W + pad.r, pad.t + H + pad.b)}${g}</svg>`;
+  }
+  // items: [{label, value, tip}], horizontal bars, largest first.
+  function barList({ items, unit }) {
+    const max = Math.max(1e-9, ...items.map((x) => x.value));
+    const row = 26, pad = { l: 96, r: 60, t: 4 }, W = 520, H = items.length * row;
+    let g = "";
+    items.forEach((x, i) => {
+      const y = pad.t + i * row, w = (W * x.value) / max;
+      g += svgText(pad.l - 8, y + 16, x.label, "end", 'font-weight="700" fill="#16213a"');
+      g += `<path d="M${pad.l},${y + 4}H${pad.l + Math.max(0, w - 4)}Q${pad.l + w},${y + 4} ${pad.l + w},${y + 8}V${y + 16}Q${pad.l + w},${y + 20} ${pad.l + Math.max(0, w - 4)},${y + 20}H${pad.l}Z" fill="${C_MAIN}"/>`;
+      g += svgText(pad.l + w + 6, y + 16, fmtN(x.value) + (unit || ""), "start");
+      g += `<rect x="0" y="${y}" width="${pad.l + W + pad.r}" height="${row}" fill="transparent" data-tip="${esc(x.tip)}"/>`;
+    });
+    return `${svgOpen(pad.l + W + pad.r, pad.t + H + 4)}${g}</svg>`;
+  }
+  // points: [{label, value, tip}] oldest first; ref: {value, label}
+  function lineChart({ points, ref, unit }) {
+    const n = points.length;
+    const pad = { t: 16, r: ref ? 64 : 24, b: 34, l: 44 }, W = Math.max(360, Math.min(900, n * 40)), H = 220;
+    const whole = points.every((p) => Number.isInteger(p.value) && p.value <= 20);
+    const max = axisMax(Math.max(1e-9, ...points.map((p) => p.value), ref ? ref.value : 0), whole);
+    const x = (i) => pad.l + (n === 1 ? W / 2 : (W * i) / (n - 1)), y = (v) => pad.t + H - (H * v) / max;
+    let g = yAxis(W, H, pad, max, unit);
+    if (ref) g += refLine(pad, W, y(ref.value), ref, unit);
+    g += `<path d="${points.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.value)}`).join("")}" fill="none" stroke="${C_MAIN}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    points.forEach((p, i) => {
+      g += `<circle cx="${x(i)}" cy="${y(p.value)}" r="4" fill="${C_MAIN}" stroke="#fff" stroke-width="2"/>`;
+      g += `<rect x="${x(i) - 12}" y="${pad.t}" width="24" height="${H}" fill="transparent" data-tip="${esc(p.tip)}"/>`;
+      if (n <= 16 || i % Math.ceil(n / 16) === 0 || i === n - 1) g += svgText(x(i), pad.t + H + 16, p.label);
+    });
+    g += `<line x1="${pad.l}" x2="${pad.l + W}" y1="${pad.t + H}" y2="${pad.t + H}" stroke="${C_TEXT}"/>`;
+    return `${svgOpen(pad.l + W + pad.r, pad.t + H + pad.b)}${g}</svg>`;
+  }
+  const legendHtml = (series) => (series.length > 1 ? `<div class="fc-legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}</div>` : "");
+  const tableHtml = (head, rows) => `<details class="fc-table"><summary>Show as table</summary><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></details>`;
+
+  // The pop-up: title, period picker (10 / 20 / 50 / 100 / all / custom), chart, note, table.
+  let modal = null;
+  function chartModal() {
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.className = "fc-modal";
+    modal.hidden = true;
+    modal.innerHTML = `<div class="fc-panel" role="dialog" aria-modal="true" aria-labelledby="fc-title">
+      <button type="button" class="fc-close" aria-label="Close">×</button>
+      <h3 id="fc-title"></h3>
+      <div class="fc-periods"></div><p class="unlock-msg" data-fc-msg hidden></p>
+      <p class="fine fc-sub"></p><div class="fc-body"></div><div class="fc-tip" hidden></div></div>`;
+    document.body.append(modal);
+    const close = () => { modal.hidden = true; document.body.classList.remove("fc-open"); };
+    modal.addEventListener("click", (e) => { if (e.target === modal || e.target.closest(".fc-close")) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) close(); });
+    const tipBox = modal.querySelector(".fc-tip");
+    modal.addEventListener("mousemove", (e) => {
+      const t = e.target.closest && e.target.closest("[data-tip]");
+      if (!t) { tipBox.hidden = true; return; }
+      const pr = modal.querySelector(".fc-panel").getBoundingClientRect();
+      tipBox.textContent = t.getAttribute("data-tip");
+      tipBox.hidden = false;
+      tipBox.style.left = `${Math.min(e.clientX - pr.left + 14, pr.width - 220)}px`;
+      tipBox.style.top = `${e.clientY - pr.top + 14}px`;
+    });
+    return modal;
+  }
+  /**
+   * Opens a full chart. build(n) returns {title, sub, html} for the latest n draws (n = all when 0);
+   * total = draws stored; isGold: periods other than "all" are a Gold feature (like the History window).
+   */
+  function openChart(build, total, isGold) {
+    const m = chartModal();
+    let n = 0;
+    const periods = m.querySelector(".fc-periods"), msg = m.querySelector("[data-fc-msg]");
+    const draw = () => {
+      const c = build(n);
+      m.querySelector("#fc-title").textContent = c.title;
+      m.querySelector(".fc-sub").textContent = c.sub;
+      m.querySelector(".fc-body").innerHTML = c.html;
+      periods.querySelectorAll("[data-n]").forEach((b) => b.classList.toggle("on", Number(b.dataset.n) === n));
+    };
+    const opts = [10, 20, 50, 100];
+    periods.innerHTML = `<span class="fc-plabel">Draws:</span>${opts.map((x) => `<button type="button" data-n="${x}"${x > total ? ` disabled title="Only ${total} draws so far"` : ""}>${x}</button>`).join("")}<button type="button" data-n="0">All ${total}</button><label class="fc-custom">Custom <input type="number" min="1" max="${total}" placeholder="${total}"></label>`;
+    const choose = (x) => {
+      if (x && x !== total && !isGold) { msg.innerHTML = planMsg("gold", "Choosing how many draws to chart"); msg.hidden = false; return; }
+      msg.hidden = true;
+      n = x >= total ? 0 : x;
+      draw();
+    };
+    periods.onclick = (e) => { const b = e.target.closest("[data-n]"); if (b && !b.disabled) choose(Number(b.dataset.n)); };
+    periods.querySelector("input").onchange = (e) => { const x = Math.round(Number(e.target.value)); if (x >= 1) choose(Math.min(x, total)); };
+    msg.hidden = true;
+    draw();
+    m.hidden = false;
+    document.body.classList.add("fc-open");
+  }
+
   /**
    * Lotto and Keno: stats for one pool grid (plus the special-ball grid).
    * el: {bar, note, legend, balance, cards, body, bias, biasBox, smart, smartBox, test, testBox, source?, windowSel?}
    * opts: {poolGrid, specialGrid, onChange, sources?}
    */
   function poolStats(el, opts) {
-    let mode = "off", all = null, stats = null, game = null, rows = [], srows = [], sourceName = "", tier = "free", win = 0, sourceId = "";
+    let mode = "all", all = null, stats = null, game = null, rows = [], srows = [], sourceName = "", tier = "free", win = 0, sourceId = "";
     const selectedNums = () => [...opts.poolGrid.querySelectorAll(".pool-n.on")].map((b) => Number(b.dataset.n));
-    const addTo = (grid, n) => { const b = grid && grid.querySelector(`.pool-n[data-n="${n}"]`); if (b) b.classList.add("on"); };
+    const addTo = (grid, n) => {
+      const b = grid && grid.querySelector(`.pool-n[data-n="${n}"]`);
+      if (!b || b.classList.contains("on")) return;
+      if (grid === opts.poolGrid && opts.poolSize && selectedNums().length >= opts.poolSize) { b.classList.add("on"); opts.onChange && opts.onChange(b); return; }
+      b.classList.add("on");
+    };
     const gold = () => allowed(tier, "gold");
     const perDraw = () => (stats.main[0] || []).length;
 
     const renderBalance = () => {
       const nums = selectedNums();
-      if (!nums.length) { el.balance.innerHTML = `<p class="fine">Pick numbers to see how your selection is spread.</p>`; return; }
+      el.balance.hidden = !nums.length;
+      if (!nums.length) { el.balance.innerHTML = ""; return; }
       const b = balance(nums, game.lo, game.hi);
       const past = pastShares(stats.main, game.lo, game.hi);
       const bs = bands(game.lo, game.hi);
@@ -452,9 +594,9 @@
       const n = stats.main.length, k = perDraw();
       const lm = lowMax(game.lo, game.hi);
       const out = [
-        card("Most drawn", list([...rows].sort(byHot).slice(0, 8), "data-add", (r) => plural(r.count, "time")), null, tier),
-        card("Least drawn", list([...rows].sort(byCold).slice(0, 8), "data-add", (r) => plural(r.count, "time")), null, tier),
-        card("Longest since drawn", list([...rows].sort(byAgo).slice(0, 8), "data-add", (r) => agoText(r, n)), null, tier),
+        card("Most drawn", list([...rows].sort(byHot).slice(0, 8), "data-add", (r) => plural(r.count, "time")), null, tier, "freq"),
+        card("Least drawn", list([...rows].sort(byCold).slice(0, 8), "data-add", (r) => plural(r.count, "time")), null, tier, "freq"),
+        card("Longest since drawn", list([...rows].sort(byAgo).slice(0, 8), "data-add", (r) => agoText(r, n)), null, tier, "seen"),
       ];
       if (!gold()) {
         ["Sum of the numbers drawn", "Numbers drawn together", "Odd / even splits", "Low / high splits", "Last digits", "Consecutive numbers", "Drawn with your numbers"]
@@ -471,19 +613,19 @@
       const splitBars = (sp, a, b) => bars(sp.map((x) => ({ label: `${x.a} ${a} · ${x.b} ${b}`, share: x.count / n, text: `${plural(x.count, "draw")} (${pct(x.count / n)})` })));
       out.push(
         card("Sum of the numbers drawn", `<p>Past draws added up to between <b>${sums.min}</b> and <b>${sums.max}</b> (average ${Math.round(sums.avg)}). Most common ranges:</p>
-          <ul class="stat-ul">${sums.ranges.slice(0, 3).map((r) => `<li>${r.from}–${r.to}: ${plural(r.count, "draw")}</li>`).join("")}</ul>`, "gold", tier),
-        card("Numbers drawn together", pairList(pairs(stats.main, 6), "No pair has come up together more than once yet."), "gold", tier),
-        card("Odd / even splits", splitBars(oe, "odd", "even"), "gold", tier),
-        card("Low / high splits", `<p class="fine">Low = ${game.lo}–${lm}, high = ${lm + 1}–${game.hi}.</p>` + splitBars(lh, "low", "high"), "gold", tier),
-        card("Last digits", bars(ld.map((x) => ({ label: `…${x.d}`, share: x.share / top, text: `${plural(x.count, "number")} (${pct(x.share)})` }))), "gold", tier),
-        card("Consecutive numbers", `<p>${plural(adj.withRun, "draw")} of ${n} (${pct(adj.withRun / n)}) had at least two numbers in a row. Seen most:</p>` + pairList(adj.pairs, "No consecutive pair has come up more than once yet."), "gold", tier),
+          <ul class="stat-ul">${sums.ranges.slice(0, 3).map((r) => `<li>${r.from}–${r.to}: ${plural(r.count, "draw")}</li>`).join("")}</ul>`, "gold", tier, "sum"),
+        card("Numbers drawn together", pairList(pairs(stats.main, 6), "No pair has come up together more than once yet."), "gold", tier, "pairs"),
+        card("Odd / even splits", splitBars(oe, "odd", "even"), "gold", tier, "oe"),
+        card("Low / high splits", `<p class="fine">Low = ${game.lo}–${lm}, high = ${lm + 1}–${game.hi}.</p>` + splitBars(lh, "low", "high"), "gold", tier, "lh"),
+        card("Last digits", bars(ld.map((x) => ({ label: `…${x.d}`, share: x.share / top, text: `${plural(x.count, "number")} (${pct(x.share)})` }))), "gold", tier, "ld"),
+        card("Consecutive numbers", `<p>${plural(adj.withRun, "draw")} of ${n} (${pct(adj.withRun / n)}) had at least two numbers in a row. Seen most:</p>` + pairList(adj.pairs, "No consecutive pair has come up more than once yet."), "gold", tier, "adj"),
         card("Drawn with your numbers", selectedNums().length
           ? (comp.length ? list(comp, "data-add", (r) => plural(r.count, "time")) : `<p class="fine">Your numbers haven't come up in these draws.</p>`)
-          : `<p class="fine">Pick numbers to see which numbers came up in the same draws.</p>`, "gold", tier));
+          : `<p class="fine">Pick numbers to see which numbers came up in the same draws.</p>`, "gold", tier, "comp"));
       if (srows.length) {
         const name = game.specialName || "Special ball";
-        out.push(card(`${name}: most drawn`, list([...srows].sort(byHot).slice(0, 6), "data-add-special", (r) => plural(r.count, "time")), "gold", tier));
-        out.push(card(`${name}: longest since drawn`, list([...srows].sort(byAgo).slice(0, 6), "data-add-special", (r) => agoText(r, n)), "gold", tier));
+        out.push(card(`${name}: most drawn`, list([...srows].sort(byHot).slice(0, 6), "data-add-special", (r) => plural(r.count, "time")), "gold", tier, "sfreq"));
+        out.push(card(`${name}: longest since drawn`, list([...srows].sort(byAgo).slice(0, 6), "data-add-special", (r) => agoText(r, n)), "gold", tier, "sseen"));
       }
       return out.join("");
     };
@@ -510,17 +652,17 @@
       const ldTop = Math.max(...ldR.map((x) => x.share), ...ldA.map((x) => x.share)) || 1;
       const latest = `the latest ${plural(r, "draw")}`, whole = `all ${n}`;
       const cards = [
-        card("Odd / even", `<p>Odd numbers per draw: <b>${fmt(avg(recent, (x) => x % 2))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x % 2))} across ${whole}.</p>`, null, tier),
-        card("Low / high", `<p>Low numbers (${game.lo}–${lm}) per draw: <b>${fmt(avg(recent, (x) => x <= lm))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x <= lm))} across ${whole}.</p>`, null, tier),
-        card("Sum", `<p>Average sum: <b>${Math.round(sR.avg)}</b> in ${latest}, ${Math.round(sA.avg)} across ${whole}.</p><p class="fine">Latest sums, newest first: ${recent.map((d) => d.reduce((a, b) => a + b, 0)).join(", ")}</p>`, null, tier),
+        card("Odd / even", `<p>Odd numbers per draw: <b>${fmt(avg(recent, (x) => x % 2))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x % 2))} across ${whole}.</p>`, null, tier, "b-oe"),
+        card("Low / high", `<p>Low numbers (${game.lo}–${lm}) per draw: <b>${fmt(avg(recent, (x) => x <= lm))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x <= lm))} across ${whole}.</p>`, null, tier, "b-lh"),
+        card("Sum", `<p>Average sum: <b>${Math.round(sR.avg)}</b> in ${latest}, ${Math.round(sA.avg)} across ${whole}.</p><p class="fine">Latest sums, newest first: ${recent.map((d) => d.reduce((a, b) => a + b, 0)).join(", ")}</p>`, null, tier, "b-sum"),
         card("Number groups", bars(bs.map((b, i) => ({ label: b.from === b.to ? String(b.from) : `${b.from}–${b.to}`, share: bR[i] / bTop, cmp: bA[i] / bTop, text: `${pct(bR[i])} · ${pct(bA[i])}` })))
-          + `<p class="fine">Share of the numbers drawn in each group: ${latest} · ${whole}. The line marks ${whole}.</p>`, null, tier),
-        card("Hot / cold", `<p>Of the ${plural(rf.length, "number")} drawn in ${latest}, <b>${rf.filter((x) => hot.has(x)).length}</b> are among the most drawn and <b>${rf.filter((x) => cold.has(x)).length}</b> among the least drawn across ${whole}.</p>`, null, tier),
+          + `<p class="fine">Share of the numbers drawn in each group: ${latest} · ${whole}. The line marks ${whole}.</p>`, null, tier, "b-groups"),
+        card("Hot / cold", `<p>Of the ${plural(rf.length, "number")} drawn in ${latest}, <b>${rf.filter((x) => hot.has(x)).length}</b> are among the most drawn and <b>${rf.filter((x) => cold.has(x)).length}</b> among the least drawn across ${whole}.</p>`, null, tier, "b-hc"),
         card("Skips", bars(skKeys.map((key) => ({ label: key === "none" ? "first" : key, share: sk[key] / skTotal, text: `${sk[key]} (${pct(sk[key] / skTotal)})` })))
-          + `<p class="fine">For each number drawn in ${latest}: how many draws had passed since it was drawn before (0 = also in the draw before; first = not earlier in these draws).</p>`, null, tier),
+          + `<p class="fine">For each number drawn in ${latest}: how many draws had passed since it was drawn before (0 = also in the draw before; first = not earlier in these draws).</p>`, null, tier, "b-skips"),
         card("Last digits", bars(ldR.map((x, i) => ({ label: `…${x.d}`, share: x.share / ldTop, cmp: ldA[i].share / ldTop, text: `${pct(x.share)} · ${pct(ldA[i].share)}` })))
-          + `<p class="fine">${latest.charAt(0).toUpperCase() + latest.slice(1)} · ${whole}. The line marks ${whole}.</p>`, null, tier),
-        card("Percentage", list([...rows].sort(byHot).slice(0, 8), "data-add", (x) => `${pct(x.count / n)} of draws`) + `<p class="fine">Share of the ${n} draws each number appeared in.</p>`, null, tier),
+          + `<p class="fine">${latest.charAt(0).toUpperCase() + latest.slice(1)} · ${whole}. The line marks ${whole}.</p>`, null, tier, "b-ld"),
+        card("Percentage", list([...rows].sort(byHot).slice(0, 8), "data-add", (x) => `${pct(x.count / n)} of draws`) + `<p class="fine">Share of the ${n} draws each number appeared in.</p>`, null, tier, "freq"),
       ];
       return `<p class="fine">The latest ${plural(r, "draw")} compared with all ${n} draws above.</p><div class="stat-cards">${cards.join("")}</div>`;
     };
@@ -528,8 +670,8 @@
     // Smart Picks: fills the pool from the stats you choose.
     const smartHtml = () => {
       if (!gold()) return `<div class="stat-cards">${locked("Smart Picks", "gold")}</div>`;
-      const maxPool = Math.min(allowed(tier, "platinum") ? 56 : 20, game.hi - game.lo + 1);
-      const v = Math.min(maxPool, Math.max(game.k + 1, 10));
+      const maxPool = opts.poolSize || Math.min(allowed(tier, "platinum") ? 56 : 20, game.hi - game.lo + 1);
+      const v = opts.poolSize || Math.min(maxPool, Math.max(game.k + 1, 10));
       return `<p>${SMART_TEXT}</p>
         <div class="sp-form">
           <label class="sp-q">How many numbers <input type="number" min="${game.k + 1}" max="${maxPool}" value="${v}" data-sp-size></label>
@@ -538,7 +680,7 @@
         <div data-sp-out></div>`;
     };
     const runSmart = (box) => {
-      const maxPool = Math.min(allowed(tier, "platinum") ? 56 : 20, game.hi - game.lo + 1);
+      const maxPool = opts.poolSize || Math.min(allowed(tier, "platinum") ? 56 : 20, game.hi - game.lo + 1);
       const size = Math.min(maxPool, Math.max(game.k + 1, Number($q(box, "[data-sp-size]").value) || 10));
       const picks = smartPick({ rows, pairsList: pairs(stats.main, 20), size, quota: smartQuota(size), draws: stats.main.length,
         past: pastShares(stats.main, game.lo, game.hi), lo: game.lo, hi: game.hi });
@@ -571,6 +713,108 @@
       csvDownload(`${game.id}-stats-${n}-draws.csv`, out);
     };
 
+
+    // Full charts behind the cards, for the latest n draws (all when 0).
+    const chartFor = (key, n0) => {
+      const st = cut(all, n0), n = st.main.length, k = (st.main[0] || []).length, lm = lowMax(game.lo, game.hi);
+      const rws = freq(st.main, game.lo, game.hi);
+      const sp = game.special && st.special && st.special.some((x) => x.length) ? freq(st.special, game.special[0], game.special[1]) : [];
+      const sname = game.specialName || "Special ball";
+      const sub = `Last ${plural(n, `${sourceName ? sourceName + " " : ""}draw`)}, through ${st.through}.`;
+      const old = [...st.main].reverse(), dates = [...(st.dates || [])].reverse();
+      const lbl = (i) => dates[i] || `#${i + 1}`;
+      const sum = (d) => d.reduce((a, b) => a + b, 0);
+      const freqChart = (rs, title, lo, what) => ({
+        title, sub: `${sub} The dashed line is the average.`,
+        html: columnChart({ labels: rs.map((r) => r.n), series: [{ name: "Times drawn", color: C_MAIN, values: rs.map((r) => r.count) }],
+          ref: { value: rs.reduce((a, r) => a + r.count, 0) / rs.length, label: "Average" },
+          tip: (i, _s, v) => `${what} ${rs[i].n}: drawn ${plural(v, "time")} (${pct(v / n)} of draws)` })
+          + tableHtml([what, "Times drawn", "Share of draws", "Draws since"], rs.map((r) => [r.n, r.count, pct(r.count / n), r.ago === null ? "–" : r.ago])),
+      });
+      const seenChart = (rs, title, what) => ({
+        title, sub: `${sub} Lighter bars: not drawn in these draws.`,
+        html: legendHtml([{ name: "Draws since last drawn", color: C_MAIN }, { name: `Not drawn in the last ${n}`, color: C_SOFT }])
+          + columnChart({ labels: rs.map((r) => r.n), series: [{ name: "Draws since", color: C_MAIN, colorAt: (i) => (rs[i].ago === null ? C_SOFT : C_MAIN), values: rs.map((r) => (r.ago === null ? n : r.ago)) }],
+            tip: (i) => `${what} ${rs[i].n}: ${rs[i].ago === null ? `not drawn in the last ${n}` : rs[i].ago === 0 ? "in the latest draw" : `last drawn ${plural(rs[i].ago, "draw")} ago`}` })
+          + tableHtml([what, "Draws since last drawn"], rs.map((r) => [r.n, r.ago === null ? `not in ${n}` : r.ago])),
+      });
+      const perDrawLine = (title, f, what) => {
+        const pts = old.map((d, i) => ({ label: lbl(i), value: f(d), tip: `${lbl(i)}: ${what} ${fmtN(f(d))}` }));
+        const avg = pts.reduce((a, p) => a + p.value, 0) / (pts.length || 1);
+        return { title, sub: `${sub} Oldest on the left. The dashed line is the average.`,
+          html: lineChart({ points: pts, ref: { value: avg, label: "Average" } }) + tableHtml(["Draw", what], pts.map((p) => [p.label, p.value]).reverse()) };
+      };
+      const splitChart = (title, test, a, b) => {
+        const c = {};
+        st.main.forEach((d) => { const x = d.filter(test).length; c[x] = (c[x] || 0) + 1; });
+        const ks = Array.from({ length: k + 1 }, (_, i) => i);
+        return { title, sub,
+          html: columnChart({ labels: ks.map((x) => `${x}–${k - x}`), series: [{ name: "Draws", color: C_MAIN, values: ks.map((x) => c[x] || 0) }],
+            tip: (i, _s, v) => `${ks[i]} ${a} · ${k - ks[i]} ${b}: ${plural(v, "draw")} (${pct(v / n)})` })
+            + `<p class="fine">Labels: ${a}–${b}.</p>` + tableHtml([`${a} · ${b}`, "Draws", "Share"], ks.map((x) => [`${x} · ${k - x}`, c[x] || 0, pct((c[x] || 0) / n)])) };
+      };
+      const pairChart = (title, ps, note) => ({
+        title, sub: note ? `${sub} ${note}` : sub,
+        html: ps.length ? barList({ items: ps.map((x) => ({ label: `${x.a} & ${x.b}`, value: x.count, tip: `${x.a} and ${x.b}: together in ${plural(x.count, "draw")}` })) })
+          + tableHtml(["Pair", "Draws together"], ps.map((x) => [`${x.a} & ${x.b}`, x.count])) : `<p class="fine">No pair has come up together more than once in these draws.</p>`,
+      });
+      const recentVsAll = (title, labels, rec, al, r, what) => ({
+        title, sub: `${sub} Blue: the latest ${plural(r, "draw")}. Grey: all ${n}.`,
+        html: legendHtml([{ name: `Latest ${r}`, color: C_MAIN }, { name: `All ${n}`, color: C_SOFT }])
+          + columnChart({ labels, unit: "%", series: [{ name: `Latest ${r}`, color: C_MAIN, values: rec.map((x) => x * 100) }, { name: `All ${n}`, color: C_SOFT, values: al.map((x) => x * 100) }],
+            tip: (i, s2, v) => `${what} ${labels[i]}: ${fmtN(v)}% (${s2.name.toLowerCase()})` })
+          + tableHtml([what, `Latest ${r}`, `All ${n}`], labels.map((l, i) => [l, pct(rec[i]), pct(al[i])])),
+      });
+      const r = Math.min(RECENT, Math.max(1, Math.floor(n / 2)));
+      switch (key) {
+        case "freq": return freqChart(rws, "How often each number was drawn", game.lo, "Number");
+        case "seen": return seenChart(rws, "Draws since each number was last drawn", "Number");
+        case "sfreq": return freqChart(sp, `How often each ${sname} was drawn`, 1, sname);
+        case "sseen": return seenChart(sp, `Draws since each ${sname} was last drawn`, sname);
+        case "sum": case "b-sum": return perDrawLine("Sum of the numbers in each draw", sum, "sum");
+        case "pairs": return pairChart("Numbers drawn together most often", pairs(st.main, 20));
+        case "oe": return splitChart("Odd / even splits", (x) => x % 2, "odd", "even");
+        case "lh": return splitChart(`Low / high splits (low = ${game.lo}–${lm})`, (x) => x <= lm, "low", "high");
+        case "ld": {
+          const ld = lastDigits(st.main);
+          return { title: "Last digits of the numbers drawn", sub,
+            html: columnChart({ labels: ld.map((x) => `…${x.d}`), unit: "%", series: [{ name: "Share", color: C_MAIN, values: ld.map((x) => x.share * 100) }],
+              tip: (i) => `Ending in ${ld[i].d}: ${plural(ld[i].count, "number")} (${pct(ld[i].share)})` })
+              + tableHtml(["Last digit", "Numbers", "Share"], ld.map((x) => [x.d, x.count, pct(x.share)])) };
+        }
+        case "adj": { const a = adjacent(st.main, 20); return pairChart("Consecutive numbers drawn most often", a.pairs, `${plural(a.withRun, "draw")} of ${n} (${pct(a.withRun / n)}) had at least two numbers in a row.`); }
+        case "comp": {
+          const sel = selectedNums();
+          if (!sel.length) return { title: "Drawn with your numbers", sub, html: `<p class="fine">Pick some numbers first.</p>` };
+          const cs = companions(st.main, sel, 20);
+          return { title: `Drawn with your numbers (${sel.join(", ")})`, sub,
+            html: cs.length ? barList({ items: cs.map((x) => ({ label: String(x.n), value: x.count, tip: `${x.n}: in the same draw as your numbers ${plural(x.count, "time")}` })) })
+              + tableHtml(["Number", "Times with your numbers"], cs.map((x) => [x.n, x.count])) : `<p class="fine">Your numbers haven't come up in these draws.</p>` };
+        }
+        case "b-oe": return perDrawLine("Odd numbers in each draw", (d) => d.filter((x) => x % 2).length, "odd numbers");
+        case "b-lh": return perDrawLine(`Low numbers (${game.lo}–${lm}) in each draw`, (d) => d.filter((x) => x <= lm).length, "low numbers");
+        case "b-hc": {
+          const t = thresholds(rws), hot = new Set(rws.filter((x) => x.count >= t.hot).map((x) => x.n));
+          return perDrawLine("Most-drawn numbers in each draw", (d) => d.filter((x) => hot.has(x)).length, "numbers among the most drawn");
+        }
+        case "b-groups": {
+          const bs = bands(game.lo, game.hi);
+          return recentVsAll("Number groups: latest draws vs all", bs.map((b) => (b.from === b.to ? String(b.from) : `${b.from}–${b.to}`)), bandShares(st.main.slice(0, r).flat(), bs), bandShares(st.main.flat(), bs), r, "Group");
+        }
+        case "b-ld": return recentVsAll("Last digits: latest draws vs all", Array.from({ length: 10 }, (_, d) => `…${d}`), lastDigits(st.main.slice(0, r)).map((x) => x.share), lastDigits(st.main).map((x) => x.share), r, "Ending");
+        case "b-skips": {
+          const sk = skips(st.main, r);
+          const keys = Object.keys(sk).sort((a, b) => (a === "none") - (b === "none") || Number(a) - Number(b));
+          return { title: `Skips in the latest ${plural(r, "draw")}`, sub: `${sub} For each number drawn: how many draws had passed since it was drawn before.`,
+            html: columnChart({ labels: keys.map((x) => (x === "none" ? "first" : x)), series: [{ name: "Numbers", color: C_MAIN, values: keys.map((x) => sk[x]) }],
+              tip: (i, _s, v) => `${keys[i] === "none" ? "Not earlier in these draws" : `${keys[i]} draws skipped`}: ${plural(v, "number")}` })
+              + tableHtml(["Draws skipped", "Numbers"], keys.map((x) => [x === "none" ? "first" : x, sk[x]])) };
+        }
+        default: return { title: "", sub: "", html: "" };
+      }
+    };
+    const openFull = (key) => openChart((m) => chartFor(key, m), all.main.length, gold());
+
     const markCards = () => {
       const on = new Set(selectedNums());
       const son = new Set(opts.specialGrid ? [...opts.specialGrid.querySelectorAll(".pool-n.on")].map((b) => Number(b.dataset.n)) : []);
@@ -588,6 +832,8 @@
     };
     const onClick = (e) => {
       const t = e.target;
+      const fc = t.closest("[data-chart]");
+      if (fc) { openFull(fc.dataset.chart); return; }
       const b = t.closest("[data-add],[data-add-special]");
       if (b) {
         if (b.dataset.add) addTo(opts.poolGrid, b.dataset.add); else addTo(opts.specialGrid, b.dataset.addSpecial);
@@ -604,12 +850,11 @@
       if (!stats) return;
       paint(opts.poolGrid, rows, mode);
       if (opts.specialGrid) paint(opts.specialGrid, srows, mode);
-      el.legend.textContent = mode === "off" ? "" : LEGEND[mode](stats.main.length);
-      el.legend.hidden = mode === "off";
+      el.legend.innerHTML = legend(stats.main.length, "ball");
+      el.legend.hidden = false;
     };
-    modeSwitch(el.bar, (m) => { mode = m; repaint(); });
 
-    const show = (on) => [el.bar, el.balance, el.cards, el.biasBox, el.smartBox, el.testBox].forEach((x) => x && (x.hidden = !on));
+    const show = (on) => { [el.bar, el.legend, el.cards, el.biasBox, el.smartBox, el.testBox].forEach((x) => x && (x.hidden = !on)); if (!on) el.balance.hidden = true; };
     const source = () => (game.kind === "keno" && opts.sources ? opts.sources.find((s) => s.id === sourceId) || opts.sources[0] || null : null);
     function recompute() {
       stats = cut(all, gold() ? win : 0);
@@ -677,17 +922,16 @@
    * el: {bar, note, legend, cards, body, windowSel?, bias, biasBox, smart, smartBox, test, testBox}; opts: {posBox}
    */
   function digitStats(el, opts) {
-    let mode = "off", all = null, stats = null, prow = [], tier = "free", win = 0, game = null;
+    let mode = "all", all = null, stats = null, prow = [], tier = "free", win = 0, game = null;
     const grids = () => [...opts.posBox.querySelectorAll(".pos-row .pool")];
     const sel = () => grids().map((g) => [...g.querySelectorAll(".pool-n.on")].map((b) => Number(b.dataset.n)));
     const gold = () => allowed(tier, "gold");
     const repaint = () => {
       if (!stats) return;
       grids().forEach((g, i) => prow[i] && paint(g, prow[i], mode));
-      el.legend.textContent = mode === "off" ? "" : LEGEND[mode](stats.main.length).replace("each ball", "each digit");
-      el.legend.hidden = mode === "off";
+      el.legend.innerHTML = legend(stats.main.length, "digit");
+      el.legend.hidden = false;
     };
-    modeSwitch(el.bar, (m) => { mode = m; repaint(); });
     const addDigit = (pos, d) => {
       const g = grids()[pos];
       const t = g && g.querySelector(`.pool-n[data-n="${d}"]`);
@@ -701,9 +945,9 @@
       const cards = prow.map((rows, i) => card(`Position ${i + 1}`,
         `<h5>Most drawn</h5>${cell([...rows].sort(byHot).slice(0, 3), i, (r) => plural(r.count, "time"))}
          <h5>Least drawn</h5>${cell([...rows].sort(byCold).slice(0, 3), i, (r) => plural(r.count, "time"))}
-         <h5>Longest since drawn</h5>${cell([...rows].sort(byAgo).slice(0, 3), i, (r) => agoText(r, n))}`, null, tier));
+         <h5>Longest since drawn</h5>${cell([...rows].sort(byAgo).slice(0, 3), i, (r) => agoText(r, n))}`, null, tier, "d-pos"));
       cards.push(card("Sum of the digits drawn", `<p>Past draws added up to between <b>${sums.min}</b> and <b>${sums.max}</b> (average ${Math.round(sums.avg)}). Most common ranges:</p>
-        <ul class="stat-ul">${sums.ranges.slice(0, 3).map((r) => `<li>${r.from}–${r.to}: ${plural(r.count, "draw")}</li>`).join("")}</ul>`, "gold", tier));
+        <ul class="stat-ul">${sums.ranges.slice(0, 3).map((r) => `<li>${r.from}–${r.to}: ${plural(r.count, "draw")}</li>`).join("")}</ul>`, "gold", tier, "d-sum"));
       return `<p class="fine">Tap a digit to add it to that position.</p><div class="stat-cards">${cards.join("")}</div><div class="stat-csv">${csvButton(tier)}</div>`;
     };
 
@@ -741,16 +985,16 @@
       const dKeys = [...new Set([...Object.keys(dR), ...Object.keys(dA)])].map(Number).sort((a, b) => b - a);
       const rKeys = [...new Set([...Object.keys(rR), ...Object.keys(rA)])].map(Number).sort((a, b) => a - b);
       const cards = [
-        card("Odd / even", `<p>Odd digits per draw: <b>${fmt(avg(recent, (x) => x % 2))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x % 2))} across ${whole}.</p>`, null, tier),
-        card("Low / high", `<p>High digits (5–9) per draw: <b>${fmt(avg(recent, (x) => x >= 5))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x >= 5))} across ${whole}.</p>`, null, tier),
-        card("Sum", `<p>Average sum: <b>${fmt(recent.reduce((a, d) => a + sum(d), 0) / r)}</b> in ${latest}, ${fmt(stats.main.reduce((a, d) => a + sum(d), 0) / n)} across ${whole}.</p><p class="fine">Latest sums, newest first: ${recent.map(sum).join(", ")}</p>`, null, tier),
-        card("Repeated digits", cmpBars(dKeys, dR, dA, dLabel) + `<p class="fine">${latest.charAt(0).toUpperCase() + latest.slice(1)} · ${whole}. The line marks ${whole}.</p>`, null, tier),
-        card("Hot / cold", `<p>Of the ${plural(r * k, "digit")} drawn in ${latest}, <b>${hot}</b> are among the most drawn in their position and <b>${cold}</b> among the least drawn, across ${whole}.</p>`, null, tier),
+        card("Odd / even", `<p>Odd digits per draw: <b>${fmt(avg(recent, (x) => x % 2))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x % 2))} across ${whole}.</p>`, null, tier, "db-oe"),
+        card("Low / high", `<p>High digits (5–9) per draw: <b>${fmt(avg(recent, (x) => x >= 5))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x >= 5))} across ${whole}.</p>`, null, tier, "db-high"),
+        card("Sum", `<p>Average sum: <b>${fmt(recent.reduce((a, d) => a + sum(d), 0) / r)}</b> in ${latest}, ${fmt(stats.main.reduce((a, d) => a + sum(d), 0) / n)} across ${whole}.</p><p class="fine">Latest sums, newest first: ${recent.map(sum).join(", ")}</p>`, null, tier, "db-sum"),
+        card("Repeated digits", cmpBars(dKeys, dR, dA, dLabel) + `<p class="fine">${latest.charAt(0).toUpperCase() + latest.slice(1)} · ${whole}. The line marks ${whole}.</p>`, null, tier, "db-rep"),
+        card("Hot / cold", `<p>Of the ${plural(r * k, "digit")} drawn in ${latest}, <b>${hot}</b> are among the most drawn in their position and <b>${cold}</b> among the least drawn, across ${whole}.</p>`, null, tier, "db-hot"),
         card("Skips", bars(skKeys.map((x) => ({ label: x, share: sk[x] / skTotal, text: `${sk[x]} (${pct(sk[x] / skTotal)})` })))
-          + `<p class="fine">For each digit drawn in ${latest}: how many draws had passed since the same digit came up in that position (0 = also in the draw before; first = not earlier in these draws).</p>`, null, tier),
-        card("Root sum", cmpBars(rKeys, rR, rA, (x) => String(x)) + `<p class="fine">Root sum: add the digits, then add the result's digits until one digit is left. ${latest.charAt(0).toUpperCase() + latest.slice(1)} · ${whole}.</p>`, null, tier),
+          + `<p class="fine">For each digit drawn in ${latest}: how many draws had passed since the same digit came up in that position (0 = also in the draw before; first = not earlier in these draws).</p>`, null, tier, "db-skips"),
+        card("Root sum", cmpBars(rKeys, rR, rA, (x) => String(x)) + `<p class="fine">Root sum: add the digits, then add the result's digits until one digit is left. ${latest.charAt(0).toUpperCase() + latest.slice(1)} · ${whole}.</p>`, null, tier, "db-root"),
         card("Percentage", prow.map((rows, i) => `<h5>Position ${i + 1}</h5><div class="stat-balls">${[...rows].sort(byHot).slice(0, 3).map((x) => `<span class="stat-ball">${ball(x.n, `data-pos="${i}" data-add="${x.n}"`)}<small>${pct(x.count / n)}</small></span>`).join("")}</div>`).join("")
-          + `<p class="fine">Share of the ${n} draws each digit appeared in, by position.</p>`, null, tier),
+          + `<p class="fine">Share of the ${n} draws each digit appeared in, by position.</p>`, null, tier, "d-pos"),
       ];
       return `<p class="fine">The latest ${plural(r, "draw")} compared with all ${n} draws above.</p><div class="stat-cards">${cards.join("")}</div>`;
     };
@@ -796,12 +1040,70 @@
       }
     });
     [el.body, el.bias, el.smart, el.test].forEach((box) => box && box.addEventListener("click", (e) => {
+      const fc = e.target.closest("[data-chart]");
+      if (fc) { openChart((m) => chartFor(fc.dataset.chart, m), all.main.length, gold()); return; }
       const b = e.target.closest("[data-pos]");
       if (b) { addDigit(Number(b.dataset.pos), b.dataset.add); b.classList.add("on"); return; }
       if (box === el.smart && e.target.closest("[data-sp-go]")) runSmart();
       if (box === el.test && e.target.closest("[data-test-pool]")) runPoolTest();
     }));
 
+
+    // Full charts behind the cards, for the latest n draws (all when 0).
+    const chartFor = (key, n0) => {
+      const st = cut(all, n0), n = st.main.length, k = game.digits;
+      const pr = positions(st.main, k);
+      const sub = `Last ${plural(n, "draw")}, through ${st.through}.`;
+      const old = [...st.main].reverse(), dates = [...(st.dates || [])].reverse();
+      const lbl = (i) => dates[i] || `#${i + 1}`;
+      const sum = (d) => d.reduce((a, b) => a + b, 0);
+      const perDrawLine = (title, f, what) => {
+        const pts = old.map((d, i) => ({ label: lbl(i), value: f(d), tip: `${lbl(i)} (${d.join("")}): ${what} ${fmtN(f(d))}` }));
+        const avg = pts.reduce((a, p) => a + p.value, 0) / (pts.length || 1);
+        return { title, sub: `${sub} Oldest on the left. The dashed line is the average.`,
+          html: lineChart({ points: pts, ref: { value: avg, label: "Average" } }) + tableHtml(["Draw", what], pts.map((p) => [p.label, p.value]).reverse()) };
+      };
+      const r = Math.min(RECENT, Math.max(1, Math.floor(n / 2)));
+      const dist = (ds, f) => { const c = {}; ds.forEach((d) => { const x = f(d); c[x] = (c[x] || 0) + 1; }); return c; };
+      const recentVsAll = (title, keys, f, label, what) => {
+        const cr = dist(st.main.slice(0, r), f), ca = dist(st.main, f);
+        const labels = keys.map(label);
+        return { title, sub: `${sub} Blue: the latest ${plural(r, "draw")}. Grey: all ${n}.`,
+          html: legendHtml([{ name: `Latest ${r}`, color: C_MAIN }, { name: `All ${n}`, color: C_SOFT }])
+            + columnChart({ labels, unit: "%", series: [{ name: `Latest ${r}`, color: C_MAIN, values: keys.map((x) => ((cr[x] || 0) / r) * 100) }, { name: `All ${n}`, color: C_SOFT, values: keys.map((x) => ((ca[x] || 0) / n) * 100) }],
+              tip: (i, s2, v) => `${what} ${labels[i]}: ${fmtN(v)}% (${s2.name.toLowerCase()})` })
+            + tableHtml([what, `Latest ${r}`, `All ${n}`], keys.map((x, i) => [labels[i], pct((cr[x] || 0) / r), pct((ca[x] || 0) / n)])) };
+      };
+      switch (key) {
+        case "d-pos": return { title: "How often each digit was drawn, by position", sub: `${sub} The dashed line is the average.`,
+          html: pr.map((rows, i) => `<h4 class="fc-h">Position ${i + 1}</h4>` + columnChart({ labels: rows.map((x) => x.n), series: [{ name: "Times drawn", color: C_MAIN, values: rows.map((x) => x.count) }],
+            ref: { value: n / 10, label: "Average" }, tip: (j, _s, v) => `Position ${i + 1}, digit ${j}: drawn ${plural(v, "time")} (${pct(v / n)})` })).join("")
+            + tableHtml(["Digit", ...pr.map((_, i) => `Position ${i + 1}`)], Array.from({ length: 10 }, (_, d) => [d, ...pr.map((rows) => rows[d].count)])) };
+        case "d-sum": case "db-sum": return perDrawLine("Sum of the digits in each draw", sum, "sum");
+        case "db-oe": return perDrawLine("Odd digits in each draw", (d) => d.filter((x) => x % 2).length, "odd digits");
+        case "db-high": return perDrawLine("High digits (5–9) in each draw", (d) => d.filter((x) => x >= 5).length, "high digits");
+        case "db-hot": {
+          const t = pr.map((rows) => thresholds(rows));
+          return perDrawLine("Most-drawn digits in each draw", (d) => d.filter((x, i) => pr[i][x].count >= t[i].hot).length, "digits among the most drawn in their position");
+        }
+        case "db-rep": return recentVsAll("Repeated digits: latest draws vs all", Array.from({ length: k }, (_, i) => k - i), (d) => new Set(d).size, (x) => (x === k ? "All different" : x === 1 ? "All same" : `${x} different`), "Draws with");
+        case "db-root": return recentVsAll("Root sums: latest draws vs all", Array.from({ length: 10 }, (_, i) => i), (d) => digitalRoot(sum(d)), (x) => String(x), "Root sum");
+        case "db-skips": {
+          const sk = {};
+          st.main.slice(0, r).forEach((d, j) => d.forEach((x, i) => {
+            let m = j + 1;
+            while (m < n && st.main[m][i] !== x) m++;
+            const key2 = m < n ? String(m - j - 1) : "first";
+            sk[key2] = (sk[key2] || 0) + 1;
+          }));
+          const keys = Object.keys(sk).sort((a, b) => (a === "first") - (b === "first") || Number(a) - Number(b));
+          return { title: `Skips in the latest ${plural(r, "draw")}`, sub: `${sub} For each digit drawn: how many draws had passed since that digit came up in that position.`,
+            html: columnChart({ labels: keys, series: [{ name: "Digits", color: C_MAIN, values: keys.map((x) => sk[x]) }], tip: (i, _s, v) => `${keys[i] === "first" ? "Not earlier in these draws" : `${keys[i]} draws skipped`}: ${plural(v, "digit")}` })
+              + tableHtml(["Draws skipped", "Digits"], keys.map((x) => [x, sk[x]])) };
+        }
+        default: return { title: "", sub: "", html: "" };
+      }
+    };
     function render() {
       stats = cut(all, gold() ? win : 0);
       prow = positions(stats.main, game.digits);
@@ -815,7 +1117,7 @@
     function set(g) {
       game = g;
       all = g.stats && g.stats.main && g.stats.main.length ? g.stats : null;
-      [el.bar, el.cards, el.biasBox, el.smartBox, el.testBox].forEach((x) => x && (x.hidden = !all));
+      [el.bar, el.legend, el.cards, el.biasBox, el.smartBox, el.testBox].forEach((x) => x && (x.hidden = !all));
       if (!all) { stats = null; return; }
       if (el.windowSel) windowSelect(el.windowSel, all.main.length, tier, win);
       render();

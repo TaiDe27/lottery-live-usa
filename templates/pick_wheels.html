@@ -14,13 +14,12 @@
     <div class="step">
       <div class="step-head"><label class="big-label">2. Digits for each position</label><button type="button" class="link-btn" data-all>Select all</button><button type="button" class="link-btn" data-clear>Clear</button></div>
       <div class="heat-bar" data-heat-bar hidden>
-        <div class="seg" role="group" aria-label="Number stats on the grid"><button type="button" class="on" data-heat="off">Off</button><button type="button" data-heat="hot">Hot</button><button type="button" data-heat="cold">Cold</button><button type="button" data-heat="seen">Last seen</button></div>
         <label class="fine heat-window" data-window-box>History <select data-window class="small-select"></select></label><p class="fine heat-note" data-heat-note></p>
-        <p class="fine heat-legend" data-heat-legend hidden></p>
         <p class="unlock-msg" data-window-msg hidden></p>
       </div>
       <div data-positions></div>
-      <details class="stats-panel" data-smart-box hidden><summary>Smart Picks <span class="sum-tag">(Recommended)</span> <small class="sum-note">Not sure which digits to pick? Let the stats pick them.</small></summary><div data-smart></div></details>
+      <p class="fine heat-legend" data-heat-legend hidden></p>
+      <details class="stats-panel smart-panel" data-smart-box hidden><summary>Smart Picks <span class="sum-tag">(Recommended)</span> <small class="sum-note">Not sure which digits to pick? Let the stats pick them.</small></summary><div data-smart></div></details>
       <details class="stats-panel" data-stats-cards hidden><summary>Digit stats <span class="sum-tag">(Optional, for a deeper look)</span> <small class="sum-note">How often each digit came up in each position, and when.</small></summary><div data-stats-body></div></details>
       <details class="stats-panel" data-bias-box hidden><summary>Bias Tracker <span class="sum-tag">(Optional, for a deeper look)</span> <small class="sum-note">The latest draws side by side with all draws.</small></summary><div data-bias></div></details>
       <details class="stats-panel" data-test-box hidden><summary>Test Drive <span class="sum-tag">(Optional, for a deeper look)</span> <small class="sum-note">See how your numbers would have done in past draws.</small></summary><div data-test></div></details>

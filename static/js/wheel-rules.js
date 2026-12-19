@@ -61,21 +61,21 @@
       out.push({ type: "full", v, g: `${k}-${k}`, t: k, m: k, lines, cost, strong: true, floor: floorFor(game, k),
         lock: v > POOL_GOLD_MAX ? "platinum" : lines > FREE_MAX_LINES ? "gold" : null, pinned: false });
     }
-    // Recommendation, 5-number lotto games only, at this game's real price (the list above already dropped
-    // anything over budget): "10 numbers, match 4 if 4" when it fits (the pool pick, about 51 lines), otherwise
-    // "10 numbers, match 4 if 5" (best value, about 14 lines).
-    if (k === 5 && game.kind !== "keno") {
-      const find = (g) => out.find((o) => o.type === "abbreviated" && o.v === 10 && o.g === g && o.floor !== "$0");
-      const pool = find("4-4");
-      const value = find("4-5");
-      if (pool) {
-        pool.pinned = true;
-        pool.pinLabel = "Recommended for pools";
-        pool.pinNote = `Split ${pool.lines} lines among 4–5 people: about ${money(pool.cost / 5)}–${money(pool.cost / 4)} each.`;
-      } else if (value) {
-        value.pinned = true;
-        value.pinLabel = "Best value";
-      }
+    // Best value, for every budget (the list above already dropped anything over it): among strong
+    // guarantees with a prize, the highest guaranteed match, then the most numbers covered, then the lowest cost.
+    const best = out.filter((o) => o.type === "abbreviated" && o.strong && o.floor !== "$0")
+      .sort((a, b) => b.t - a.t || b.v - a.v || a.cost - b.cost)[0];
+    if (best) {
+      best.pinned = true;
+      best.pinRank = 2;
+      best.pinLabel = "Best value";
+    }
+    // 5-number lotto games: "10 numbers, match 4 if 4" (about 51 lines) also comes next when it fits, as the pool pick.
+    const pool = k === 5 && game.kind !== "keno" && out.find((o) => o.type === "abbreviated" && o.v === 10 && o.g === "4-4" && o.floor !== "$0");
+    if (pool && pool !== best) {
+      pool.pinRank = 1;
+      pool.pinLabel = "Good for pools";
+      pool.pinNote = `Split ${pool.lines} lines among 4–5 people: about ${money(pool.cost / 5)}–${money(pool.cost / 4)} each.`;
     }
     return out;
   }
@@ -88,7 +88,23 @@
     pool: (a, b) => (a.v - b.v) || byStrength(a, b),
   };
   // The pinned option always comes first and full wheels last; the rest follow the chosen order.
-  const sortOptions = (options, by) => [...options].sort((a, b) => (b.pinned - a.pinned) || ((a.type === "full") - (b.type === "full")) || (SORTS[by] || SORTS.strength)(a, b));
+  const sortOptions = (options, by) => [...options].sort((a, b) => ((b.pinRank || 0) - (a.pinRank || 0)) || ((a.type === "full") - (b.type === "full")) || (SORTS[by] || SORTS.strength)(a, b));
+
+  // Prize amount of a floor text ("$7", "$1,000", "$1 Million"), or null when it isn't a fixed amount.
+  const prizeValue = (text) => {
+    const m = /^\$([\d,.]+)( Million)?$/.exec(String(text || "").trim());
+    return m ? Number(m[1].replace(/,/g, "")) * (m[2] ? 1e6 : 1) : null;
+  };
+  /**
+   * What all the lines of an abbreviated wheel win together when exactly m of the drawn numbers are in the pool,
+   * precomputed by build.py (prize_spreads): [min, avg, max, maxText, top]. Returns {min, avg, max, maxText, top,
+   * topText} in dollars, or null when there's no figure for it (Keno, games without fixed prizes, newer tables).
+   */
+  function prizeSpread(game, o, spread) {
+    if (!spread || o.type !== "abbreviated" || game.floorText || !game.floors) return null;
+    const [min, avg, max, maxText, top] = spread;
+    return { min, avg, max, maxText, top: top || 0, topText: game.floors[game.k] };
+  }
 
   // Price for a state: the national price unless that state's config sets its own (e.g. Idaho Powerball $3).
   const priceForState = (game, state) => {
@@ -97,31 +113,42 @@
   };
 
   // Plain-English explanation of one finder option, shown when its row is opened. Says only what the
-  // wheel promises; no claims either way about the odds of winning (site rule).
-  function explainOption(game, o) {
+  // wheel does and what its lines win together; no claims either way about the odds of winning (site rule).
+  // spread: prizeSpread() for this option, when known.
+  function explainOption(game, o, spread) {
     const keno = game.kind === "keno";
     const unit = keno ? "ticket" : "line";
     const n = (x, w) => `${x.toLocaleString("en-US")} ${w}${x === 1 ? "" : "s"}`;
-    const drawn = keno ? "winning numbers" : game.special ? "main numbers drawn" : "numbers drawn";
-    const cond = keno ? `at least ${o.m} of the ${drawn}` : o.m === game.k ? `all ${game.k} ${drawn}` : `at least ${o.m} of the ${game.k} ${drawn}`;
-    const prize = o.floor === "$0" ? " (this game pays nothing for that match on its own)"
-      : /^(Varies|Prize table)/.test(o.floor) ? ` (${o.floor.charAt(0).toLowerCase() + o.floor.slice(1)})`
-      : ` — a prize of at least ${o.floor}`;
-    const out = [`You choose ${o.v} numbers you like.`];
+    const usd = (x) => "$" + Math.round(x).toLocaleString("en-US");
+    const winning = keno ? "drawn numbers" : "winning numbers";
+    const k = game.k;
+    const out = [`Pick ${o.v} numbers you like.`];
     if (o.type === "full") {
-      out.push(`The wheel plays every possible ${game.k}-number ${unit} from them: ${n(o.lines, unit)}, ${money(o.cost)} in all.`);
-      out.push(`If ${cond} are among your ${o.v} numbers, one of your ${unit}s has all ${o.t}${prize}.`);
-      out.push(`If fewer land in your numbers, one of your ${unit}s still has every one that did.`);
+      out.push(`This plays every combination of them: ${n(o.lines, unit)} (${money(o.cost)}).`);
+      out.push(`If all ${k} ${winning} are among your ${o.v}, one of your ${unit}s has all ${k}${prizeValue(o.floor) !== null ? ` (${o.floor})` : ""}.`);
+      out.push(`If fewer of them are, one of your ${unit}s still has every one that came up.`);
     } else {
-      const all = comb(o.v, game.k);
-      out.push(`Playing every possible ${game.k}-number ${unit} from them would take ${n(all, unit)} (${money(costOf(game, all))}). This wheel uses just ${n(o.lines, unit)} (${money(o.cost)}), arranged so that:`);
-      out.push(`If ${cond} are among your ${o.v} numbers, at least one ${unit} matches ${o.t} of them${prize}.`);
-      out.push(`If fewer land in your numbers, nothing is guaranteed, though any ${unit} can still win on its own.`);
+      const all = comb(o.v, k);
+      out.push(`Playing every combination of them would take ${n(all, unit)} (${money(costOf(game, all))}). This wheel plays just ${n(o.lines, unit)} (${money(o.cost)}), arranged so that:`);
+      const cond = keno ? `If ${o.m} of the drawn numbers are among your ${o.v}` : o.m === k ? `If all ${k} winning numbers are among your ${o.v}` : `If ${o.m} of the ${k} winning numbers are among your ${o.v}`;
+      if (spread) {
+        const top = spread.top > 0 && spread.avg !== null ? ` (a ${Math.round(1 / spread.top) <= 1 ? "" : `1-in-${Math.round(1 / spread.top).toLocaleString("en-US")} `}chance that one ${unit} has all ${k}: ${spread.topText})` : "";
+        out.push(`<b>${cond}:</b> you're sure to win. All your ${unit}s together win at least <b>${usd(spread.min)}</b>${spread.avg !== null ? `, about <b>${usd(spread.avg)}</b> on average` : ""}, and up to <b>${spread.maxText || usd(spread.max)}</b>${top}.`);
+      } else {
+        out.push(`<b>${cond}:</b> you're sure to win. At least one ${unit} matches ${o.t} of them${prizeValue(o.floor) !== null && prizeValue(o.floor) > 0 ? ` (${o.floor})` : o.floor === "$0" ? " (this game pays nothing for that match on its own)" : ""}.`);
+      }
+      if (!keno && o.m < k) out.push(`If all ${k} are among your ${o.v}, the promise still holds.`);
+      // Fewer of the winning numbers in your pool: still possible prizes, never promised (no amounts).
+      const lower = [];
+      for (let j = o.m - 1; j >= 1; j--) if (!keno && (prizeValue(game.floors && game.floors[j]) || 0) > 0) lower.push(j);
+      if (keno) out.push(`If fewer of the drawn numbers are among your ${o.v}, nothing is promised, but your tickets can still win.`);
+      else if (lower.length) out.push(`If ${lower.length === 1 ? lower[0] : `${lower.slice(0, -1).join(", ")} or ${lower[lower.length - 1]}`} of the winning numbers are among your ${o.v}, nothing is promised, but your ${unit}s can still win smaller prizes.`);
+      else out.push(`If fewer of the winning numbers are among your ${o.v}, nothing is promised.`);
       if (!o.strong) out.push("This is a weak guarantee: it only promises a low prize level.");
     }
-    if (game.special && !keno) out.push(`The ${game.specialName || "special ball"} isn't part of the wheel; matching it as well can raise the prize.`);
+    if (game.special && !keno) out.push(`The ${game.specialName || "special ball"} is separate: match it too and your prizes go up.`);
     return out;
   }
 
-  root.LLUWheelRules = { money, comb, STRONG, isStrong, costOf, priceText, floorFor, finderOptions, sortOptions, priceForState, explainOption, poolAllowed, FREE_MAX_LINES, PAID_MAX_LINES, POOL_GOLD_MAX, POOL_PLATINUM_MAX };
+  root.LLUWheelRules = { money, comb, STRONG, isStrong, costOf, priceText, floorFor, finderOptions, sortOptions, priceForState, explainOption, poolAllowed, prizeValue, prizeSpread, FREE_MAX_LINES, PAID_MAX_LINES, POOL_GOLD_MAX, POOL_PLATINUM_MAX };
 })(typeof window !== "undefined" ? window : globalThis);

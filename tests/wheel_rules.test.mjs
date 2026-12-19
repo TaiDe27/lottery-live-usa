@@ -8,6 +8,8 @@ const ctx = { window: {} };
 vm.runInNewContext(readFileSync(new URL("../static/js/wheel-rules.js", import.meta.url), "utf8"), ctx);
 const R = ctx.window.LLUWheelRules;
 
+// Precomputed by build.py prize_spreads() (checked against data/wheel-stats.json in tests/test_prize_spreads.py).
+const PB = { "10-4-5": [142, 186, 1000042, null, 0.05555556], "10-4-4": [184, 206, 600, null, 0] };
 const counts = JSON.parse(readFileSync(new URL("../backend/src/api/wheels-data.json", import.meta.url), "utf8"));
 const lineCounts = Object.fromEntries(Object.entries(counts).map(([k, vs]) =>
   [k, Object.fromEntries(Object.entries(vs).map(([v, gs]) => [v, Object.fromEntries(Object.entries(gs).map(([g, l]) => [g, l.length]))]))]));
@@ -30,32 +32,45 @@ test("cost: per line, and Lotto Max in whole sets of 4 for $6", () => {
   assert.equal(R.costOf(lottoMax, 17), 30);
 });
 
-test("10 numbers 4-if-5 is pinned only for Pick 5, only when this game's cost fits", () => {
+test("every budget gets a Best value: highest guaranteed match, then most numbers, then lowest cost", () => {
   assert.equal(lineCounts["5"]["10"]["4-5"], 14);
-  assert.equal(pinned(powerball, 28).g, "4-5");          // 14 x $2 = $28
+  const b = (game, budget) => { const p = pinned(game, budget); return p && `${p.v} ${p.g}`; };
+  assert.equal(b(powerball, 5), "6 4-5");     // 1 line, $2
+  assert.equal(b(powerball, 10), "8 4-5");    // 5 lines
+  assert.equal(b(powerball, 20), "9 4-5");    // 9 lines, $18
+  assert.equal(b(powerball, 28), "10 4-5");   // 14 x $2 = $28
   assert.equal(pinned(powerball, 28).pinLabel, "Best value");
-  assert.equal(pinned(powerball, 101).g, "4-5");         // 4-if-4 needs 51 x $2 = $102
-  assert.equal(pinned(powerball, 27), undefined);        // just over budget
-  assert.equal(pinned(megaMillions, 28), undefined);     // 14 x $5 = $70
-  assert.equal(pinned(megaMillions, 70).v, 10);
+  assert.equal(b(powerball, 27), "9 4-5");
+  assert.equal(b(powerball, 102), "13 4-5");  // 50 lines, $100
+  assert.equal(b(megaMillions, 70), "10 4-5"); // 14 x $5
   const idaho = { ...powerball, price: R.priceForState(powerball, "ID").price };
-  assert.equal(pinned(idaho, 28), undefined);            // 14 x $3 = $42 in Idaho
-  assert.equal(pinned(idaho, 42).g, "4-5");
-  assert.equal(pinned(pick6, 1000), undefined);          // Pick 6's 4-if-5 is weak: never pinned
+  assert.equal(b(idaho, 42), "10 4-5");       // 14 x $3 in Idaho
+  assert.equal(b(powerball, 1), undefined);   // nothing fits
+  assert.equal(pinned(pick6, 1000).g === "4-5", false); // Pick 6's 4-if-5 is weak: never the Best value
   assert.equal(R.isStrong(6, "4-5"), false);
+  for (const budget of [5, 10, 20, 28, 50, 102]) assert.equal(R.finderOptions(powerball, lineCounts, budget).filter((o) => o.pinned).length, 1);
 });
 
-test("with budget for it, 10 numbers 4-if-4 is pinned instead, as the pool pick", () => {
+test("with budget for it, 10 numbers 4-if-4 comes second, as the pool pick", () => {
   assert.equal(lineCounts["5"]["10"]["4-4"], 51);
-  const p = pinned(powerball, 102);
-  assert.equal(p.g, "4-4");
-  assert.equal(p.v, 10);
-  assert.equal(p.pinLabel, "Recommended for pools");
+  const opts = R.sortOptions(R.finderOptions(powerball, lineCounts, 102), "strength");
+  assert.equal(opts[0].pinLabel, "Best value");
+  const p = opts[1];
+  assert.equal(`${p.v} ${p.g}`, "10 4-4");
+  assert.equal(p.pinLabel, "Good for pools");
   assert.match(p.pinNote, /51 lines among 4–5 people: about \$20\.40–\$25\.50 each/);
-  assert.equal(R.finderOptions(powerball, lineCounts, 102).filter((o) => o.pinned).length, 1);
-  assert.equal(pinned(megaMillions, 254).g, "4-5");      // 51 x $5 = $255
-  assert.equal(pinned(megaMillions, 255).g, "4-4");
+  assert.equal(R.finderOptions(powerball, lineCounts, 101).some((o) => o.pinLabel === "Good for pools"), false);
 });
+
+test("prize spread: what all the lines win together", () => {
+  const o = R.finderOptions(powerball, lineCounts, 28).find((x) => x.v === 10 && x.g === "4-5");
+  const sp = R.prizeSpread(powerball, o, PB["10-4-5"]);
+  assert.deepEqual([sp.min, sp.avg, sp.max, sp.topText], [142, 186, 1000042, "$1 Million"]);
+  assert.equal(Math.round(1 / sp.top), 18);
+  assert.equal(R.prizeSpread(powerball, o, undefined), null);
+  assert.equal(R.prizeSpread(keno8, R.finderOptions(keno8, lineCounts, 100)[0], [1, 2, 3, null, 0]), null);
+});
+
 
 test("every listed option fits the budget, and full wheels are free up to 1,000 lines", () => {
   for (const o of R.finderOptions(powerball, lineCounts, 50)) assert.ok(o.cost <= 50);
@@ -99,19 +114,25 @@ test("state prices: national by default, Idaho and Montana Powerball $3 with Pow
 test("plain-English explanation of a finder option", () => {
   const opts = R.finderOptions(powerball, lineCounts, 102);
   const v10 = opts.find((o) => o.v === 10 && o.g === "4-5");
-  const t = R.explainOption(powerball, v10).join(" ");
-  assert.match(t, /You choose 10 numbers/);
+  const t = R.explainOption(powerball, v10, R.prizeSpread(powerball, v10, PB["10-4-5"])).join(" ");
+  assert.match(t, /Pick 10 numbers you like\./);
   assert.match(t, /252 lines \(\$504\.00\)/);
   assert.match(t, /just 14 lines \(\$28\.00\)/);
-  assert.match(t, /If all 5 main numbers drawn are among your 10 numbers, at least one line matches 4 of them — a prize of at least \$100\./);
-  assert.match(t, /Powerball isn't part of the wheel/);
+  assert.match(t, /If all 5 winning numbers are among your 10:<\/b> you're sure to win\. All your lines together win at least <b>\$142<\/b>, about <b>\$186<\/b> on average, and up to <b>\$1,000,042<\/b> \(a 1-in-18 chance that one line has all 5: \$1 Million\)\./);
+  assert.match(t, /If 4 or 3 of the winning numbers are among your 10, nothing is promised, but your lines can still win smaller prizes\./);
+  assert.match(t, /Powerball is separate/);
+  const t2 = R.explainOption(powerball, v10).join(" ");
+  assert.match(t2, /At least one line matches 4 of them \(\$100\)/);
   const full6 = opts.find((o) => o.type === "full" && o.v === 6);
-  assert.match(R.explainOption(powerball, full6).join(" "), /every possible 5-number line from them: 6 lines, \$12\.00 in all\..*one of your lines has all 5 — a prize of at least \$1 Million/);
+  assert.match(R.explainOption(powerball, full6).join(" "), /every combination of them: 6 lines \(\$12\.00\)\..*one of your lines has all 5 \(\$1 Million\)/);
   const t44 = R.explainOption(powerball, opts.find((o) => o.v === 6 && o.g === "4-4")).join(" ");
-  assert.match(t44, /If at least 4 of the 5 main numbers drawn are among your 6 numbers, at least one line matches 4/);
+  assert.match(t44, /If 4 of the 5 winning numbers are among your 6:<\/b> you're sure to win/);
+  assert.match(t44, /If all 5 are among your 6, the promise still holds\./);
+  assert.match(t44, /If 3 of the winning numbers are among your 6, nothing is promised/);
   for (const o of R.finderOptions(keno8, lineCounts, 100)) assert.doesNotMatch(R.explainOption(keno8, o).join(" "), /special ball|Powerball/);
-  for (const o of opts) assert.doesNotMatch(R.explainOption(powerball, o).join(" "), /odds|chance|improve/i);
+  for (const o of opts) assert.doesNotMatch(R.explainOption(powerball, o).join(" "), /odds|improve/i);
 });
+
 
 test("pool size: over 56 only for the whole field; full wheels over 20 need Platinum", () => {
   const all = R.finderOptions(powerball, lineCounts, 1e9);

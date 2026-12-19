@@ -367,3 +367,40 @@ select{border-radius:999px;padding-right:30px}
 /* Budget Wheel Finder: strong vs weak guarantees */
 .g-strong{color:#1a8f3c;font-weight:700}
 .g-weak{color:#c26a00;font-weight:700}
+/* Smart Picks stands out from the optional panels */
+.smart-panel{border:2px solid rgba(124,58,237,.35);border-radius:16px;padding:10px 14px;background:linear-gradient(180deg,rgba(245,240,255,.95),rgba(255,255,255,.7))}
+.smart-panel>summary{font-size:21px;color:#6d28d9}
+.smart-panel>summary .sum-tag{color:#7c3aed;font-size:15px}
+.smart-panel [data-sp-go]{background:linear-gradient(180deg,#9f67ff 0%,#7c3aed 58%,#6425d0 100%);box-shadow:0 10px 22px -10px rgba(124,58,237,.8)}
+/* Wheel type cards: recommendation label + reason */
+.rec{align-self:flex-start;font-style:normal;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:3px 10px;border-radius:999px}
+.rec-no{background:rgba(255,59,48,.12);color:#c62828}
+.rec-yes{background:rgba(0,122,255,.12);color:#0a58c9}
+.rec-top{background:rgba(52,199,89,.16);color:#1a7f37}
+.type-card .rec-why{font-size:13px;color:var(--ink);background:rgba(23,62,130,.05);border-radius:10px;padding:6px 9px}
+.pool-short{font-size:13.5px;font-weight:700;color:#c26a00}
+.heat-legend .dot{display:inline-block;width:9px;height:9px;border-radius:50%;vertical-align:0;margin-left:4px}
+.heat-legend .dot-hot{background:#ff3b30}.heat-legend .dot-cold{background:#007aff}
+/* Full charts pop-up */
+.full-btn{display:inline-block;margin-top:8px;color:#007aff;font-size:13.5px}
+body.fc-open{overflow:hidden}
+.fc-modal{position:fixed;inset:0;z-index:100;background:rgba(10,25,55,.45);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow-y:auto}
+.fc-modal[hidden]{display:none}
+.fc-panel{position:relative;background:#fff;border-radius:20px;max-width:1100px;width:100%;padding:20px 22px 24px;box-shadow:0 30px 80px -20px rgba(10,25,55,.5)}
+.fc-panel h3{margin:0 40px 10px 0;font-size:20px}
+.fc-close{position:absolute;top:12px;right:14px;border:0;background:rgba(23,62,130,.08);width:34px;height:34px;border-radius:50%;font-size:22px;line-height:1;cursor:pointer;color:var(--ink)}
+.fc-periods{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.fc-plabel{font-size:13.5px;font-weight:700;margin-right:2px}
+.fc-periods button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:13.5px;font-weight:700;color:var(--blue-ink);cursor:pointer}
+.fc-periods button.on{background:#1f6fe8;color:#fff;border-color:#1f6fe8}
+.fc-periods button:disabled{opacity:.4;cursor:not-allowed}
+.fc-custom{font-size:13.5px;margin-left:4px}.fc-custom input{width:64px;margin-left:4px}
+.fc-sub{margin:4px 0 10px}
+.fc-body{overflow-x:auto}
+.fc-svg{display:block;max-width:none;height:auto;font-family:inherit}
+.fc-h{margin:14px 0 4px;font-size:14px}
+.fc-legend{display:flex;gap:16px;font-size:13px;margin:0 0 6px}
+.fc-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.fc-table{margin-top:12px;font-size:13.5px}.fc-table summary{cursor:pointer;font-weight:700;color:var(--blue-ink)}
+.fc-table table{border-collapse:collapse;margin-top:8px}.fc-table th,.fc-table td{padding:4px 12px;border-bottom:1px solid var(--line);text-align:left}
+.fc-tip{position:absolute;pointer-events:none;background:#16213a;color:#fff;font-size:12.5px;padding:6px 9px;border-radius:8px;max-width:240px;z-index:2}

@@ -1,5 +1,4 @@
   <div class="tool-panel">
-    <p class="note" data-finder-hint hidden></p>
     <div class="step"><label class="big-label">1. {{ 'Spots per ticket' if keno else 'Game' }}</label>{% include "_wheel_select.html" %}<p class="fine"><span data-rules></span><span data-game-link-box> · <a data-game-link href="#">Latest results</a></span></p>
       <p class="game-tag" data-game-tag hidden></p>
       <div class="custom-game" data-custom-box hidden>
@@ -10,58 +9,59 @@
     </div>
 
     <div class="step">
-      <div class="step-head"><label class="big-label">2. Your numbers</label><span class="fine" data-pool-count></span><button type="button" class="link-btn" data-clear>Clear</button></div>
+      <div class="step-head"><label class="big-label" data-pool-title>2. Your numbers</label><span class="fine" data-pool-count></span><span class="pool-short" data-pool-short hidden></span><button type="button" class="link-btn" data-clear>Clear</button></div>
+      <p class="unlock-msg" data-pool-limit hidden></p>
       <div class="heat-bar" data-heat-bar hidden>
-        <div class="seg" role="group" aria-label="Number stats on the grid"><button type="button" class="on" data-heat="off">Off</button><button type="button" data-heat="hot">Hot</button><button type="button" data-heat="cold">Cold</button><button type="button" data-heat="seen">Last seen</button></div>
         <label class="fine heat-window" data-window-box>History <select data-window class="small-select"></select></label>{% if keno %}<label class="fine heat-source">Draws from <select data-stats-source class="small-select"></select></label>{% endif %}<p class="fine heat-note" data-heat-note></p>
-        <p class="fine heat-legend" data-heat-legend hidden></p>
         <p class="unlock-msg" data-window-msg hidden></p>
       </div>
       <div class="pool" data-pool></div>
+      <p class="fine heat-legend" data-heat-legend hidden></p>
       <div class="balance" data-balance hidden></div>
-      <details class="stats-panel" data-smart-box hidden><summary>Smart Picks <span class="sum-tag">(Recommended)</span> <small class="sum-note">Not sure which numbers to pick? Let the stats pick them.</small></summary><div data-smart></div></details>
+      <details class="stats-panel smart-panel" data-smart-box hidden><summary>Smart Picks <span class="sum-tag">(Recommended)</span> <small class="sum-note">Not sure which numbers to pick? Let the stats pick them.</small></summary><div data-smart></div></details>
       <details class="stats-panel" data-stats-cards hidden><summary>Number stats <span class="sum-tag">(Optional, for a deeper look)</span> <small class="sum-note">How often each number came up, and when.</small></summary><div data-stats-body></div></details>
       <details class="stats-panel" data-bias-box hidden><summary>Bias Tracker <span class="sum-tag">(Optional, for a deeper look)</span> <small class="sum-note">The latest draws side by side with all draws.</small></summary><div data-bias></div></details>
       <details class="stats-panel" data-test-box hidden><summary>Test Drive <span class="sum-tag">(Optional, for a deeper look)</span> <small class="sum-note">See how your numbers would have done in past draws.</small></summary><div data-test></div></details>
+      <details class="stats-panel filters">
+        <summary>Filters <span class="sum-tag">(Optional, for a deeper look)</span> <small class="sum-note">Remove lines you don't want, such as all-odd or all-low lines, to cut the cost.</small></summary>
+        <p class="fine">Filters remove lines to cut cost. Not applied to abbreviated wheels.</p>
+        <div class="filter-grid">
+          <div class="filter-group"><h4>Basic</h4>
+            <label>Sum <input type="number" data-filter="sumMin" placeholder="min"> – <input type="number" data-filter="sumMax" placeholder="max"></label>
+            <label>Odd numbers <input type="number" data-filter="oddMin" placeholder="min"> – <input type="number" data-filter="oddMax" placeholder="max"></label>
+            <label>High numbers <input type="number" data-filter="highMin" placeholder="min"> – <input type="number" data-filter="highMax" placeholder="max"></label>
+          </div>
+          <div class="filter-group"><h4>Advanced</h4>
+            <label>Longest consecutive run ≤ <input type="number" data-filter="consecutiveMax"></label>
+            <label>Spread (high − low) <input type="number" data-filter="spreadMin" placeholder="min"> – <input type="number" data-filter="spreadMax" placeholder="max"></label>
+            <label>Numbers per decade ≤ <input type="number" data-filter="decadeMax"></label>
+            <label data-needs-history>Repeats from last draw ≤ <input type="number" data-filter="repeatMax"></label>
+            <label data-needs-history><input type="checkbox" data-filter="excludePast"> Exclude combinations drawn in the last 30 draws</label>
+            <p class="fine" data-no-history hidden>We have no draw history for this game, so filters that use past draws (repeats from the last draw, excluding past results) aren't available.</p>
+          </div>
+        </div>
+      </details>
     </div>
 
     <div class="step" data-special-box hidden>
       <label class="big-label"><span data-special-name>Special ball</span> (optional)</label>
+      <p class="fine">Leave it empty to choose the <span data-special-name>special ball</span> yourself when you play. If you pick some, choose how they're used:</p>
       <div class="pool" data-specials></div>
-      <select data-special-mode class="small-select"><option value="each">Rotate the selected special balls across lines</option><option value="all">Play every selected special ball with every line (multiplies lines)</option></select>
+      <select data-special-mode class="small-select"><option value="each">Take turns: each line gets one of them (same number of lines)</option><option value="all">Every one on every line (lines × how many you pick)</option></select>
     </div>
 
-    <details class="step filters">
-      <summary class="big-label">Filters (optional)</summary>
-      <p class="fine">Filters remove lines to cut cost. Not applied to abbreviated wheels.</p>
-      <div class="filter-grid">
-        <div class="filter-group"><h4>Basic</h4>
-          <label>Sum <input type="number" data-filter="sumMin" placeholder="min"> – <input type="number" data-filter="sumMax" placeholder="max"></label>
-          <label>Odd numbers <input type="number" data-filter="oddMin" placeholder="min"> – <input type="number" data-filter="oddMax" placeholder="max"></label>
-          <label>High numbers <input type="number" data-filter="highMin" placeholder="min"> – <input type="number" data-filter="highMax" placeholder="max"></label>
-        </div>
-        <div class="filter-group"><h4>Advanced</h4>
-          <label>Longest consecutive run ≤ <input type="number" data-filter="consecutiveMax"></label>
-          <label>Spread (high − low) <input type="number" data-filter="spreadMin" placeholder="min"> – <input type="number" data-filter="spreadMax" placeholder="max"></label>
-          <label>Numbers per decade ≤ <input type="number" data-filter="decadeMax"></label>
-          <label data-needs-history>Repeats from last draw ≤ <input type="number" data-filter="repeatMax"></label>
-          <label data-needs-history><input type="checkbox" data-filter="excludePast"> Exclude combinations drawn in the last 30 draws</label>
-          <p class="fine" data-no-history hidden>We have no draw history for this game, so filters that use past draws (repeats from the last draw, excluding past results) aren't available.</p>
-        </div>
-      </div>
-    </details>
 
     <div class="step">
       <label class="big-label">3. Choose a wheel and generate</label>
       <div class="type-cards">
-        <div class="type-card" data-type-card="full"><input type="radio" name="type" value="full" checked aria-label="Full wheel"><b>Full wheel</b><span>{{ 'Every combination of your numbers. If enough of your numbers are drawn, one ticket hits every spot.' if keno else 'Every combination of your numbers. If all drawn main numbers are in your pool, one line matches all of them. For games with a special ball (like the Powerball), the jackpot also requires that ball.' }}</span>
+        <div class="type-card" data-type-card="full"><input type="radio" name="type" value="full" checked aria-label="Full wheel"><em class="rec rec-no">Not recommended</em><b>Full wheel</b><span>{{ 'Plays every possible ticket from your numbers. If enough of your numbers are drawn, one ticket hits every spot. This uses the most tickets, so it costs the most.' if keno else 'Plays every possible line from your numbers. If all the winning numbers are among yours, one of your lines has all of them. This uses the most lines, so it costs the most. In games with a special ball, like the Powerball, the jackpot also needs that ball.' }}</span><span class="rec-why">{{ 'Why: the number of tickets grows very fast as you add numbers, so it costs a lot to play and a lot to try different sets of numbers.' if keno else 'Why: lines grow very fast as you add numbers. 10 numbers already take 252 lines ($504 in Powerball), so it costs a lot to play and a lot to try different sets of numbers.' }}</span>
           <button type="button" class="btn" data-generate-type="full">Generate full wheel</button></div>
-        <div class="type-card" data-type-card="key"><input type="radio" name="type" value="key" aria-label="Key wheel"><b>Key wheel</b><span>Lock 1 or more key numbers into every line, and wheel the rest.</span>
+        <div class="type-card" data-type-card="key"><input type="radio" name="type" value="key" aria-label="Key wheel"><em class="rec rec-yes">Recommended</em><b>Key wheel</b><span>{{ 'Pick 1 or more “must-have” numbers. They go on every ticket, and your other numbers are mixed in around them. Fewer tickets than a full wheel.' if keno else 'Pick 1 or more “must-have” numbers. They go on every line, and your other numbers are mixed in around them. Fewer lines than a full wheel, and every line has your favorites.' }}</span><span class="rec-why">{{ 'Why: the numbers you care about most are on every ticket, for far fewer tickets than a full wheel.' if keno else 'Why: the numbers you care about most are on every line, for far fewer lines than a full wheel. Good if you have 1 or 2 numbers you always play.' }}</span>
           <div class="type-opts" data-key-box hidden><b class="opt-label">Key numbers</b><p class="fine">Tap the numbers from your pool that must appear in every line.</p><div class="pool" data-keys></div></div>
           <button type="button" class="btn" data-generate-type="key">Generate key wheel</button></div>
-        <div class="type-card" data-type-card="abbreviated"><input type="radio" name="type" value="abbreviated" aria-label="Abbreviated wheel"><b>Abbreviated wheel</b><span>Far fewer lines with a proven minimum guarantee, e.g. "match 3 if 4".</span>
+        <div class="type-card" data-type-card="abbreviated"><input type="radio" name="type" value="abbreviated" aria-label="Abbreviated wheel"><em class="rec rec-top">Highly recommended</em><b>Abbreviated wheel</b><span>{{ 'Far fewer tickets than a full wheel, arranged to keep a promise. For example, “match 6 if 7” means: if 7 of the drawn numbers are among yours, at least one ticket hits 6 of them.' if keno else 'Far fewer lines than a full wheel, arranged to keep a promise. For example, “match 4 if 5” means: if all 5 winning numbers are among yours, at least one line matches 4 of them.' }}</span><span class="rec-why">{{ 'Why: the fewest tickets with a promised minimum win, so trying different sets of numbers costs much less.' if keno else 'Why: the fewest lines with a promised minimum win. In Powerball, 10 numbers take just 14 lines ($28) instead of 252 ($504), so for the same $504 you could try 18 different sets of 10 numbers.' }}</span>
           <div class="type-opts" data-guarantee-box hidden><b class="opt-label">Guarantee</b><div data-guarantees></div>
-          <p class="fine">Guarantees are conditional: they only apply when that many {{ 'drawn numbers' if keno else 'winning numbers' }} are among your numbers. The minimum prize is what the guaranteed match pays on its own{{ '' if keno else ', without a special ball' }}. Every table is exhaustively verified, but not necessarily the smallest possible.</p></div>
+          <p class="fine">Each promise only holds when that many {{ 'drawn numbers' if keno else 'winning numbers' }} are among yours. The prize shown is what that match pays by itself{{ '' if keno else ', without the special ball' }}. Every wheel is checked by computer.</p></div>
           <button type="button" class="btn" data-generate-type="abbreviated">Generate abbreviated wheel</button></div>
       </div>
     </div>
