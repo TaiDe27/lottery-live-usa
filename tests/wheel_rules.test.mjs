@@ -92,3 +92,20 @@ test("state prices: national by default, Idaho and Montana Powerball $3 with Pow
   assert.deepEqual({ ...R.priceForState(powerball, "MT") }, { price: 3, includes: "Power Play" });
   assert.deepEqual({ ...R.priceForState(megaMillions, "CA") }, { price: 5, includes: "built-in multiplier" });
 });
+
+test("plain-English explanation of a finder option", () => {
+  const opts = R.finderOptions(powerball, lineCounts, 102);
+  const v10 = opts.find((o) => o.v === 10 && o.g === "4-5");
+  const t = R.explainOption(powerball, v10).join(" ");
+  assert.match(t, /You choose 10 numbers/);
+  assert.match(t, /252 lines \(\$504\.00\)/);
+  assert.match(t, /just 14 lines \(\$28\.00\)/);
+  assert.match(t, /If all 5 main numbers drawn are among your 10 numbers, at least one line matches 4 of them — a prize of at least \$100\./);
+  assert.match(t, /Powerball isn't part of the wheel/);
+  const full6 = opts.find((o) => o.type === "full" && o.v === 6);
+  assert.match(R.explainOption(powerball, full6).join(" "), /every possible 5-number line from them: 6 lines, \$12\.00 in all\..*one of your lines has all 5 — a prize of at least \$1 Million/);
+  const t44 = R.explainOption(powerball, opts.find((o) => o.v === 6 && o.g === "4-4")).join(" ");
+  assert.match(t44, /If at least 4 of the 5 main numbers drawn are among your 6 numbers, at least one line matches 4/);
+  for (const o of R.finderOptions(keno8, lineCounts, 100)) assert.doesNotMatch(R.explainOption(keno8, o).join(" "), /special ball|Powerball/);
+  for (const o of opts) assert.doesNotMatch(R.explainOption(powerball, o).join(" "), /odds|chance|improve/i);
+});

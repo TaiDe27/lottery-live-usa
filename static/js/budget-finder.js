@@ -71,12 +71,17 @@
         const cls = `<em class="tier ${o.lock || "free"}">${o.lock ? (lock ? "🔒 " : "") + (o.lock === "gold" ? "Gold" : "Platinum") : "Free"}</em>`;
         const strength = o.type === "full" ? "" : ` · ${o.strong ? "Strong" : "Weak"} guarantee`;
         const href = lock ? cfg.pricing : builderUrl(o);
-        return `<a class="finder-row${o.pinned ? " pinned" : ""}" href="${href}">
+        return `<div class="finder-row${o.pinned ? " pinned" : ""}" role="button" tabindex="0" aria-expanded="false">
           <span class="finder-main">${badge}<b>${o.v} numbers</b> · ${guaranteeText(o)}${strength}</span>
           <span class="finder-meta">${o.lines.toLocaleString("en-US")} ${game.kind === "keno" ? "ticket" : "line"}${o.lines === 1 ? "" : "s"} · total cost <b>${R.money(o.cost)}</b> · minimum prize: ${o.floor} ${cls}</span>
           ${o.pinNote ? `<span class="finder-meta">${o.pinNote}</span>` : ""}
-          ${lock ? `<span class="finder-meta">Needs ${o.lock === "gold" ? "Gold" : "Platinum"} — tap to see plans</span>` : ""}
-        </a>`;
+          ${lock ? `<span class="finder-meta">Needs ${o.lock === "gold" ? "Gold" : "Platinum"}</span>` : ""}
+          <span class="finder-more">How does this wheel work? <i aria-hidden="true">▾</i></span>
+          <div class="finder-explain" hidden>
+            ${R.explainOption(game, o).map((t) => `<p>${t}</p>`).join("")}
+            <a class="btn${lock ? " btn-light" : ""}" href="${href}">${lock ? `See ${o.lock === "gold" ? "Gold" : "Platinum"} plans` : "Open this wheel"} →</a>
+          </div>
+        </div>`;
       }).join("");
     };
 
@@ -89,6 +94,21 @@
       priceInput.value = (g.price || 1).toFixed(2);
       render();
     };
+
+    // Tapping a row opens its plain-English explanation (the link to the wheel or plans is inside it).
+    const toggle = (row) => {
+      const box = $(".finder-explain", row);
+      box.hidden = !box.hidden;
+      row.classList.toggle("open", !box.hidden);
+      row.setAttribute("aria-expanded", String(!box.hidden));
+    };
+    results.addEventListener("click", (e) => {
+      const row = e.target.closest(".finder-row");
+      if (row && !e.target.closest("a")) toggle(row);
+    });
+    results.addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("finder-row")) { e.preventDefault(); toggle(e.target); }
+    });
 
     $$("[data-budget]", root).forEach((b) => b.addEventListener("click", () => {
       $$("[data-budget]", root).forEach((x) => x.classList.remove("on"));

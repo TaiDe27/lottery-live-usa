@@ -280,3 +280,12 @@ select{border-radius:999px;padding-right:30px}
 .wheel-pitch .more{font-weight:700}
 .hero-pitch{grid-column:1/-1;margin:0}
 .nw{white-space:nowrap}
+
+/* Budget Wheel Finder: rows open to a plain-English explanation */
+.finder-row{cursor:pointer}
+.finder-more{font-size:13.5px;font-weight:700;color:#007aff;margin-top:4px}
+.finder-more i{font-style:normal;display:inline-block;transition:transform .15s}
+.finder-row.open .finder-more i{transform:rotate(180deg)}
+.finder-explain{margin-top:8px;padding-top:10px;border-top:1px solid rgba(23,62,130,.12);font-size:15px;line-height:1.5;cursor:auto}
+.finder-explain p{margin:0 0 6px}
+.finder-explain .btn{margin-top:6px;display:inline-block}

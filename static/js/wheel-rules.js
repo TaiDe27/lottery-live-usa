@@ -92,5 +92,32 @@
     return sp && sp.price != null ? { price: sp.price, includes: sp.includes || null } : { price: game.price, includes: game.priceIncludes || null };
   };
 
-  root.LLUWheelRules = { money, comb, STRONG, isStrong, costOf, priceText, floorFor, finderOptions, sortOptions, priceForState, FREE_MAX_LINES, PAID_MAX_LINES };
+  // Plain-English explanation of one finder option, shown when its row is opened. Says only what the
+  // wheel promises; no claims either way about the odds of winning (site rule).
+  function explainOption(game, o) {
+    const keno = game.kind === "keno";
+    const unit = keno ? "ticket" : "line";
+    const n = (x, w) => `${x.toLocaleString("en-US")} ${w}${x === 1 ? "" : "s"}`;
+    const drawn = keno ? "winning numbers" : game.special ? "main numbers drawn" : "numbers drawn";
+    const cond = keno ? `at least ${o.m} of the ${drawn}` : o.m === game.k ? `all ${game.k} ${drawn}` : `at least ${o.m} of the ${game.k} ${drawn}`;
+    const prize = o.floor === "$0" ? " (this game pays nothing for that match on its own)"
+      : /^(Varies|Prize table)/.test(o.floor) ? ` (${o.floor.charAt(0).toLowerCase() + o.floor.slice(1)})`
+      : ` — a prize of at least ${o.floor}`;
+    const out = [`You choose ${o.v} numbers you like.`];
+    if (o.type === "full") {
+      out.push(`The wheel plays every possible ${game.k}-number ${unit} from them: ${n(o.lines, unit)}, ${money(o.cost)} in all.`);
+      out.push(`If ${cond} are among your ${o.v} numbers, one of your ${unit}s has all ${o.t}${prize}.`);
+      out.push(`If fewer land in your numbers, one of your ${unit}s still has every one that did.`);
+    } else {
+      const all = comb(o.v, game.k);
+      out.push(`Playing every possible ${game.k}-number ${unit} from them would take ${n(all, unit)} (${money(costOf(game, all))}). This wheel uses just ${n(o.lines, unit)} (${money(o.cost)}), arranged so that:`);
+      out.push(`If ${cond} are among your ${o.v} numbers, at least one ${unit} matches ${o.t} of them${prize}.`);
+      out.push(`If fewer land in your numbers, nothing is guaranteed, though any ${unit} can still win on its own.`);
+      if (!o.strong) out.push("This is a weak guarantee: it only promises a low prize level.");
+    }
+    if (game.special && !keno) out.push(`The ${game.specialName || "special ball"} isn't part of the wheel; matching it as well can raise the prize.`);
+    return out;
+  }
+
+  root.LLUWheelRules = { money, comb, STRONG, isStrong, costOf, priceText, floorFor, finderOptions, sortOptions, priceForState, explainOption, FREE_MAX_LINES, PAID_MAX_LINES };
 })(typeof window !== "undefined" ? window : globalThis);
