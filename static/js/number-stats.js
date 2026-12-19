@@ -170,44 +170,50 @@
     return { tiers, total, jackpots, unknown };
   }
 
-  // Smart Picks: fill a pool of `size` from the chosen sources (how many from each), then the rest at random;
-  // with balance on, the random part leans toward the past draws' odd and low shares. rng() in [0, 1).
+  // Smart Picks: fill a pool of `size`, taking quota.pairs / hot / seen / cold numbers from those stats in that order,
+  // then the rest to even out odd/even and low/high against past draws. Every number gets its reasons, with the figures.
   function smartPick(o) {
-    const { rows, pairsList, size, quota, balanceOn, past, lo, hi } = o;
+    const { rows, pairsList, size, quota, past, lo, hi } = o;
     const rng = o.rng || Math.random;
+    const n = o.draws || 0;
     const t = thresholds(rows);
+    const by = {};
+    rows.forEach((r) => (by[r.n] = r));
     const seenCut = [...rows].sort(byAgo)[Math.max(0, Math.ceil(rows.length * SHARE) - 1)];
-    const reasons = {};
-    const tag = (n, r) => (reasons[n] = reasons[n] || new Set()).add(r);
-    rows.forEach((r) => {
-      if (r.count >= t.hot) tag(r.n, "Hot");
-      if (r.count <= t.cold) tag(r.n, "Cold");
-      if (seenCut && agoKey(r) >= agoKey(seenCut)) tag(r.n, "Long since drawn");
-    });
-    pairsList.forEach((p) => { tag(p.a, "Drawn together"); tag(p.b, "Drawn together"); });
-    const chosen = [];
-    const take = (list, k) => { for (const n of list) { if (k <= 0 || chosen.length >= size) break; if (!chosen.includes(n)) { chosen.push(n); k--; } } };
+    const isSeen = (r) => seenCut && agoKey(r) >= agoKey(seenCut);
+    const timesText = (c) => `Drawn ${c} time${c === 1 ? "" : "s"}`;
+    const seenText = (r) => (r.ago === null ? `Not drawn in the last ${n} draws` : r.ago === 0 ? "Drawn in the latest draw" : `Last drawn ${r.ago} draw${r.ago === 1 ? "" : "s"} ago`);
+    const partner = {};
+    pairsList.forEach((p) => { if (!partner[p.a]) partner[p.a] = p; if (!partner[p.b]) partner[p.b] = p; });
+    const pairText = (x) => { const p = partner[x]; return `Drawn with ${p.a === x ? p.b : p.a} in ${p.count} draws`; };
+    const chosen = [], why = {};
+    const take = (list, k, reason) => { for (const x of list) { if (k <= 0 || chosen.length >= size) break; if (!chosen.includes(x)) { chosen.push(x); why[x] = [reason(x)]; k--; } } };
     const ranked = (key) => rows.map((r) => ({ n: r.n, k: key(r), x: rng() })).sort((a, b) => a.k - b.k || a.x - b.x).map((e) => e.n);
-    take(pairsList.flatMap((p) => [p.a, p.b]), quota.pairs || 0);
-    take(ranked((r) => -r.count), quota.hot || 0);
-    take(ranked((r) => -agoKey(r)), quota.seen || 0);
-    take(ranked((r) => r.count), quota.cold || 0);
-    const random = new Set();
+    take(pairsList.flatMap((p) => [p.a, p.b]), quota.pairs || 0, pairText);
+    take(ranked((r) => -r.count), quota.hot || 0, (x) => `${timesText(by[x].count)} (among the most drawn)`);
+    take(ranked((r) => -agoKey(r)), quota.seen || 0, (x) => seenText(by[x]));
+    take(ranked((r) => r.count), quota.cold || 0, (x) => `${timesText(by[x].count)} (among the least drawn)`);
     const lm = lowMax(lo, hi);
     while (chosen.length < size) {
-      const left = rows.map((r) => r.n).filter((n) => !chosen.includes(n));
+      const left = rows.map((r) => r.n).filter((x) => !chosen.includes(x));
       if (!left.length) break;
-      let n;
-      if (balanceOn) {
-        const len = chosen.length + 1;
-        const odd0 = chosen.filter((y) => y % 2).length, low0 = chosen.filter((y) => y <= lm).length;
-        const scored = left.map((x) => ({ x, s: Math.abs((odd0 + (x % 2)) / len - past.odd) + Math.abs((low0 + (x <= lm ? 1 : 0)) / len - past.low) + rng() * 0.05 }));
-        n = scored.reduce((best, e) => (e.s < best.s ? e : best)).x;
-      } else n = left[Math.floor(rng() * left.length)];
-      chosen.push(n);
-      random.add(n);
+      const len = chosen.length + 1;
+      const odd0 = chosen.filter((y) => y % 2).length, low0 = chosen.filter((y) => y <= lm).length;
+      const scored = left.map((x) => ({ x, s: Math.abs((odd0 + (x % 2)) / len - past.odd) + Math.abs((low0 + (x <= lm ? 1 : 0)) / len - past.low) + rng() * 0.05 }));
+      const x = scored.reduce((best, e) => (e.s < best.s ? e : best)).x;
+      chosen.push(x);
+      why[x] = [`Evens out odd/even and low/high (${x % 2 ? "odd" : "even"}, ${x <= lm ? "low" : "high"})`];
     }
-    return chosen.sort((a, b) => a - b).map((n) => ({ n, reasons: random.has(n) ? ["Random"] : [...(reasons[n] || [])] }));
+    // Other stats each number also fits, so every pick shows all its reasons.
+    chosen.forEach((x) => {
+      const r = by[x], w = why[x], has = (s) => w.some((y) => y.includes(s));
+      if (r.count >= t.hot && !has("most drawn")) w.push(`${timesText(r.count)} (among the most drawn)`);
+      if (r.count <= t.cold && !has("least drawn") && !has("most drawn") && !has("Not drawn")) w.push(`${timesText(r.count)} (among the least drawn)`);
+      if (isSeen(r) && !has("draw ago") && !has("draws ago") && !has("Not drawn") && !(r.count === 0 && has("Drawn 0"))) w.push(seenText(r));
+      if (partner[x] && !has("Drawn with")) w.push(pairText(x));
+      if (w.length === 1 && w[0].startsWith("Evens")) w.push(timesText(r.count) + (n ? ` in the last ${n} draws` : ""));
+    });
+    return chosen.sort((a, b) => a - b).map((x) => ({ n: x, reasons: why[x] }));
   }
 
   // MARK: - Pick 2-5 (positional digits)
@@ -246,32 +252,35 @@
     });
     return { straight, boxed, total, unknown };
   }
-  // Smart Picks for digit games: per position, `quota` digits from each source, the rest at random, `per` digits in all.
+  // Smart Picks for digit games: per position, quota.hot / seen / cold digits from those stats, the rest from the
+  // middle of the list; every digit gets its reasons, with the figures.
   function digitSmartPick(o) {
     const rng = o.rng || Math.random;
+    const n = o.draws || 0;
     return o.prow.map((rows) => {
       const t = thresholds(rows);
       const chosen = [], why = {};
+      const times = (r) => `Drawn ${r.count} time${r.count === 1 ? "" : "s"} in this position`;
+      const seen = (r) => (r.ago === null ? `Not drawn in this position in the last ${n} draws` : r.ago === 0 ? "In this position in the latest draw" : `Last in this position ${r.ago} draw${r.ago === 1 ? "" : "s"} ago`);
       const take = (key, label, k) => {
-        rows.map((r) => ({ n: r.n, k: key(r), x: rng() })).sort((a, b) => a.k - b.k || a.x - b.x).forEach((e) => {
-          if (k > 0 && chosen.length < o.per && !chosen.includes(e.n)) { chosen.push(e.n); why[e.n] = [label]; k--; }
+        rows.map((r) => ({ r, k: key(r), x: rng() })).sort((a, b) => a.k - b.k || a.x - b.x).forEach((e) => {
+          if (k > 0 && chosen.length < o.per && !chosen.includes(e.r.n)) { chosen.push(e.r.n); why[e.r.n] = [label(e.r)]; k--; }
         });
       };
-      take((r) => -r.count, "Hot", o.quota.hot || 0);
-      take((r) => -agoKey(r), "Long since drawn", o.quota.seen || 0);
-      take((r) => r.count, "Cold", o.quota.cold || 0);
-      while (chosen.length < Math.min(o.per, rows.length)) {
-        const left = rows.map((r) => r.n).filter((n) => !chosen.includes(n));
-        const n = left[Math.floor(rng() * left.length)];
-        chosen.push(n);
-        why[n] = ["Random"];
-      }
+      take((r) => -r.count, (r) => `${times(r)} (among the most drawn)`, o.quota.hot || 0);
+      take((r) => -agoKey(r), seen, o.quota.seen || 0);
+      take((r) => r.count, (r) => `${times(r)} (among the least drawn)`, o.quota.cold || 0);
+      // The rest: digits drawn about as often as average here.
+      const avg = rows.reduce((a, r) => a + r.count, 0) / rows.length;
+      take((r) => Math.abs(r.count - avg), (r) => `${times(r)} (about average)`, o.per);
       rows.forEach((r) => {
-        if (!why[r.n] || why[r.n][0] === "Random") return;
-        if (r.count >= t.hot && !why[r.n].includes("Hot")) why[r.n].push("Hot");
-        if (r.count <= t.cold && !why[r.n].includes("Cold")) why[r.n].push("Cold");
+        const w = why[r.n];
+        if (!w) return;
+        if (r.count >= t.hot && !w.some((y) => y.includes("most drawn"))) w.push(`${times(r)} (among the most drawn)`);
+        if (!w.some((y) => y.includes("ago") || y.includes("Not drawn") || y.includes("latest"))) w.push(seen(r));
+        if (!w.some((y) => y.includes(" time"))) w.push(times(r));
       });
-      return chosen.sort((a, b) => a - b).map((n) => ({ n, reasons: why[n] }));
+      return chosen.sort((a, b) => a - b).map((x) => ({ n: x, reasons: why[x] }));
     });
   }
 
@@ -302,6 +311,10 @@
   const allowed = (tier, need) => TIER_RANK[tier] >= TIER_RANK[need || "free"];
   // What each members' feature does: shown in place of the feature, with a button; the plan is named only
   // after that button is tapped (no plan badges on the pickers).
+  const SMART_TEXT = "Smart Picks picks your numbers for you from the stats on this page: a mix of most drawn, longest since drawn, often drawn together and least drawn numbers, with odd/even and low/high kept close to past draws. Each number shows why it was picked, with the figures.";
+  const SMART_DIGITS_TEXT = "Smart Picks picks your digits for you, position by position, from the stats on this page: a mix of most drawn, longest since drawn and other digits. Each digit shows why it was picked, with the figures.";
+  // The mix Smart Picks takes from each stat (the rest is random, kept near past draws' odd/even and low/high).
+  const smartQuota = (size) => ({ hot: Math.round(size * 0.3), seen: Math.round(size * 0.2), pairs: Math.round(size * 0.2), cold: Math.round(size * 0.1) });
   const ABOUT = {
     "Sum of the numbers drawn": ["Adds up the numbers in each past draw, then shows the lowest and highest totals and the most common ranges.", "Show sums"],
     "Sum of the digits drawn": ["Adds up the digits in each past draw, then shows the lowest and highest totals and the most common ranges.", "Show sums"],
@@ -312,8 +325,8 @@
     "Consecutive numbers": ["Shows how often a draw had two numbers in a row, such as 12 and 13, and which ones came up most.", "Show consecutive numbers"],
     "Drawn with your numbers": ["Pick some numbers, and this shows which other numbers came up in the same draws most often. Tap one to add it.", "Show companions"],
     "Special ball": ["The most drawn and the longest-since-drawn special balls. Tap one to add it to your special-ball picks.", "Show special-ball stats"],
-    "Smart Picks": ["Choose how many numbers to take from the most drawn, longest since drawn, often drawn together and least drawn lists, and Smart Picks fills your numbers for you. Each number shows why it was picked. It saves reading every chart yourself.", "Try Smart Picks"],
-    "Smart Picks digits": ["Choose how many digits per position to take from the most drawn, longest since drawn and least drawn lists, and Smart Picks fills every position for you. Each digit shows why it was picked. It saves reading every chart yourself.", "Try Smart Picks"],
+    "Smart Picks": [SMART_TEXT, "Try Smart Picks"],
+    "Smart Picks digits": [SMART_DIGITS_TEXT, "Try Smart Picks"],
     "Bias Tracker": ["Puts the latest 10 draws side by side with all the draws we have, in eight short charts: odd/even, low/high, sums, number groups, hot and cold, skips, last digits and how often each number appears.", "Open Bias Tracker"],
     "Bias Tracker digits": ["Puts the latest 10 draws side by side with all the draws we have, in eight short charts: odd/even, high digits, sums, repeated digits, hot and cold, skips, root sums and how often each digit appears.", "Open Bias Tracker"],
     "Test Drive": ["Checks your numbers against past draws: how many of the numbers drawn were among yours each time. After you generate a wheel, it also tests every line and adds up what it would have cost and won.", "Test my numbers"],
@@ -517,12 +530,9 @@
       if (!gold()) return `<div class="stat-cards">${locked("Smart Picks", "gold")}</div>`;
       const maxPool = Math.min(allowed(tier, "platinum") ? 56 : 20, game.hi - game.lo + 1);
       const v = Math.min(maxPool, Math.max(game.k + 1, 10));
-      const q = (name, label, val) => `<label class="sp-q">${label} <input type="number" min="0" max="${maxPool}" value="${val}" data-q="${name}"></label>`;
-      return `<p class="fine">Smart Picks fills your numbers from the stats you choose, so you don't have to read every chart yourself.</p>
+      return `<p>${SMART_TEXT}</p>
         <div class="sp-form">
           <label class="sp-q">How many numbers <input type="number" min="${game.k + 1}" max="${maxPool}" value="${v}" data-sp-size></label>
-          ${q("hot", "Most drawn", 3)}${q("seen", "Longest since drawn", 2)}${q("pairs", "Drawn together", 2)}${q("cold", "Least drawn", 0)}
-          <label class="sp-check"><input type="checkbox" data-sp-balance checked> Pick the rest at random, keeping odd/even and low/high near past draws</label>
         </div>
         <button type="button" class="btn" data-sp-go>Smart Pick</button>
         <div data-sp-out></div>`;
@@ -530,13 +540,11 @@
     const runSmart = (box) => {
       const maxPool = Math.min(allowed(tier, "platinum") ? 56 : 20, game.hi - game.lo + 1);
       const size = Math.min(maxPool, Math.max(game.k + 1, Number($q(box, "[data-sp-size]").value) || 10));
-      const quota = {};
-      box.querySelectorAll("[data-q]").forEach((i) => (quota[i.dataset.q] = Math.max(0, Number(i.value) || 0)));
-      const picks = smartPick({ rows, pairsList: pairs(stats.main, 20), size, quota, balanceOn: $q(box, "[data-sp-balance]").checked,
+      const picks = smartPick({ rows, pairsList: pairs(stats.main, 20), size, quota: smartQuota(size), draws: stats.main.length,
         past: pastShares(stats.main, game.lo, game.hi), lo: game.lo, hi: game.hi });
       opts.poolGrid.querySelectorAll(".pool-n.on").forEach((b) => b.classList.remove("on"));
       picks.forEach((p) => addTo(opts.poolGrid, p.n));
-      $q(box, "[data-sp-out]").innerHTML = `<div class="sp-result">${picks.map((p) => `<span class="stat-ball">${ball(p.n, `data-add="${p.n}"`, true)}<span class="sp-tags">${p.reasons.map((x) => `<i>${x}</i>`).join("")}</span></span>`).join("")}</div>
+      $q(box, "[data-sp-out]").innerHTML = `<div class="sp-list">${picks.map((p) => `<div class="sp-item">${ball(p.n, `data-add="${p.n}"`, true)}<ul>${p.reasons.map((x) => `<li>${x}</li>`).join("")}</ul></div>`).join("")}</div>
         <p class="fine">Added to your numbers above. Tap Smart Pick again for a different set.</p>`;
       opts.onChange && opts.onChange();
     };
@@ -749,12 +757,9 @@
 
     const smartHtml = () => {
       if (!gold()) return `<div class="stat-cards">${locked("Smart Picks", "gold", "Smart Picks digits")}</div>`;
-      const q = (name, label, val) => `<label class="sp-q">${label} <input type="number" min="0" max="10" value="${val}" data-q="${name}"></label>`;
-      return `<p class="fine">Smart Picks fills the digits for each position from the stats you choose, so you don't have to read every chart yourself.</p>
+      return `<p>${SMART_DIGITS_TEXT}</p>
         <div class="sp-form">
           <label class="sp-q">Digits per position <input type="number" min="1" max="10" value="3" data-sp-size></label>
-          ${q("hot", "Most drawn", 1)}${q("seen", "Longest since drawn", 1)}${q("cold", "Least drawn", 0)}
-          <span class="fine sp-check">The rest are picked at random.</span>
         </div>
         <button type="button" class="btn" data-sp-go>Smart Pick</button>
         <div data-sp-out></div>`;
@@ -762,12 +767,10 @@
     const runSmart = () => {
       const box = el.smart;
       const per = Math.min(10, Math.max(1, Number($q(box, "[data-sp-size]").value) || 3));
-      const quota = {};
-      box.querySelectorAll("[data-q]").forEach((i) => (quota[i.dataset.q] = Math.max(0, Number(i.value) || 0)));
-      const picks = digitSmartPick({ prow, per, quota });
+      const picks = digitSmartPick({ prow, per, draws: stats.main.length, quota: { hot: Math.ceil(per / 3), seen: Math.round(per / 3), cold: per >= 5 ? 1 : 0 } });
       grids().forEach((g) => g.querySelectorAll(".pool-n.on").forEach((b) => b.classList.remove("on")));
       picks.forEach((ps, i) => ps.forEach((p) => addDigit(i, p.n)));
-      $q(box, "[data-sp-out]").innerHTML = picks.map((ps, i) => `<div class="sp-row"><span class="pos-label">Position ${i + 1}</span><div class="sp-result">${ps.map((p) => `<span class="stat-ball">${ball(p.n, `data-pos="${i}" data-add="${p.n}"`, true)}<span class="sp-tags">${p.reasons.map((x) => `<i>${x}</i>`).join("")}</span></span>`).join("")}</div></div>`).join("")
+      $q(box, "[data-sp-out]").innerHTML = picks.map((ps, i) => `<div class="sp-row"><span class="pos-label">Position ${i + 1}</span><div class="sp-list">${ps.map((p) => `<div class="sp-item">${ball(p.n, `data-pos="${i}" data-add="${p.n}"`, true)}<ul>${p.reasons.map((x) => `<li>${x}</li>`).join("")}</ul></div>`).join("")}</div></div>`).join("")
         + `<p class="fine">Added to the positions above. Tap Smart Pick again for a different set.</p>`;
     };
 

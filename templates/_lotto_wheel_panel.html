@@ -10,16 +10,7 @@
     </div>
 
     <div class="step">
-      <label class="big-label">2. Wheel type</label>
-      <div class="type-cards">
-        <label class="type-card"><input type="radio" name="type" value="full" checked><b>Full wheel</b><span>{{ 'Every combination of your numbers. If enough of your numbers are drawn, one ticket hits every spot.' if keno else 'Every combination of your numbers. If all drawn main numbers are in your pool, one line matches all of them. For games with a special ball (like the Powerball), the jackpot also requires that ball.' }}</span></label>
-        <label class="type-card"><input type="radio" name="type" value="key"><b>Key wheel</b><span>Lock 1 or more key numbers into every line, and wheel the rest.</span></label>
-        <label class="type-card"><input type="radio" name="type" value="abbreviated"><b>Abbreviated wheel</b><span>Far fewer lines with a proven minimum guarantee, e.g. "match 3 if 4".</span></label>
-      </div>
-    </div>
-
-    <div class="step">
-      <div class="step-head"><label class="big-label">3. Your numbers</label><span class="fine" data-pool-count></span><button type="button" class="link-btn" data-clear>Clear</button></div>
+      <div class="step-head"><label class="big-label">2. Your numbers</label><span class="fine" data-pool-count></span><button type="button" class="link-btn" data-clear>Clear</button></div>
       <div class="heat-bar" data-heat-bar hidden>
         <div class="seg" role="group" aria-label="Number stats on the grid"><button type="button" class="on" data-heat="off">Off</button><button type="button" data-heat="hot">Hot</button><button type="button" data-heat="cold">Cold</button><button type="button" data-heat="seen">Last seen</button></div>
         <label class="fine heat-window" data-window-box>History <select data-window class="small-select"></select></label>{% if keno %}<label class="fine heat-source">Draws from <select data-stats-source class="small-select"></select></label>{% endif %}<p class="fine heat-note" data-heat-note></p>
@@ -28,17 +19,11 @@
       </div>
       <div class="pool" data-pool></div>
       <div class="balance" data-balance hidden></div>
-      <details class="stats-panel" data-smart-box hidden><summary>Smart Picks <small class="sum-note">Fill your numbers from the stats you choose.</small></summary><div data-smart></div></details>
-      <details class="stats-panel" data-stats-cards hidden><summary>Number stats <small class="sum-note">How often each number came up, and when.</small></summary><div data-stats-body></div></details>
-      <details class="stats-panel" data-bias-box hidden><summary>Bias Tracker <small class="sum-note">The latest draws side by side with all draws.</small></summary><div data-bias></div></details>
-      <details class="stats-panel" data-test-box hidden><summary>Test Drive <small class="sum-note">See how your numbers would have done in past draws.</small></summary><div data-test></div></details>
+      <details class="stats-panel" data-smart-box hidden><summary>Smart Picks <span class="sum-tag">(Recommended)</span> <small class="sum-note">Not sure which numbers to pick? Let the stats pick them.</small></summary><div data-smart></div></details>
+      <details class="stats-panel" data-stats-cards hidden><summary>Number stats <span class="sum-tag">(Optional, for a deeper look)</span> <small class="sum-note">How often each number came up, and when.</small></summary><div data-stats-body></div></details>
+      <details class="stats-panel" data-bias-box hidden><summary>Bias Tracker <span class="sum-tag">(Optional, for a deeper look)</span> <small class="sum-note">The latest draws side by side with all draws.</small></summary><div data-bias></div></details>
+      <details class="stats-panel" data-test-box hidden><summary>Test Drive <span class="sum-tag">(Optional, for a deeper look)</span> <small class="sum-note">See how your numbers would have done in past draws.</small></summary><div data-test></div></details>
     </div>
-
-    <div class="step" data-key-box hidden><label class="big-label">Key numbers</label><p class="fine">Tap the numbers from your pool that must appear in every line.</p><div class="pool" data-keys></div></div>
-
-    <div class="step" data-guarantee-box hidden><label class="big-label">Guarantee</label>
-      <div data-guarantees></div>
-      <p class="fine">Guarantees are conditional: they only apply when that many {{ 'drawn numbers' if keno else 'winning numbers' }} are among your numbers. The minimum prize is what the guaranteed match pays on its own{{ '' if keno else ', without a special ball' }}. Every table is exhaustively verified, but not necessarily the smallest possible.</p></div>
 
     <div class="step" data-special-box hidden>
       <label class="big-label"><span data-special-name>Special ball</span> (optional)</label>
@@ -66,6 +51,19 @@
       </div>
     </details>
 
-    <button type="button" class="btn btn-big" data-generate>Generate wheel</button>
+    <div class="step">
+      <label class="big-label">3. Choose a wheel and generate</label>
+      <div class="type-cards">
+        <div class="type-card" data-type-card="full"><input type="radio" name="type" value="full" checked aria-label="Full wheel"><b>Full wheel</b><span>{{ 'Every combination of your numbers. If enough of your numbers are drawn, one ticket hits every spot.' if keno else 'Every combination of your numbers. If all drawn main numbers are in your pool, one line matches all of them. For games with a special ball (like the Powerball), the jackpot also requires that ball.' }}</span>
+          <button type="button" class="btn" data-generate-type="full">Generate full wheel</button></div>
+        <div class="type-card" data-type-card="key"><input type="radio" name="type" value="key" aria-label="Key wheel"><b>Key wheel</b><span>Lock 1 or more key numbers into every line, and wheel the rest.</span>
+          <div class="type-opts" data-key-box hidden><b class="opt-label">Key numbers</b><p class="fine">Tap the numbers from your pool that must appear in every line.</p><div class="pool" data-keys></div></div>
+          <button type="button" class="btn" data-generate-type="key">Generate key wheel</button></div>
+        <div class="type-card" data-type-card="abbreviated"><input type="radio" name="type" value="abbreviated" aria-label="Abbreviated wheel"><b>Abbreviated wheel</b><span>Far fewer lines with a proven minimum guarantee, e.g. "match 3 if 4".</span>
+          <div class="type-opts" data-guarantee-box hidden><b class="opt-label">Guarantee</b><div data-guarantees></div>
+          <p class="fine">Guarantees are conditional: they only apply when that many {{ 'drawn numbers' if keno else 'winning numbers' }} are among your numbers. The minimum prize is what the guaranteed match pays on its own{{ '' if keno else ', without a special ball' }}. Every table is exhaustively verified, but not necessarily the smallest possible.</p></div>
+          <button type="button" class="btn" data-generate-type="abbreviated">Generate abbreviated wheel</button></div>
+      </div>
+    </div>
     <div class="in-error" data-err></div>
   </div>

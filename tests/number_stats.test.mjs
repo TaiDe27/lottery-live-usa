@@ -86,12 +86,15 @@ test("Smart Picks: sources first, then random, with reasons; never repeats a num
   let seed = 1;
   const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const rows = S.freq(draws, 1, 10);
-  const picks = S.smartPick({ rows, pairsList: S.pairs(draws, 5), size: 6, quota: { hot: 1, pairs: 2 }, balanceOn: true, past: { odd: 0.5, low: 0.5 }, lo: 1, hi: 10, rng });
+  const picks = S.smartPick({ rows, pairsList: S.pairs(draws, 5), size: 6, quota: { hot: 1, pairs: 2 }, past: { odd: 0.5, low: 0.5 }, lo: 1, hi: 10, rng, draws: 3 });
   const nums = picks.map((p) => p.n);
   assert.equal(new Set(nums).size, 6);
   assert.ok(nums.includes(2) && nums.includes(3)); // the pair
-  assert.ok(picks.find((p) => p.n === 3).reasons.includes("Hot"));
-  assert.equal(picks.filter((p) => p.reasons[0] === "Random").length, 3);
+  const r3 = picks.find((p) => p.n === 3).reasons;
+  assert.match(r3[0], /^Drawn with 2 in 2 draws$/);
+  assert.ok(r3.includes("Drawn 3 times (among the most drawn)"));
+  assert.equal(picks.filter((p) => p.reasons[0].startsWith("Evens out odd/even and low/high")).length, 3);
+  for (const p of picks) assert.ok(p.reasons.length >= 1 && p.reasons.every((x) => /\d|odd|even|low|high/.test(x)));
   for (const p of picks) for (const r of p.reasons) assert.doesNotMatch(r, /due|smart|recommend/i);
 });
 
@@ -107,8 +110,8 @@ test("Pick 2-5: root sum, box ways, position test, line backtest, Smart Picks", 
   assert.deepEqual([bx.straight, bx.boxed, bx.total], [1, 2, 660]); // two 6-way box wins + 777 exact
   let seed = 7;
   const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const picks = S.digitSmartPick({ prow: S.positions(d, 3), per: 3, quota: { hot: 1, seen: 1 }, rng });
+  const picks = S.digitSmartPick({ prow: S.positions(d, 3), per: 3, quota: { hot: 1, seen: 1 }, rng, draws: 3 });
   assert.equal(picks.length, 3);
-  for (const ps of picks) { assert.equal(new Set(ps.map((p) => p.n)).size, 3); assert.ok(ps.every((p) => p.reasons.length)); }
-  assert.ok(picks[0].some((p) => p.reasons.includes("Hot")));
+  for (const ps of picks) { assert.equal(new Set(ps.map((p) => p.n)).size, 3); assert.ok(ps.every((p) => p.reasons.length >= 2)); }
+  assert.ok(picks[0].some((p) => p.reasons.some((x) => x.includes("most drawn"))));
 });

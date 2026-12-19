@@ -88,10 +88,11 @@
     if (res.lines.length > 2000) out.append(Object.assign(document.createElement("p"), { className: "fine", textContent: "Showing the first 2,000 lines. Copy or download to get all of them." }));
   }
 
-  async function generate(root, body, game, specialFirst) {
+  async function generate(root, body, game, specialFirst, button) {
     const out = $("[data-out]", root);
     const err = $("[data-err]", root);
-    const btn = $("[data-generate]", root);
+    const btn = button || $("[data-generate]", root);
+    const label = btn.textContent;
     err.innerHTML = "";
     btn.disabled = true;
     btn.textContent = "Generating…";
@@ -104,7 +105,7 @@
       err.innerHTML = e.status === 402 ? upgradeMessage(e) : e.message;
     } finally {
       btn.disabled = false;
-      btn.textContent = "Generate wheel";
+      btn.textContent = label;
     }
   }
 
@@ -265,7 +266,33 @@
       });
     }
     $("[data-clear]", root).onclick = () => { $$(".pool-n.on", poolGrid).forEach((b) => b.classList.remove("on")); onPool(); };
-    $("[data-generate]", root).addEventListener("click", () => {
+    // Wheel types are cards in the last step: tapping a card selects it (showing its key numbers or
+    // guarantees); each card has its own Generate button, which also selects it.
+    const selectType = (t) => {
+      const r = $(`input[name=type][value="${t}"]`, root);
+      if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event("change")); }
+    };
+    $$("[data-type-card]", root).forEach((c) => c.addEventListener("click", (e) => {
+      if (e.target.closest("button, input, a, select, label")) return;
+      selectType(c.dataset.typeCard);
+    }));
+    $$("[data-generate-type]", root).forEach((b) => b.addEventListener("click", async () => {
+      const t = b.dataset.generateType;
+      const was = type();
+      selectType(t);
+      const err = $("[data-err]", root);
+      if (t === "key" && !selected(keyGrid).length) {
+        err.textContent = selected(poolGrid).length ? "Tap 1 or more key numbers in the Key wheel card, then generate." : "Pick your numbers first, then tap 1 or more of them as key numbers.";
+        return;
+      }
+      if (t === "abbreviated" && (was !== t || !$("input[name=guarantee]:checked", guaranteeBox))) await refreshGuarantees();
+      if (t === "abbreviated" && !$("input[name=guarantee]:checked", guaranteeBox)) {
+        err.textContent = "No abbreviated wheel for this many numbers. Choose a different number of numbers.";
+        return;
+      }
+      runGenerate(b);
+    }));
+    const runGenerate = (button) => {
       const f = {};
       $$("[data-filter]", root).forEach((i) => {
         const v = i.type === "checkbox" ? (i.checked || undefined) : num(i.value);
@@ -277,8 +304,8 @@
         pool: selected(poolGrid), keys: selected(keyGrid), guarantee: chosen ? chosen.value : "",
         specials: game.special ? selected(specialGrid) : [], specialRange: game.special, specialName: game.specialName, specialMode: $("[data-special-mode]", root).value,
         filters: f, history: game.history,
-      }, game, game.id === "2by2");
-    });
+      }, game, game.id === "2by2", button);
+    };
     const start = params.get("game");
     if (start) select.value = start;
     setGame(select.value);
