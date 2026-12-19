@@ -15,26 +15,27 @@
       <div class="step-head"><label class="big-label">2. Digits for each position</label><button type="button" class="link-btn" data-all>Select all</button><button type="button" class="link-btn" data-clear>Clear</button></div>
       <div class="heat-bar" data-heat-bar hidden>
         <div class="seg" role="group" aria-label="Number stats on the grid"><button type="button" class="on" data-heat="off">Off</button><button type="button" data-heat="hot">Hot</button><button type="button" data-heat="cold">Cold</button><button type="button" data-heat="seen">Last seen</button></div>
-        <label class="fine heat-window" data-window-box>History <select data-window class="small-select"></select> <a class="heat-lock" href="{{ url('/pricing/') }}"><em class="tier gold">Gold</em></a></label><p class="fine heat-note" data-heat-note></p>
+        <label class="fine heat-window" data-window-box>History <select data-window class="small-select"></select></label><p class="fine heat-note" data-heat-note></p>
         <p class="fine heat-legend" data-heat-legend hidden></p>
+        <p class="unlock-msg" data-window-msg hidden></p>
       </div>
       <div data-positions></div>
-      <details class="stats-panel" data-smart-box hidden><summary>Smart Picks <em class="tier gold">Gold</em></summary><div data-smart></div></details>
-      <details class="stats-panel" data-stats-cards hidden><summary>Digit stats</summary><div data-stats-body></div></details>
-      <details class="stats-panel" data-bias-box hidden><summary>Bias Tracker <em class="tier gold">Gold</em></summary><div data-bias></div></details>
-      <details class="stats-panel" data-test-box hidden><summary>Test Drive <em class="tier gold">Gold</em></summary><div data-test></div></details>
-      <p class="fine">Free: up to 1,000 straight lines. Box play and filters need a membership. Each line shows its number of box ways — how many different orders of its digits a box bet on it wins with.</p>
+      <details class="stats-panel" data-smart-box hidden><summary>Smart Picks <small class="sum-note">Fill your numbers from the stats you choose.</small></summary><div data-smart></div></details>
+      <details class="stats-panel" data-stats-cards hidden><summary>Digit stats <small class="sum-note">How often each digit came up in each position, and when.</small></summary><div data-stats-body></div></details>
+      <details class="stats-panel" data-bias-box hidden><summary>Bias Tracker <small class="sum-note">The latest draws side by side with all draws.</small></summary><div data-bias></div></details>
+      <details class="stats-panel" data-test-box hidden><summary>Test Drive <small class="sum-note">See how your numbers would have done in past draws.</small></summary><div data-test></div></details>
+      <p class="fine">Each line shows its number of box ways — how many different orders of its digits a box bet on it wins with.</p>
     </div>
     <details class="step filters" open>
       <summary class="big-label">3. Play type &amp; filters (optional)</summary>
       <div class="filter-grid">
-        <div class="filter-group"><h4>Basic <em class="tier gold">Gold</em></h4>
+        <div class="filter-group"><h4>Basic</h4>
           <label><input type="checkbox" data-filter="box"> Box play (any order — duplicates in other orders removed)</label>
           <label>Sum <input type="number" data-filter="sumMin" placeholder="min"> – <input type="number" data-filter="sumMax" placeholder="max"></label>
           <label>Odd digits <input type="number" data-filter="oddMin" placeholder="min"> – <input type="number" data-filter="oddMax" placeholder="max"></label>
           <label>High digits (5–9) <input type="number" data-filter="highMin" placeholder="min"> – <input type="number" data-filter="highMax" placeholder="max"></label>
         </div>
-        <div class="filter-group"><h4>Advanced <em class="tier platinum">Platinum</em></h4>
+        <div class="filter-group"><h4>Advanced</h4>
           <div class="check-list" data-patterns></div>
           <label>Spread (high − low) <input type="number" data-filter="spreadMin" placeholder="min"> – <input type="number" data-filter="spreadMax" placeholder="max"></label>
           <div class="check-list roots"><span>Root sum:</span>{% for r in range(10) %}<label><input type="checkbox" value="{{ r }}" data-root> {{ r }}</label>{% endfor %}</div>

@@ -351,3 +351,9 @@ select{border-radius:999px;padding-right:30px}
 .wheel-backtest h4{margin:0 0 6px}
 @media(max-width:520px){.heat-window{display:block;margin:8px 0 0}}
 .sp-row{display:flex;align-items:flex-start;gap:12px;margin-top:10px;flex-wrap:wrap}.sp-row .pos-label{padding-top:8px}.sp-row .sp-result{margin-top:0}
+/* Members' features shown as a short description + button; the plan appears only after the tap */
+.sum-note{display:block;font-size:13px;font-weight:500;color:var(--muted);margin:2px 0 0 18px}
+.stat-card.teaser p{font-size:14px;line-height:1.5}
+.stat-card.teaser .btn{margin-top:4px;padding:8px 16px;font-size:14px}
+.unlock-msg{margin:8px 0 0;font-size:13.5px;color:var(--ink);background:rgba(255,214,102,.25);border-radius:10px;padding:6px 10px}
+.unlock-msg a{font-weight:700}

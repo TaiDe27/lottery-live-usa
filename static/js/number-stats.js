@@ -298,12 +298,43 @@
   const $q = (box, sel) => box.querySelector(sel);
   const tierName = (t) => (t === "platinum" ? "Platinum" : "Gold");
   const pricingUrl = () => (root.LLU && root.LLU.pricing) || "/pricing/";
-  const badge = (t) => `<em class="tier ${t}">${tierName(t)}</em>`;
-  const ball = (n, attrs, on) => `<button type="button" class="pool-n mini${on ? " on" : ""}" ${attrs}>${n}</button>`;
+    const ball = (n, attrs, on) => `<button type="button" class="pool-n mini${on ? " on" : ""}" ${attrs}>${n}</button>`;
   const allowed = (tier, need) => TIER_RANK[tier] >= TIER_RANK[need || "free"];
-  const locked = (title, need) => `<a class="stat-card locked" href="${pricingUrl()}"><h4>${title} ${badge(need)}</h4><p class="fine">🔒 Included with ${tierName(need)}. Tap to see plans.</p></a>`;
+  // What each members' feature does: shown in place of the feature, with a button; the plan is named only
+  // after that button is tapped (no plan badges on the pickers).
+  const ABOUT = {
+    "Sum of the numbers drawn": ["Adds up the numbers in each past draw, then shows the lowest and highest totals and the most common ranges.", "Show sums"],
+    "Sum of the digits drawn": ["Adds up the digits in each past draw, then shows the lowest and highest totals and the most common ranges.", "Show sums"],
+    "Numbers drawn together": ["Lists pairs of numbers that came up in the same draw more than once. Tap a pair to add both numbers to your picks.", "Show pairs"],
+    "Odd / even splits": ["Shows how many odd and even numbers each past draw had, and which splits came up most often.", "Show splits"],
+    "Low / high splits": ["Shows how many low and high numbers each past draw had, and which splits came up most often.", "Show splits"],
+    "Last digits": ["Shows how often the numbers drawn ended in 0, 1, 2 and so on up to 9.", "Show last digits"],
+    "Consecutive numbers": ["Shows how often a draw had two numbers in a row, such as 12 and 13, and which ones came up most.", "Show consecutive numbers"],
+    "Drawn with your numbers": ["Pick some numbers, and this shows which other numbers came up in the same draws most often. Tap one to add it.", "Show companions"],
+    "Special ball": ["The most drawn and the longest-since-drawn special balls. Tap one to add it to your special-ball picks.", "Show special-ball stats"],
+    "Smart Picks": ["Choose how many numbers to take from the most drawn, longest since drawn, often drawn together and least drawn lists, and Smart Picks fills your numbers for you. Each number shows why it was picked. It saves reading every chart yourself.", "Try Smart Picks"],
+    "Smart Picks digits": ["Choose how many digits per position to take from the most drawn, longest since drawn and least drawn lists, and Smart Picks fills every position for you. Each digit shows why it was picked. It saves reading every chart yourself.", "Try Smart Picks"],
+    "Bias Tracker": ["Puts the latest 10 draws side by side with all the draws we have, in eight short charts: odd/even, low/high, sums, number groups, hot and cold, skips, last digits and how often each number appears.", "Open Bias Tracker"],
+    "Bias Tracker digits": ["Puts the latest 10 draws side by side with all the draws we have, in eight short charts: odd/even, high digits, sums, repeated digits, hot and cold, skips, root sums and how often each digit appears.", "Open Bias Tracker"],
+    "Test Drive": ["Checks your numbers against past draws: how many of the numbers drawn were among yours each time. After you generate a wheel, it also tests every line and adds up what it would have cost and won.", "Test my numbers"],
+    "Test Drive digits": ["Checks your digits against past draws, position by position. After you generate a wheel, it also tests every line, straight or box, and adds up what it would have cost and won.", "Test my digits"],
+    "Line test": ["See what these lines would have cost and won over the past draws, prize by prize.", "Test these lines"],
+    "History": ["", ""],
+  };
+  const planMsg = (need, what) => `${what} is included with ${tierName(need)} membership. <a href="${pricingUrl()}">See plans →</a>`;
+  const locked = (title, need, key) => {
+    const [text, btn] = ABOUT[key || title] || ABOUT[title.split(":")[0]] || ["", "Show"];
+    return `<div class="stat-card teaser"><h4>${title}</h4>${text ? `<p>${text}</p>` : ""}<button type="button" class="btn btn-light" data-unlock="${need}" data-what="${esc(title)}">${btn}</button><p class="unlock-msg" hidden></p></div>`;
+  };
   const card = (title, body, need, tier) => (allowed(tier, need)
-    ? `<div class="stat-card"><h4>${title}${need ? " " + badge(need) : ""}</h4>${body}</div>` : locked(title, need));
+    ? `<div class="stat-card"><h4>${title}</h4>${body}</div>` : locked(title, need));
+  // Tapping a teaser's button names the plan it needs.
+  if (typeof document !== "undefined") document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-unlock]");
+    if (!b) return;
+    const msg = b.parentElement.querySelector(".unlock-msg");
+    if (msg) { msg.innerHTML = planMsg(b.dataset.unlock, b.dataset.what); msg.hidden = false; }
+  });
   const list = (rows, attr, label) => `<div class="stat-balls">${rows.map((r) => `<span class="stat-ball">${ball(r.n, `${attr}="${r.n}"`)}<small>${label(r)}</small></span>`).join("")}</div>`;
   const pairList = (ps, empty) => (ps.length
     ? `<div class="stat-pairs">${ps.map((p) => `<span class="stat-ball">${ball(p.a, `data-add="${p.a}"`)}${ball(p.b, `data-add="${p.b}"`)}<small>${plural(p.count, "time")}</small></span>`).join("")}</div>`
@@ -311,7 +342,7 @@
   const bars = (items) => `<div class="hbars">${items.map((x) => `<div class="hbar"><span class="hbar-k">${x.label}</span><span class="hbar-t"><i style="width:${pct(Math.min(1, x.share))}"></i>${x.cmp !== undefined ? `<b style="left:${pct(Math.min(1, x.cmp))}"></b>` : ""}</span><span class="hbar-v">${x.text}</span></div>`).join("")}</div>`;
   const csvButton = (tier) => (allowed(tier, "platinum")
     ? `<button type="button" class="btn btn-light" data-csv>Download stats (CSV)</button>`
-    : `<a class="btn btn-light" href="${pricingUrl()}">🔒 Download stats (CSV) ${badge("platinum")}</a>`);
+    : `<button type="button" class="btn btn-light" data-unlock="platinum" data-what="Downloading stats">Download stats (CSV)</button><p class="unlock-msg" hidden></p>`);
 
   function paint(grid, rows, mode) {
     const by = {};
@@ -345,9 +376,19 @@
     const opts = [20, 50, 100].filter((n) => n < total);
     sel.innerHTML = opts.map((n) => `<option value="${n}">Last ${n} draws</option>`).join("") + `<option value="0">All ${plural(total, "draw")}</option>`;
     sel.value = allowed(tier, "gold") && opts.includes(current) ? String(current) : "0";
-    sel.disabled = !allowed(tier, "gold");
-    const lock = sel.closest("[data-window-box]");
-    if (lock) lock.classList.toggle("is-locked", !allowed(tier, "gold"));
+    sel.disabled = false;
+  }
+  // A window other than "all draws" is a Gold feature: others see the plan note and stay on all draws.
+  function windowChange(el, isGold, apply) {
+    const w = Number(el.windowSel.value) || 0;
+    const msg = document.querySelector("[data-window-msg]");
+    if (w && !isGold) {
+      el.windowSel.value = "0";
+      if (msg) { msg.innerHTML = planMsg("gold", "Choosing a history window"); msg.hidden = false; }
+      return;
+    }
+    if (msg) msg.hidden = true;
+    apply(w);
   }
   const cut = (stats, n) => (n ? { main: stats.main.slice(0, n), special: (stats.special || []).slice(0, n), through: stats.through } : stats);
 
@@ -404,7 +445,8 @@
       ];
       if (!gold()) {
         ["Sum of the numbers drawn", "Numbers drawn together", "Odd / even splits", "Low / high splits", "Last digits", "Consecutive numbers", "Drawn with your numbers"]
-          .concat(srows.length ? [`${game.specialName || "Special ball"} stats`] : []).forEach((t) => out.push(locked(t, "gold")));
+          .forEach((t) => out.push(locked(t, "gold")));
+        if (srows.length) out.push(locked(`${game.specialName || "Special ball"} stats`, "gold", "Special ball"));
         return out.join("");
       }
       const sums = sumRanges(stats.main, game.lo, game.hi, k);
@@ -585,7 +627,7 @@
       sourceId = el.source.value;
       el.source.addEventListener("change", () => { sourceId = el.source.value; if (game) set(game); });
     }
-    if (el.windowSel) el.windowSel.addEventListener("change", () => { win = Number(el.windowSel.value) || 0; if (all) recompute(); });
+    if (el.windowSel) el.windowSel.addEventListener("change", () => windowChange(el, gold(), (w) => { win = w; if (all) recompute(); }));
     return {
       set,
       setTier(t) { tier = t || "free"; if (game) set(game); },
@@ -601,7 +643,7 @@
       // After a wheel is generated: test its lines on the same draws (Gold).
       lines(res, box) {
         if (!box || !stats) return;
-        if (!gold()) { box.innerHTML = `<div class="stat-cards">${locked("Test these lines on past draws", "gold")}</div>`; return; }
+        if (!gold()) { box.innerHTML = `<div class="stat-cards">${locked("Test these lines on past draws", "gold", "Line test")}</div>`; return; }
         const n = stats.main.length;
         if (game.kind === "keno" || !game.prizes || !Object.keys(game.prizes).length) {
           box.innerHTML = `<p class="fine">We don't have this game's prize amounts, so its lines can't be tested for prizes.</p>`;
@@ -659,7 +701,7 @@
 
     // Bias Tracker: the latest draws next to the whole window.
     const biasHtml = () => {
-      if (!gold()) return `<div class="stat-cards">${locked("Bias Tracker", "gold")}</div>`;
+      if (!gold()) return `<div class="stat-cards">${locked("Bias Tracker", "gold", "Bias Tracker digits")}</div>`;
       const n = stats.main.length, k = game.digits;
       const r = Math.min(RECENT, Math.max(1, Math.floor(n / 2)));
       const recent = stats.main.slice(0, r);
@@ -706,7 +748,7 @@
     };
 
     const smartHtml = () => {
-      if (!gold()) return `<div class="stat-cards">${locked("Smart Picks", "gold")}</div>`;
+      if (!gold()) return `<div class="stat-cards">${locked("Smart Picks", "gold", "Smart Picks digits")}</div>`;
       const q = (name, label, val) => `<label class="sp-q">${label} <input type="number" min="0" max="10" value="${val}" data-q="${name}"></label>`;
       return `<p class="fine">Smart Picks fills the digits for each position from the stats you choose, so you don't have to read every chart yourself.</p>
         <div class="sp-form">
@@ -731,7 +773,7 @@
 
     const testHtml = () => (gold()
       ? `<p class="fine">See how your digits would have done in the draws above.</p><button type="button" class="btn btn-light" data-test-pool>Test my digits</button><div data-test-out></div>`
-      : `<div class="stat-cards">${locked("Test Drive", "gold")}</div>`);
+      : `<div class="stat-cards">${locked("Test Drive", "gold", "Test Drive digits")}</div>`);
     const runPoolTest = () => {
       const out = $q(el.test, "[data-test-out]");
       const s = sel();
@@ -775,13 +817,13 @@
       if (el.windowSel) windowSelect(el.windowSel, all.main.length, tier, win);
       render();
     }
-    if (el.windowSel) el.windowSel.addEventListener("change", () => { win = Number(el.windowSel.value) || 0; if (all) render(); });
+    if (el.windowSel) el.windowSel.addEventListener("change", () => windowChange(el, gold(), (w) => { win = w; if (all) render(); }));
     return {
       set, update: repaint, setTier(t) { tier = t || "free"; if (game) set(game); },
       // After a wheel is generated: test its lines on the same draws (Gold).
       lines(res, box) {
         if (!box || !stats) return;
-        if (!gold()) { box.innerHTML = `<div class="stat-cards">${locked("Test these lines on past draws", "gold")}</div>`; return; }
+        if (!gold()) { box.innerHTML = `<div class="stat-cards">${locked("Test these lines on past draws", "gold", "Line test")}</div>`; return; }
         const n = stats.main.length, isBox = !!(res.request && res.request.filters && res.request.filters.box);
         const prizes = game.prizes || {};
         const r = digitLineTest(res.lines, stats.main, prizes, isBox);
