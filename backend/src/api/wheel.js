@@ -8,6 +8,8 @@ const TIERS = { free: 0, gold: 1, platinum: 2 };
 const FREE_MAX_LINES = 1000;
 const PAID_MAX_LINES = 5000;
 const MAX_ENUMERATE = 300000;
+const POOL_GOLD_MAX = 20; // Gold (and free) pools: up to 20 numbers
+const POOL_PLATINUM_MAX = 56; // Platinum: up to 56, or the whole number field
 
 let wheelTables = null;
 const tables = () => (wheelTables ||= require("./wheels-data.json"));
@@ -118,6 +120,10 @@ function lottoWheel(req, tier, keno = false) {
   // Abbreviated tables go up to a game's whole number field; full and key wheels stay at 40.
   const maxPool = type === "abbreviated" ? 80 : 40;
   if (pool.length > maxPool) throw new WheelError(400, "bad_pool", `Choose at most ${maxPool} numbers.`);
+  // Pool size by tier: over 20 numbers needs Platinum; Platinum goes to 56, or to the game's whole field.
+  if (pool.length > POOL_PLATINUM_MAX && pool.length !== hi - lo + 1)
+    throw new WheelError(400, "bad_pool", `Choose at most ${POOL_PLATINUM_MAX} numbers, or all ${hi - lo + 1}.`);
+  if (pool.length > POOL_GOLD_MAX) need(tier, "platinum", `pools over ${POOL_GOLD_MAX} numbers`);
   const filters = req.filters || {};
   const goldUsed = usedFilters(filters, LOTTO_GOLD_FILTERS);
   const platUsed = usedFilters(filters, LOTTO_PLATINUM_FILTERS);

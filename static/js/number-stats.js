@@ -1,10 +1,17 @@
-/* Lottery Live USA — number stats on the wheel pages, from the stored draws (newest first):
- * hot / cold / draws-since-last-seen on the number grid, the pool's balance next to past draws, and
- * stats cards whose balls add themselves to the pool. Historical figures only, stated as facts. */
+/* Lottery Live USA — number stats on the wheel pages, from the stored draws (newest first).
+ * Free: hot / cold / last-seen marks on the grid, the pool's balance, and the most / least / longest-since cards.
+ * Gold: history window, the other stats cards, Bias Tracker, Smart Picks and the backtest.
+ * Platinum: stats export (CSV).
+ * Historical figures only, stated as facts. Locks here are page-side (the draw data is public anyway);
+ * wheels themselves are checked by the API. */
 (function (root) {
   "use strict";
   const MIN_DRAWS = 30; // below this, the figures are labelled a rough guide
   const SHARE = 0.25; // at most a quarter of the grid is marked hot (or cold); ties are never split
+  const RECENT = 10; // Bias Tracker: the latest draws compared with the whole window
+  const TIER_RANK = { free: 0, gold: 1, platinum: 2 };
+
+  // MARK: - Pure calculations (tested in tests/number_stats.test.mjs)
 
   // [{n, count, ago}] for lo..hi; ago = draws since last drawn (0 = latest draw), null if not in these draws.
   function freq(draws, lo, hi) {
@@ -16,7 +23,9 @@
   }
   const byHot = (a, b) => b.count - a.count || a.n - b.n;
   const byCold = (a, b) => a.count - b.count || a.n - b.n;
-  const byAgo = (a, b) => (b.ago === null ? 1e9 : b.ago) - (a.ago === null ? 1e9 : a.ago) || a.n - b.n;
+  const agoKey = (r) => (r.ago === null ? 1e9 : r.ago);
+  const byAgo = (a, b) => agoKey(b) - agoKey(a) || a.n - b.n;
+
   // Count at or above which a number is "hot", at or below which it's "cold": the most extreme counts,
   // as many as fit in a quarter of the grid without splitting a tie (at least the single most extreme count).
   function thresholds(rows) {
@@ -35,20 +44,17 @@
   }
 
   const lowMax = (lo, hi) => lo + Math.floor((hi - lo + 1) / 2) - 1;
-  // Odd and low counts of a set of numbers.
   function balance(nums, lo, hi) {
     const lm = lowMax(lo, hi);
     const odd = nums.filter((n) => n % 2).length;
     const low = nums.filter((n) => n <= lm).length;
     return { odd, even: nums.length - odd, low, high: nums.length - low, lowMax: lm };
   }
-  // Share of all drawn numbers that were odd / low, over every draw.
   function pastShares(draws, lo, hi) {
     const all = draws.flat();
     const b = balance(all, lo, hi);
     return { odd: all.length ? b.odd / all.length : 0, low: all.length ? b.low / all.length : 0 };
   }
-  // Ten-number bands over lo..hi: [{from, to}].
   function bands(lo, hi) {
     const out = [];
     for (let f = lo; f <= hi; f = Math.floor(f / 10) * 10 + 10) out.push({ from: f, to: Math.min(hi, Math.floor(f / 10) * 10 + 9) });
@@ -56,9 +62,8 @@
   }
   const bandShares = (nums, bs) => bs.map((b) => (nums.length ? nums.filter((n) => n >= b.from && n <= b.to).length / nums.length : 0));
 
-  // Past draws grouped by the sum of their numbers into equal ranges, most common first.
   function sumRanges(draws, lo, hi, k) {
-    if (!draws.length) return { ranges: [], min: 0, max: 0 };
+    if (!draws.length) return { ranges: [], min: 0, max: 0, avg: 0 };
     const sums = draws.map((d) => d.reduce((a, b) => a + b, 0));
     const span = k * (hi - lo);
     const width = Math.max(1, span <= 40 ? 3 : Math.round(span / 12 / 5) * 5 || 5);
@@ -66,10 +71,9 @@
     sums.forEach((s) => { const f = Math.floor(s / width) * width; counts[f] = (counts[f] || 0) + 1; });
     const ranges = Object.entries(counts).map(([f, c]) => ({ from: Number(f), to: Number(f) + width - 1, count: c }))
       .sort((a, b) => b.count - a.count || a.from - b.from);
-    return { ranges, min: Math.min(...sums), max: Math.max(...sums) };
+    return { ranges, min: Math.min(...sums), max: Math.max(...sums), avg: sums.reduce((a, b) => a + b, 0) / sums.length };
   }
 
-  // Pairs of numbers drawn together most often: [{a, b, count}], only pairs seen at least twice.
   function pairs(draws, top) {
     const c = {};
     draws.forEach((d) => {
@@ -80,11 +84,137 @@
       .map(([key, count]) => ({ a: Math.floor(key / 100), b: key % 100, count }));
   }
 
-  // Digit games: freq rows per position (digits 0-9).
+  // How many draws had each split: [{a, b, count}] where a = numbers passing `test`, b = the rest; most common first.
+  function splits(draws, test) {
+    const c = {};
+    draws.forEach((d) => { const a = d.filter(test).length; c[a] = (c[a] || 0) + 1; });
+    return Object.entries(c).map(([a, count]) => ({ a: Number(a), b: (draws[0] || []).length - Number(a), count }))
+      .sort((x, y) => y.count - x.count || x.a - y.a);
+  }
+  // Drawn numbers ending in each digit 0-9.
+  function lastDigits(draws) {
+    const all = draws.flat();
+    return Array.from({ length: 10 }, (_, d) => {
+      const count = all.filter((n) => n % 10 === d).length;
+      return { d, count, share: all.length ? count / all.length : 0 };
+    });
+  }
+  // Draws with at least one pair of consecutive numbers, and the consecutive pairs seen most.
+  function adjacent(draws, top) {
+    const c = {};
+    let withRun = 0;
+    draws.forEach((d) => {
+      const s = new Set(d);
+      let any = false;
+      [...s].forEach((n) => { if (s.has(n + 1)) { any = true; c[n] = (c[n] || 0) + 1; } });
+      if (any) withRun++;
+    });
+    const list = Object.entries(c).sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, top).map(([n, count]) => ({ a: Number(n), b: Number(n) + 1, count }));
+    return { withRun, pairs: list };
+  }
+  // Numbers drawn in the same draw as any of `nums` most often (excluding nums themselves).
+  function companions(draws, nums, top) {
+    const want = new Set(nums), c = {};
+    draws.forEach((d) => {
+      const hits = d.filter((n) => want.has(n)).length;
+      if (!hits) return;
+      d.forEach((n) => { if (!want.has(n)) c[n] = (c[n] || 0) + hits; });
+    });
+    return Object.entries(c).sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, top).map(([n, count]) => ({ n: Number(n), count }));
+  }
+  // Skips: for each number in the latest `recent` draws, how many draws had passed since it was drawn before
+  // ("none" if not earlier in the window). Returns a count per skip value.
+  function skips(draws, recent) {
+    const out = {};
+    for (let i = 0; i < Math.min(recent, draws.length); i++) {
+      draws[i].forEach((n) => {
+        let j = i + 1;
+        while (j < draws.length && !draws[j].includes(n)) j++;
+        const key = j < draws.length ? String(j - i - 1) : "none";
+        out[key] = (out[key] || 0) + 1;
+      });
+    }
+    return out;
+  }
   const positions = (draws, digits) => Array.from({ length: digits }, (_, p) => freq(draws.map((d) => [d[p]]), 0, 9));
 
+  // Backtest a pool: how many draws had m of the drawn numbers among the pool.
+  function poolTest(draws, pool) {
+    const want = new Set(pool), out = {};
+    draws.forEach((d) => { const m = d.filter((n) => want.has(n)).length; out[m] = (out[m] || 0) + 1; });
+    return out;
+  }
+  // Backtest wheel lines [{m, s}] on draws (main, special); prizes {"4+1": 50000, "3": 7, "5+1": "Jackpot", "x": null}.
+  // A line wins its special tier only when it carries a special ball that was drawn.
+  function lineTest(lines, main, special, prizes, hasSpecial) {
+    const tiers = {};
+    let total = 0, jackpots = 0, unknown = 0;
+    main.forEach((d, i) => {
+      const dm = new Set(d), ds = new Set(special[i] || []);
+      lines.forEach((l) => {
+        const t = l.m.filter((n) => dm.has(n)).length;
+        const sm = l.s && l.s.some((n) => ds.has(n)) ? 1 : 0;
+        let key = null;
+        if (hasSpecial) {
+          if (`${t}+${sm}` in prizes) key = `${t}+${sm}`;
+          else if (!sm && String(t) in prizes) key = String(t);
+        } else if (String(t) in prizes) key = String(t);
+        if (!key) return;
+        const p = prizes[key];
+        tiers[key] = (tiers[key] || 0) + 1;
+        if (p === "Jackpot") jackpots++;
+        else if (typeof p === "number") total += p;
+        else unknown++;
+      });
+    });
+    return { tiers, total, jackpots, unknown };
+  }
+
+  // Smart Picks: fill a pool of `size` from the chosen sources (how many from each), then the rest at random;
+  // with balance on, the random part leans toward the past draws' odd and low shares. rng() in [0, 1).
+  function smartPick(o) {
+    const { rows, pairsList, size, quota, balanceOn, past, lo, hi } = o;
+    const rng = o.rng || Math.random;
+    const t = thresholds(rows);
+    const seenCut = [...rows].sort(byAgo)[Math.max(0, Math.ceil(rows.length * SHARE) - 1)];
+    const reasons = {};
+    const tag = (n, r) => (reasons[n] = reasons[n] || new Set()).add(r);
+    rows.forEach((r) => {
+      if (r.count >= t.hot) tag(r.n, "Hot");
+      if (r.count <= t.cold) tag(r.n, "Cold");
+      if (seenCut && agoKey(r) >= agoKey(seenCut)) tag(r.n, "Long since drawn");
+    });
+    pairsList.forEach((p) => { tag(p.a, "Drawn together"); tag(p.b, "Drawn together"); });
+    const chosen = [];
+    const take = (list, k) => { for (const n of list) { if (k <= 0 || chosen.length >= size) break; if (!chosen.includes(n)) { chosen.push(n); k--; } } };
+    const ranked = (key) => rows.map((r) => ({ n: r.n, k: key(r), x: rng() })).sort((a, b) => a.k - b.k || a.x - b.x).map((e) => e.n);
+    take(pairsList.flatMap((p) => [p.a, p.b]), quota.pairs || 0);
+    take(ranked((r) => -r.count), quota.hot || 0);
+    take(ranked((r) => -agoKey(r)), quota.seen || 0);
+    take(ranked((r) => r.count), quota.cold || 0);
+    const random = new Set();
+    const lm = lowMax(lo, hi);
+    while (chosen.length < size) {
+      const left = rows.map((r) => r.n).filter((n) => !chosen.includes(n));
+      if (!left.length) break;
+      let n;
+      if (balanceOn) {
+        const len = chosen.length + 1;
+        const odd0 = chosen.filter((y) => y % 2).length, low0 = chosen.filter((y) => y <= lm).length;
+        const scored = left.map((x) => ({ x, s: Math.abs((odd0 + (x % 2)) / len - past.odd) + Math.abs((low0 + (x <= lm ? 1 : 0)) / len - past.low) + rng() * 0.05 }));
+        n = scored.reduce((best, e) => (e.s < best.s ? e : best)).x;
+      } else n = left[Math.floor(rng() * left.length)];
+      chosen.push(n);
+      random.add(n);
+    }
+    return chosen.sort((a, b) => a - b).map((n) => ({ n, reasons: random.has(n) ? ["Random"] : [...(reasons[n] || [])] }));
+  }
+
+  // MARK: - Text
+
   const pct = (x) => Math.round(x * 100) + "%";
-  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const plural = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
+  const money = (x) => "$" + Math.round(x).toLocaleString("en-US");
   const basis = (stats, source) => {
     const n = stats.main.length;
     return `Based on the last ${plural(n, `${source ? source + " " : ""}draw`)}, through ${stats.through}.` +
@@ -95,8 +225,29 @@
     cold: (n) => `Number under each ball: times drawn in the last ${plural(n, "draw")}. Blue dot: among the least drawn.`,
     seen: (n) => `Number under each ball: draws since it last came up (0 = the latest draw, – = not in the last ${plural(n, "draw")}).`,
   };
+  const agoText = (r, n) => (r.ago === null ? `not in ${n}` : r.ago === 0 ? "latest" : `${r.ago} ago`);
 
-  // Put the hot / cold / last-seen marks on a grid of .pool-n buttons.
+  // MARK: - UI helpers
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const $q = (box, sel) => box.querySelector(sel);
+  const tierName = (t) => (t === "platinum" ? "Platinum" : "Gold");
+  const pricingUrl = () => (root.LLU && root.LLU.pricing) || "/pricing/";
+  const badge = (t) => `<em class="tier ${t}">${tierName(t)}</em>`;
+  const ball = (n, attrs, on) => `<button type="button" class="pool-n mini${on ? " on" : ""}" ${attrs}>${n}</button>`;
+  const allowed = (tier, need) => TIER_RANK[tier] >= TIER_RANK[need || "free"];
+  const locked = (title, need) => `<a class="stat-card locked" href="${pricingUrl()}"><h4>${title} ${badge(need)}</h4><p class="fine">🔒 Included with ${tierName(need)}. Tap to see plans.</p></a>`;
+  const card = (title, body, need, tier) => (allowed(tier, need)
+    ? `<div class="stat-card"><h4>${title}${need ? " " + badge(need) : ""}</h4>${body}</div>` : locked(title, need));
+  const list = (rows, attr, label) => `<div class="stat-balls">${rows.map((r) => `<span class="stat-ball">${ball(r.n, `${attr}="${r.n}"`)}<small>${label(r)}</small></span>`).join("")}</div>`;
+  const pairList = (ps, empty) => (ps.length
+    ? `<div class="stat-pairs">${ps.map((p) => `<span class="stat-ball">${ball(p.a, `data-add="${p.a}"`)}${ball(p.b, `data-add="${p.b}"`)}<small>${plural(p.count, "time")}</small></span>`).join("")}</div>`
+    : `<p class="fine">${empty}</p>`);
+  const bars = (items) => `<div class="hbars">${items.map((x) => `<div class="hbar"><span class="hbar-k">${x.label}</span><span class="hbar-t"><i style="width:${pct(Math.min(1, x.share))}"></i>${x.cmp !== undefined ? `<b style="left:${pct(Math.min(1, x.cmp))}"></b>` : ""}</span><span class="hbar-v">${x.text}</span></div>`).join("")}</div>`;
+  const csvButton = (tier) => (allowed(tier, "platinum")
+    ? `<button type="button" class="btn btn-light" data-csv>Download stats (CSV)</button>`
+    : `<a class="btn btn-light" href="${pricingUrl()}">🔒 Download stats (CSV) ${badge("platinum")}</a>`);
+
   function paint(grid, rows, mode) {
     const by = {};
     rows.forEach((r) => (by[r.n] = r));
@@ -117,12 +268,6 @@
     });
   }
 
-  const ball = (n, attrs, extra) => `<button type="button" class="pool-n mini" ${attrs}>${n}</button>${extra || ""}`;
-  const card = (title, body) => `<div class="stat-card"><h4>${title}</h4>${body}</div>`;
-  const list = (rows, attr, label) => `<div class="stat-balls">${rows.map((r) => `<span class="stat-ball">${ball(r.n, `${attr}="${r.n}"`)}<small>${label(r)}</small></span>`).join("")}</div>`;
-  const agoText = (r, n) => (r.ago === null ? `not in ${n}` : r.ago === 0 ? "latest" : `${r.ago} ago`);
-
-  // Mode switch shared by both pages.
   function modeSwitch(bar, onMode) {
     bar.querySelectorAll("[data-heat]").forEach((b) => b.addEventListener("click", () => {
       bar.querySelectorAll("[data-heat]").forEach((x) => x.classList.toggle("on", x === b));
@@ -130,18 +275,37 @@
     }));
   }
 
+  // History window: Gold picks the last 20 / 50 / 100 draws (only sizes below what's stored); everyone else sees every draw.
+  function windowSelect(sel, total, tier, current) {
+    const opts = [20, 50, 100].filter((n) => n < total);
+    sel.innerHTML = opts.map((n) => `<option value="${n}">Last ${n} draws</option>`).join("") + `<option value="0">All ${plural(total, "draw")}</option>`;
+    sel.value = allowed(tier, "gold") && opts.includes(current) ? String(current) : "0";
+    sel.disabled = !allowed(tier, "gold");
+    const lock = sel.closest("[data-window-box]");
+    if (lock) lock.classList.toggle("is-locked", !allowed(tier, "gold"));
+  }
+  const cut = (stats, n) => (n ? { main: stats.main.slice(0, n), special: (stats.special || []).slice(0, n), through: stats.through } : stats);
+
+  function csvDownload(name, rows) {
+    const a = document.createElement("a");
+    a.download = name;
+    a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(rows.map((r) => r.join(",")).join("\n"));
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+
   /**
    * Lotto and Keno: stats for one pool grid (plus the special-ball grid).
-   * el: {bar, note, legend, balance, cards, body, source?}; opts: {poolGrid, specialGrid, onChange, sources?}
+   * el: {bar, note, legend, balance, cards, body, bias, biasBox, smart, smartBox, test, testBox, source?, windowSel?}
+   * opts: {poolGrid, specialGrid, onChange, sources?}
    */
   function poolStats(el, opts) {
-    let mode = "off", stats = null, game = null, rows = [], srows = [], sourceName = "";
+    let mode = "off", all = null, stats = null, game = null, rows = [], srows = [], sourceName = "", tier = "free", win = 0, sourceId = "";
     const selectedNums = () => [...opts.poolGrid.querySelectorAll(".pool-n.on")].map((b) => Number(b.dataset.n));
-    const toggleIn = (grid, n) => {
-      const b = grid && grid.querySelector(`.pool-n[data-n="${n}"]`);
-      if (b) b.classList.add("on");
-      return b;
-    };
+    const addTo = (grid, n) => { const b = grid && grid.querySelector(`.pool-n[data-n="${n}"]`); if (b) b.classList.add("on"); };
+    const gold = () => allowed(tier, "gold");
+    const perDraw = () => (stats.main[0] || []).length;
 
     const renderBalance = () => {
       const nums = selectedNums();
@@ -165,41 +329,161 @@
         <p class="fine">The line on each bar marks past draws, for comparison.</p>`;
     };
 
-    const renderCards = () => {
-      const n = stats.main.length;
-      const sums = sumRanges(stats.main, game.lo, game.hi, game.kind === "keno" ? stats.main[0].length : game.k);
-      const pr = pairs(stats.main, 6);
-      const cards = [
-        card("Most drawn", list([...rows].sort(byHot).slice(0, 8), "data-add", (r) => plural(r.count, "time"))),
-        card("Least drawn", list([...rows].sort(byCold).slice(0, 8), "data-add", (r) => plural(r.count, "time"))),
-        card("Longest since drawn", list([...rows].sort(byAgo).slice(0, 8), "data-add", (r) => agoText(r, n))),
-        card("Sum of the numbers drawn", `<p>Past draws added up to between <b>${sums.min}</b> and <b>${sums.max}</b>. Most common ranges:</p>
-          <ul class="stat-ul">${sums.ranges.slice(0, 3).map((r) => `<li>${r.from}–${r.to}: ${plural(r.count, "draw")}</li>`).join("")}</ul>`),
-        card("Numbers drawn together", pr.length
-          ? `<div class="stat-pairs">${pr.map((p) => `<span class="stat-ball">${ball(p.a, `data-add="${p.a}"`)}${ball(p.b, `data-add="${p.b}"`)}<small>${plural(p.count, "time")}</small></span>`).join("")}</div>`
-          : `<p class="fine">No pair has come up together more than once yet.</p>`),
+    const cardsHtml = () => {
+      const n = stats.main.length, k = perDraw();
+      const lm = lowMax(game.lo, game.hi);
+      const out = [
+        card("Most drawn", list([...rows].sort(byHot).slice(0, 8), "data-add", (r) => plural(r.count, "time")), null, tier),
+        card("Least drawn", list([...rows].sort(byCold).slice(0, 8), "data-add", (r) => plural(r.count, "time")), null, tier),
+        card("Longest since drawn", list([...rows].sort(byAgo).slice(0, 8), "data-add", (r) => agoText(r, n)), null, tier),
       ];
+      if (!gold()) {
+        ["Sum of the numbers drawn", "Numbers drawn together", "Odd / even splits", "Low / high splits", "Last digits", "Consecutive numbers", "Drawn with your numbers"]
+          .concat(srows.length ? [`${game.specialName || "Special ball"} stats`] : []).forEach((t) => out.push(locked(t, "gold")));
+        return out.join("");
+      }
+      const sums = sumRanges(stats.main, game.lo, game.hi, k);
+      const comp = companions(stats.main, selectedNums(), 6);
+      const adj = adjacent(stats.main, 6);
+      const oe = splits(stats.main, (x) => x % 2).slice(0, 5), lh = splits(stats.main, (x) => x <= lm).slice(0, 5);
+      const ld = lastDigits(stats.main);
+      const top = Math.max(...ld.map((x) => x.share)) || 1;
+      const splitBars = (sp, a, b) => bars(sp.map((x) => ({ label: `${x.a} ${a} · ${x.b} ${b}`, share: x.count / n, text: `${plural(x.count, "draw")} (${pct(x.count / n)})` })));
+      out.push(
+        card("Sum of the numbers drawn", `<p>Past draws added up to between <b>${sums.min}</b> and <b>${sums.max}</b> (average ${Math.round(sums.avg)}). Most common ranges:</p>
+          <ul class="stat-ul">${sums.ranges.slice(0, 3).map((r) => `<li>${r.from}–${r.to}: ${plural(r.count, "draw")}</li>`).join("")}</ul>`, "gold", tier),
+        card("Numbers drawn together", pairList(pairs(stats.main, 6), "No pair has come up together more than once yet."), "gold", tier),
+        card("Odd / even splits", splitBars(oe, "odd", "even"), "gold", tier),
+        card("Low / high splits", `<p class="fine">Low = ${game.lo}–${lm}, high = ${lm + 1}–${game.hi}.</p>` + splitBars(lh, "low", "high"), "gold", tier),
+        card("Last digits", bars(ld.map((x) => ({ label: `…${x.d}`, share: x.share / top, text: `${plural(x.count, "number")} (${pct(x.share)})` }))), "gold", tier),
+        card("Consecutive numbers", `<p>${plural(adj.withRun, "draw")} of ${n} (${pct(adj.withRun / n)}) had at least two numbers in a row. Seen most:</p>` + pairList(adj.pairs, "No consecutive pair has come up more than once yet."), "gold", tier),
+        card("Drawn with your numbers", selectedNums().length
+          ? (comp.length ? list(comp, "data-add", (r) => plural(r.count, "time")) : `<p class="fine">Your numbers haven't come up in these draws.</p>`)
+          : `<p class="fine">Pick numbers to see which numbers came up in the same draws.</p>`, "gold", tier));
       if (srows.length) {
         const name = game.specialName || "Special ball";
-        cards.push(card(`${name}: most drawn`, list([...srows].sort(byHot).slice(0, 6), "data-add-special", (r) => plural(r.count, "time"))));
-        cards.push(card(`${name}: longest since drawn`, list([...srows].sort(byAgo).slice(0, 6), "data-add-special", (r) => agoText(r, n))));
+        out.push(card(`${name}: most drawn`, list([...srows].sort(byHot).slice(0, 6), "data-add-special", (r) => plural(r.count, "time")), "gold", tier));
+        out.push(card(`${name}: longest since drawn`, list([...srows].sort(byAgo).slice(0, 6), "data-add-special", (r) => agoText(r, n)), "gold", tier));
       }
-      el.body.innerHTML = `<p class="fine">Tap a ball to add it to your numbers.</p><div class="stat-cards">${cards.join("")}</div>`;
-      markCards();
+      return out.join("");
     };
+
+    // Bias Tracker: the latest draws next to the whole window.
+    const biasHtml = () => {
+      if (!gold()) return `<div class="stat-cards">${locked("Bias Tracker", "gold")}</div>`;
+      const n = stats.main.length, k = perDraw();
+      const r = Math.min(RECENT, Math.max(1, Math.floor(n / 2)));
+      const recent = stats.main.slice(0, r);
+      const lm = lowMax(game.lo, game.hi);
+      const avg = (ds, f) => (ds.length ? ds.reduce((a, d) => a + d.filter(f).length, 0) / ds.length : 0);
+      const fmt = (x) => (Math.round(x * 10) / 10).toString();
+      const sR = sumRanges(recent, game.lo, game.hi, k), sA = sumRanges(stats.main, game.lo, game.hi, k);
+      const bs = bands(game.lo, game.hi), bR = bandShares(recent.flat(), bs), bA = bandShares(stats.main.flat(), bs);
+      const bTop = Math.max(...bR, ...bA) || 1;
+      const t = thresholds(rows);
+      const hot = new Set(rows.filter((x) => x.count >= t.hot).map((x) => x.n)), cold = new Set(rows.filter((x) => x.count <= t.cold).map((x) => x.n));
+      const rf = recent.flat();
+      const sk = skips(stats.main, r);
+      const skKeys = Object.keys(sk).sort((a, b) => (a === "none") - (b === "none") || Number(a) - Number(b));
+      const skTotal = Object.values(sk).reduce((a, b) => a + b, 0) || 1;
+      const ldR = lastDigits(recent), ldA = lastDigits(stats.main);
+      const ldTop = Math.max(...ldR.map((x) => x.share), ...ldA.map((x) => x.share)) || 1;
+      const latest = `the latest ${plural(r, "draw")}`, whole = `all ${n}`;
+      const cards = [
+        card("Odd / even", `<p>Odd numbers per draw: <b>${fmt(avg(recent, (x) => x % 2))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x % 2))} across ${whole}.</p>`, null, tier),
+        card("Low / high", `<p>Low numbers (${game.lo}–${lm}) per draw: <b>${fmt(avg(recent, (x) => x <= lm))}</b> in ${latest}, ${fmt(avg(stats.main, (x) => x <= lm))} across ${whole}.</p>`, null, tier),
+        card("Sum", `<p>Average sum: <b>${Math.round(sR.avg)}</b> in ${latest}, ${Math.round(sA.avg)} across ${whole}.</p><p class="fine">Latest sums, newest first: ${recent.map((d) => d.reduce((a, b) => a + b, 0)).join(", ")}</p>`, null, tier),
+        card("Number groups", bars(bs.map((b, i) => ({ label: b.from === b.to ? String(b.from) : `${b.from}–${b.to}`, share: bR[i] / bTop, cmp: bA[i] / bTop, text: `${pct(bR[i])} · ${pct(bA[i])}` })))
+          + `<p class="fine">Share of the numbers drawn in each group: ${latest} · ${whole}. The line marks ${whole}.</p>`, null, tier),
+        card("Hot / cold", `<p>Of the ${plural(rf.length, "number")} drawn in ${latest}, <b>${rf.filter((x) => hot.has(x)).length}</b> are among the most drawn and <b>${rf.filter((x) => cold.has(x)).length}</b> among the least drawn across ${whole}.</p>`, null, tier),
+        card("Skips", bars(skKeys.map((key) => ({ label: key === "none" ? "first" : key, share: sk[key] / skTotal, text: `${sk[key]} (${pct(sk[key] / skTotal)})` })))
+          + `<p class="fine">For each number drawn in ${latest}: how many draws had passed since it was drawn before (0 = also in the draw before; first = not earlier in these draws).</p>`, null, tier),
+        card("Last digits", bars(ldR.map((x, i) => ({ label: `…${x.d}`, share: x.share / ldTop, cmp: ldA[i].share / ldTop, text: `${pct(x.share)} · ${pct(ldA[i].share)}` })))
+          + `<p class="fine">${latest.charAt(0).toUpperCase() + latest.slice(1)} · ${whole}. The line marks ${whole}.</p>`, null, tier),
+        card("Percentage", list([...rows].sort(byHot).slice(0, 8), "data-add", (x) => `${pct(x.count / n)} of draws`) + `<p class="fine">Share of the ${n} draws each number appeared in.</p>`, null, tier),
+      ];
+      return `<p class="fine">The latest ${plural(r, "draw")} compared with all ${n} draws above.</p><div class="stat-cards">${cards.join("")}</div>`;
+    };
+
+    // Smart Picks: fills the pool from the stats you choose.
+    const smartHtml = () => {
+      if (!gold()) return `<div class="stat-cards">${locked("Smart Picks", "gold")}</div>`;
+      const maxPool = Math.min(allowed(tier, "platinum") ? 56 : 20, game.hi - game.lo + 1);
+      const v = Math.min(maxPool, Math.max(game.k + 1, 10));
+      const q = (name, label, val) => `<label class="sp-q">${label} <input type="number" min="0" max="${maxPool}" value="${val}" data-q="${name}"></label>`;
+      return `<p class="fine">Smart Picks fills your numbers from the stats you choose, so you don't have to read every chart yourself.</p>
+        <div class="sp-form">
+          <label class="sp-q">How many numbers <input type="number" min="${game.k + 1}" max="${maxPool}" value="${v}" data-sp-size></label>
+          ${q("hot", "Most drawn", 3)}${q("seen", "Longest since drawn", 2)}${q("pairs", "Drawn together", 2)}${q("cold", "Least drawn", 0)}
+          <label class="sp-check"><input type="checkbox" data-sp-balance checked> Pick the rest at random, keeping odd/even and low/high near past draws</label>
+        </div>
+        <button type="button" class="btn" data-sp-go>Smart Pick</button>
+        <div data-sp-out></div>`;
+    };
+    const runSmart = (box) => {
+      const maxPool = Math.min(allowed(tier, "platinum") ? 56 : 20, game.hi - game.lo + 1);
+      const size = Math.min(maxPool, Math.max(game.k + 1, Number($q(box, "[data-sp-size]").value) || 10));
+      const quota = {};
+      box.querySelectorAll("[data-q]").forEach((i) => (quota[i.dataset.q] = Math.max(0, Number(i.value) || 0)));
+      const picks = smartPick({ rows, pairsList: pairs(stats.main, 20), size, quota, balanceOn: $q(box, "[data-sp-balance]").checked,
+        past: pastShares(stats.main, game.lo, game.hi), lo: game.lo, hi: game.hi });
+      opts.poolGrid.querySelectorAll(".pool-n.on").forEach((b) => b.classList.remove("on"));
+      picks.forEach((p) => addTo(opts.poolGrid, p.n));
+      $q(box, "[data-sp-out]").innerHTML = `<div class="sp-result">${picks.map((p) => `<span class="stat-ball">${ball(p.n, `data-add="${p.n}"`, true)}<span class="sp-tags">${p.reasons.map((x) => `<i>${x}</i>`).join("")}</span></span>`).join("")}</div>
+        <p class="fine">Added to your numbers above. Tap Smart Pick again for a different set.</p>`;
+      opts.onChange && opts.onChange();
+    };
+
+    // Test Drive: the pool (and, after generating, the wheel's lines) against the draws above.
+    const testHtml = () => (gold()
+      ? `<p class="fine">See how your numbers would have done in the draws above.</p><button type="button" class="btn btn-light" data-test-pool>Test my numbers</button><div data-test-out></div>`
+      : `<div class="stat-cards">${locked("Test Drive", "gold")}</div>`);
+    const runPoolTest = (box) => {
+      const pool = selectedNums();
+      const out = $q(box, "[data-test-out]");
+      if (!pool.length) { out.innerHTML = `<p class="fine">Pick some numbers first.</p>`; return; }
+      const n = stats.main.length, k = perDraw(), res = poolTest(stats.main, pool);
+      const keys = Object.keys(res).map(Number).sort((a, b) => b - a);
+      out.innerHTML = `<p>In the last ${plural(n, "draw")}, this many of the ${game.kind === "keno" ? "numbers drawn" : game.special ? "main numbers drawn" : "numbers drawn"} were among your ${plural(pool.length, "number")}:</p>` +
+        bars(keys.map((m) => ({ label: `${m} of ${k}`, share: res[m] / n, text: plural(res[m], "draw") }))) +
+        (game.kind === "keno" ? "" : `<p class="fine">After you generate a wheel, its lines are tested too, with the prizes they would have won.</p>`);
+    };
+    const runCsv = () => {
+      const n = stats.main.length;
+      const out = [["pool", "number", "times_drawn", "share_of_draws", "draws_since_last"]];
+      rows.forEach((r) => out.push(["main", r.n, r.count, (r.count / n).toFixed(4), r.ago === null ? "" : r.ago]));
+      srows.forEach((r) => out.push([(game.specialName || "special").replace(/,/g, ""), r.n, r.count, (r.count / n).toFixed(4), r.ago === null ? "" : r.ago]));
+      csvDownload(`${game.id}-stats-${n}-draws.csv`, out);
+    };
+
     const markCards = () => {
       const on = new Set(selectedNums());
       const son = new Set(opts.specialGrid ? [...opts.specialGrid.querySelectorAll(".pool-n.on")].map((b) => Number(b.dataset.n)) : []);
-      el.body.querySelectorAll("[data-add]").forEach((b) => b.classList.toggle("on", on.has(Number(b.dataset.add))));
-      el.body.querySelectorAll("[data-add-special]").forEach((b) => b.classList.toggle("on", son.has(Number(b.dataset.addSpecial))));
+      [el.body, el.bias, el.smart].forEach((box) => {
+        box.querySelectorAll("[data-add]").forEach((b) => b.classList.toggle("on", on.has(Number(b.dataset.add))));
+        box.querySelectorAll("[data-add-special]").forEach((b) => b.classList.toggle("on", son.has(Number(b.dataset.addSpecial))));
+      });
     };
-    el.body.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-add],[data-add-special]");
-      if (!b) return;
-      if (b.dataset.add) toggleIn(opts.poolGrid, b.dataset.add); else toggleIn(opts.specialGrid, b.dataset.addSpecial);
-      opts.onChange && opts.onChange();
+    const renderPanels = () => {
+      el.body.innerHTML = `<p class="fine">Tap a ball to add it to your numbers.</p><div class="stat-cards" data-card-list>${cardsHtml()}</div><div class="stat-csv">${csvButton(tier)}</div>`;
+      el.bias.innerHTML = biasHtml();
+      el.smart.innerHTML = smartHtml();
+      el.test.innerHTML = testHtml();
       markCards();
-    });
+    };
+    const onClick = (e) => {
+      const t = e.target;
+      const b = t.closest("[data-add],[data-add-special]");
+      if (b) {
+        if (b.dataset.add) addTo(opts.poolGrid, b.dataset.add); else addTo(opts.specialGrid, b.dataset.addSpecial);
+        opts.onChange && opts.onChange();
+        return;
+      }
+      if (t.closest("[data-sp-go]")) runSmart(el.smart);
+      else if (t.closest("[data-test-pool]")) runPoolTest(el.test);
+      else if (t.closest("[data-csv]")) runCsv();
+    };
+    [el.body, el.bias, el.smart, el.test].forEach((box) => box.addEventListener("click", onClick));
 
     const repaint = () => {
       if (!stats) return;
@@ -210,34 +494,72 @@
     };
     modeSwitch(el.bar, (m) => { mode = m; repaint(); });
 
-    const show = (on) => { [el.bar, el.balance, el.cards].forEach((x) => (x.hidden = !on)); };
-    function set(g) {
-      game = g;
-      stats = g.kind === "keno" && opts.sources ? (opts.sources.find((s) => s.id === el.source.value) || opts.sources[0] || {}).stats : g.stats;
-      sourceName = g.kind === "keno" && opts.sources ? (opts.sources.find((s) => s.id === el.source.value) || opts.sources[0] || {}).name : "";
-      if (!stats || !stats.main || !stats.main.length) { stats = null; show(false); return; }
-      rows = freq(stats.main, g.lo, g.hi);
-      srows = g.special && stats.special && stats.special.some((s) => s.length) ? freq(stats.special, g.special[0], g.special[1]) : [];
+    const show = (on) => [el.bar, el.balance, el.cards, el.biasBox, el.smartBox, el.testBox].forEach((x) => x && (x.hidden = !on));
+    const source = () => (game.kind === "keno" && opts.sources ? opts.sources.find((s) => s.id === sourceId) || opts.sources[0] || null : null);
+    function recompute() {
+      stats = cut(all, gold() ? win : 0);
+      rows = freq(stats.main, game.lo, game.hi);
+      srows = game.special && stats.special && stats.special.some((s) => s.length) ? freq(stats.special, game.special[0], game.special[1]) : [];
       el.note.textContent = basis(stats, sourceName);
-      show(true);
-      renderCards();
+      renderPanels();
       renderBalance();
       repaint();
     }
-    if (el.source && opts.sources) {
-      el.source.innerHTML = opts.sources.map((s) => `<option value="${s.id}">${s.name} (${plural(s.stats.main.length, "draw")})</option>`).join("");
-      el.source.addEventListener("change", () => game && set(game));
+    function set(g) {
+      game = g;
+      const src = source();
+      all = src ? src.stats : g.stats;
+      sourceName = src ? src.name : "";
+      if (!all || !all.main || !all.main.length) { all = stats = null; show(false); return; }
+      if (el.windowSel) windowSelect(el.windowSel, all.main.length, tier, win);
+      show(true);
+      recompute();
     }
+    if (el.source && opts.sources) {
+      el.source.innerHTML = opts.sources.map((s) => `<option value="${s.id}">${esc(s.name)} (${plural(s.stats.main.length, "draw")})</option>`).join("");
+      sourceId = el.source.value;
+      el.source.addEventListener("change", () => { sourceId = el.source.value; if (game) set(game); });
+    }
+    if (el.windowSel) el.windowSel.addEventListener("change", () => { win = Number(el.windowSel.value) || 0; if (all) recompute(); });
     return {
       set,
-      // After the pool changes: rebuilt grids lose their marks, and the balance and cards follow the pool.
-      update() { if (!stats) return; repaint(); renderBalance(); markCards(); },
+      setTier(t) { tier = t || "free"; if (game) set(game); },
+      // After the pool changes: rebuilt grids lose their marks; the balance and "drawn with your numbers" follow the pool.
+      update() {
+        if (!stats) return;
+        repaint();
+        renderBalance();
+        const cl = el.body.querySelector("[data-card-list]");
+        if (cl) cl.innerHTML = cardsHtml();
+        markCards();
+      },
+      // After a wheel is generated: test its lines on the same draws (Gold).
+      lines(res, box) {
+        if (!box || !stats) return;
+        if (!gold()) { box.innerHTML = `<div class="stat-cards">${locked("Test these lines on past draws", "gold")}</div>`; return; }
+        const n = stats.main.length;
+        if (game.kind === "keno" || !game.prizes || !Object.keys(game.prizes).length) {
+          box.innerHTML = `<p class="fine">We don't have this game's prize amounts, so its lines can't be tested for prizes.</p>`;
+          return;
+        }
+        const r = lineTest(res.lines, stats.main, stats.special || [], game.prizes, !!game.special);
+        const cost = res.lines.length * n * (game.price || 0);
+        const label = (key) => {
+          const [t, s] = key.split("+");
+          return `${t} number${t === "1" ? "" : "s"}${s === "1" ? ` + ${game.specialName || "special ball"}` : ""}`;
+        };
+        const keys = Object.keys(r.tiers).sort((a, b) => parseInt(b, 10) - parseInt(a, 10) || b.localeCompare(a));
+        box.innerHTML = `<h4>Your ${plural(res.lines.length, "line")} over the last ${plural(n, "draw")}</h4>
+          <p>Cost: <b>${money(cost)}</b> · Prizes: <b>${money(r.total)}</b>${r.jackpots ? ` plus ${plural(r.jackpots, "jackpot")}` : ""}${r.unknown ? ` plus ${plural(r.unknown, "prize")} we don't have an amount for` : ""}.</p>
+          ${keys.length ? `<ul class="stat-ul">${keys.map((key) => `<li>${label(key)}: ${plural(r.tiers[key], "time")} (${game.prizes[key] === "Jackpot" ? "jackpot" : typeof game.prizes[key] === "number" ? money(game.prizes[key]) + " each" : "amount unknown"})</li>`).join("")}</ul>` : `<p class="fine">No line would have won a prize.</p>`}
+          <p class="fine">Base prizes, without multipliers such as Power Play (California pays pari-mutuel prizes instead). Lines without a ${game.specialName || "special ball"} can only win the main-number prizes.</p>`;
+      },
     };
   }
 
-  /** Pick 2-5: per-position marks and cards. el: {bar, note, legend, cards, body}; opts: {posBox} */
+  /** Pick 2-5: per-position marks and cards. el: {bar, note, legend, cards, body, windowSel?}; opts: {posBox} */
   function digitStats(el, opts) {
-    let mode = "off", stats = null, prow = [];
+    let mode = "off", all = null, stats = null, prow = [], tier = "free", win = 0, game = null;
     const grids = () => [...opts.posBox.querySelectorAll(".pos-row .pool")];
     const repaint = () => {
       if (!stats) return;
@@ -247,6 +569,12 @@
     };
     modeSwitch(el.bar, (m) => { mode = m; repaint(); });
     el.body.addEventListener("click", (e) => {
+      if (e.target.closest("[data-csv]")) {
+        const n = stats.main.length, out = [["position", "digit", "times_drawn", "share_of_draws", "draws_since_last"]];
+        prow.forEach((rows, i) => rows.forEach((r) => out.push([i + 1, r.n, r.count, (r.count / n).toFixed(4), r.ago === null ? "" : r.ago])));
+        csvDownload(`${game.id}-stats-${n}-draws.csv`, out);
+        return;
+      }
       const b = e.target.closest("[data-pos]");
       if (!b) return;
       const g = grids()[Number(b.dataset.pos)];
@@ -254,10 +582,8 @@
       if (t) t.classList.add("on");
       b.classList.add("on");
     });
-    function set(game) {
-      stats = game.stats && game.stats.main && game.stats.main.length ? game.stats : null;
-      [el.bar, el.cards].forEach((x) => (x.hidden = !stats));
-      if (!stats) return;
+    function render() {
+      stats = cut(all, allowed(tier, "gold") ? win : 0);
       const n = stats.main.length;
       prow = positions(stats.main, game.digits);
       el.note.textContent = basis(stats, "");
@@ -266,14 +592,24 @@
       const cards = prow.map((rows, i) => card(`Position ${i + 1}`,
         `<h5>Most drawn</h5>${cell([...rows].sort(byHot).slice(0, 3), i, (r) => plural(r.count, "time"))}
          <h5>Least drawn</h5>${cell([...rows].sort(byCold).slice(0, 3), i, (r) => plural(r.count, "time"))}
-         <h5>Longest since drawn</h5>${cell([...rows].sort(byAgo).slice(0, 3), i, (r) => agoText(r, n))}`));
+         <h5>Longest since drawn</h5>${cell([...rows].sort(byAgo).slice(0, 3), i, (r) => agoText(r, n))}`, null, tier));
       cards.push(card("Sum of the digits drawn", `<p>Past draws added up to between <b>${sums.min}</b> and <b>${sums.max}</b>. Most common ranges:</p>
-        <ul class="stat-ul">${sums.ranges.slice(0, 3).map((r) => `<li>${r.from}–${r.to}: ${plural(r.count, "draw")}</li>`).join("")}</ul>`));
-      el.body.innerHTML = `<p class="fine">Tap a digit to add it to that position.</p><div class="stat-cards">${cards.join("")}</div>`;
+        <ul class="stat-ul">${sums.ranges.slice(0, 3).map((r) => `<li>${r.from}–${r.to}: ${plural(r.count, "draw")}</li>`).join("")}</ul>`, "gold", tier));
+      el.body.innerHTML = `<p class="fine">Tap a digit to add it to that position.</p><div class="stat-cards">${cards.join("")}</div><div class="stat-csv">${csvButton(tier)}</div>`;
       repaint();
     }
-    return { set, update: repaint };
+    function set(g) {
+      game = g;
+      all = g.stats && g.stats.main && g.stats.main.length ? g.stats : null;
+      [el.bar, el.cards].forEach((x) => (x.hidden = !all));
+      if (!all) { stats = null; return; }
+      if (el.windowSel) windowSelect(el.windowSel, all.main.length, tier, win);
+      render();
+    }
+    if (el.windowSel) el.windowSel.addEventListener("change", () => { win = Number(el.windowSel.value) || 0; if (all) render(); });
+    return { set, update: repaint, setTier(t) { tier = t || "free"; if (game) set(game); } };
   }
 
-  root.LLUNumberStats = { MIN_DRAWS, freq, thresholds, balance, pastShares, bands, bandShares, sumRanges, pairs, positions, basis, poolStats, digitStats };
+  root.LLUNumberStats = { MIN_DRAWS, RECENT, freq, thresholds, balance, pastShares, bands, bandShares, sumRanges, pairs, splits, lastDigits, adjacent,
+    companions, skips, positions, poolTest, lineTest, smartPick, basis, poolStats, digitStats };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -54,3 +54,43 @@ test("digit positions and the basis line", () => {
   assert.doesNotMatch(S.basis({ main: Array(30).fill([1]), through: "x" }, ""), /rough guide/);
   assert.match(S.basis({ main: draws, through: "x" }, "New York Pick 10"), /last 3 New York Pick 10 draws/);
 });
+
+test("odd/even splits, last digits, consecutive numbers, companions", () => {
+  assert.deepEqual(plain(S.splits(draws, (n) => n % 2)), [{ a: 2, b: 1, count: 2 }, { a: 1, b: 2, count: 1 }]);
+  const ld = S.lastDigits(draws);
+  assert.equal(ld[0].count, 1); // 10
+  assert.equal(ld[3].count, 3);
+  const adj = S.adjacent(draws, 5);
+  assert.equal(adj.withRun, 3);
+  assert.deepEqual(plain(adj.pairs.slice(0, 1)), [{ a: 2, b: 3, count: 2 }]);
+  assert.deepEqual(plain(S.companions(draws, [3], 2)), [{ n: 2, count: 2 }, { n: 1, count: 1 }]);
+});
+
+test("skips: draws passed since each recent number was drawn before", () => {
+  // newest [1,2,3]: 1 never earlier, 2 in the next draw (0 skipped), 3 also (0); next [2,3,4]: 2 none, 3 -> 0, 4 none
+  assert.deepEqual(plain(S.skips(draws, 2)), { none: 3, 0: 3 });
+});
+
+test("backtest: pool matches per draw, and wheel lines with prizes", () => {
+  assert.deepEqual(plain(S.poolTest(draws, [1, 2, 3])), { 3: 1, 2: 1, 1: 1 });
+  const main = [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]], special = [[1], [2]];
+  const prizes = { "5+1": "Jackpot", "5+0": 1000000, "4+0": 100, "3+0": 7, "3+1": 100, "0+1": 4 };
+  const r = S.lineTest([{ m: [1, 2, 3, 4, 5], s: [1] }, { m: [1, 2, 3, 20, 21], s: [] }], main, special, prizes, true);
+  assert.equal(r.jackpots, 1);
+  assert.equal(r.total, 7); // the second line: 3 numbers, no special ball
+  assert.deepEqual(plain(r.tiers), { "5+1": 1, "3+0": 1 });
+  assert.equal(S.lineTest([{ m: [6, 7, 8, 9, 11], s: [] }], main, special, { 4: 50 }, false).total, 50);
+});
+
+test("Smart Picks: sources first, then random, with reasons; never repeats a number", () => {
+  let seed = 1;
+  const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const rows = S.freq(draws, 1, 10);
+  const picks = S.smartPick({ rows, pairsList: S.pairs(draws, 5), size: 6, quota: { hot: 1, pairs: 2 }, balanceOn: true, past: { odd: 0.5, low: 0.5 }, lo: 1, hi: 10, rng });
+  const nums = picks.map((p) => p.n);
+  assert.equal(new Set(nums).size, 6);
+  assert.ok(nums.includes(2) && nums.includes(3)); // the pair
+  assert.ok(picks.find((p) => p.n === 3).reasons.includes("Hot"));
+  assert.equal(picks.filter((p) => p.reasons[0] === "Random").length, 3);
+  for (const p of picks) for (const r of p.reasons) assert.doesNotMatch(r, /due|smart|recommend/i);
+});

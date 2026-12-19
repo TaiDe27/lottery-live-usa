@@ -110,3 +110,13 @@ test("special-ball games never promise a jackpot line; plain games still may", (
   const plain = wheel.generate({ kind: "lotto", k: 5, lo: 1, hi: 39, price: 1, pool, type: "full" });
   assert.match(plain.guarantee, /Jackpot line included/);
 });
+
+test("pool size by tier: over 20 needs Platinum; Platinum to 56 or the whole field", () => {
+  const n = (len, from = 1) => Array.from({ length: len }, (_, i) => i + from);
+  const keyReq = (pool) => ({ ...pb, pool, keys: [pool[0]], type: "key", filters: { sumMin: 1 } });
+  assert.doesNotThrow(() => wheel.generate(keyReq(n(20)), "gold"));
+  assert.throws(() => wheel.generate(keyReq(n(21)), "gold"), (e) => e.status === 402 && /over 20/.test(e.message));
+  assert.throws(() => wheel.generate({ ...pb, pool: n(60), type: "abbreviated", guarantee: "2-5" }, "platinum"), /at most 56 numbers, or all 69/);
+  assert.doesNotThrow(() => wheel.generate({ ...pb, pool: n(69), type: "abbreviated", guarantee: "2-5" }, "platinum"));
+  assert.throws(() => wheel.generate({ ...pb, pool: n(69), type: "abbreviated", guarantee: "2-5" }, "gold"), (e) => e.status === 402);
+});

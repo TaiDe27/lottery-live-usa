@@ -98,6 +98,7 @@
     try {
       const res = await window.LLUMember.api("/wheel", { method: "POST", body });
       renderResult(out, res, game, specialFirst);
+      root.dispatchEvent(new CustomEvent("wheel:result", { detail: res }));
       out.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (e) {
       err.innerHTML = e.status === 402 ? upgradeMessage(e) : e.message;
@@ -113,8 +114,12 @@
   const statsEls = (root) => ({
     bar: $("[data-heat-bar]", root), note: $("[data-heat-note]", root), legend: $("[data-heat-legend]", root),
     balance: $("[data-balance]", root), cards: $("[data-stats-cards]", root), body: $("[data-stats-body]", root),
-    source: $("[data-stats-source]", root),
+    source: $("[data-stats-source]", root), windowSel: $("[data-window]", root),
+    bias: $("[data-bias]", root), biasBox: $("[data-bias-box]", root), smart: $("[data-smart]", root), smartBox: $("[data-smart-box]", root),
+    test: $("[data-test]", root), testBox: $("[data-test-box]", root),
   });
+  // Stats locks follow the signed-in member's tier.
+  const withTier = (stats) => { if (stats && window.LLUMember) window.LLUMember.me().then((u) => u && u.tier && stats.setTier(u.tier)).catch(() => {}); };
 
   function initLotto(root, games, sources) {
     const select = $("[data-game]", root);
@@ -149,6 +154,10 @@
     };
     const refreshGuarantees = async () => {
       const v = selected(poolGrid).length;
+      if (!window.LLUWheelRules.poolAllowed(game, v)) {
+        guaranteeBox.innerHTML = `<p class="fine">Abbreviated wheels go up to ${window.LLUWheelRules.POOL_PLATINUM_MAX} numbers, or all ${game.hi - game.lo + 1}. Choose a different number of numbers.</p>`;
+        return;
+      }
       guaranteeBox.innerHTML = "<p class='fine'>Loading…</p>";
       try {
         const res = await window.LLUMember.api(`/wheel/options?k=${game.k}&v=${v}`);
@@ -246,6 +255,14 @@
     if (window.LLUNumberStats && $("[data-heat-bar]", root)) {
       stats = window.LLUNumberStats.poolStats(statsEls(root), { poolGrid, specialGrid, onChange: onPool, sources });
       specialGrid.addEventListener("click", () => stats.update());
+      withTier(stats);
+      // A generated wheel's lines are backtested on the same draws (Gold).
+      root.addEventListener("wheel:result", (e) => {
+        const box = document.createElement("section");
+        box.className = "wheel-backtest";
+        $("[data-out]", root).append(box);
+        stats.lines(e.detail, box);
+      });
     }
     $("[data-clear]", root).onclick = () => { $$(".pool-n.on", poolGrid).forEach((b) => b.classList.remove("on")); onPool(); };
     $("[data-generate]", root).addEventListener("click", () => {
@@ -298,6 +315,7 @@
     const posBox = $("[data-positions]", root);
     let game = null;
     const stats = window.LLUNumberStats && $("[data-heat-bar]", root) ? window.LLUNumberStats.digitStats(statsEls(root), { posBox }) : null;
+    withTier(stats);
     const setGame = (id) => {
       game = games.find((g) => g.id === id) || games[0];
       posBox.innerHTML = "";

@@ -22,12 +22,15 @@
       <div class="step-head"><label class="big-label">3. Your numbers</label><span class="fine" data-pool-count></span><button type="button" class="link-btn" data-clear>Clear</button></div>
       <div class="heat-bar" data-heat-bar hidden>
         <div class="seg" role="group" aria-label="Number stats on the grid"><button type="button" class="on" data-heat="off">Off</button><button type="button" data-heat="hot">Hot</button><button type="button" data-heat="cold">Cold</button><button type="button" data-heat="seen">Last seen</button></div>
-        {% if keno %}<label class="fine heat-source">Draws from <select data-stats-source class="small-select"></select></label>{% endif %}<p class="fine heat-note" data-heat-note></p>
+        <label class="fine heat-window" data-window-box>History <select data-window class="small-select"></select> <a class="heat-lock" href="{{ url('/pricing/') }}"><em class="tier gold">Gold</em></a></label>{% if keno %}<label class="fine heat-source">Draws from <select data-stats-source class="small-select"></select></label>{% endif %}<p class="fine heat-note" data-heat-note></p>
         <p class="fine heat-legend" data-heat-legend hidden></p>
       </div>
       <div class="pool" data-pool></div>
       <div class="balance" data-balance hidden></div>
+      <details class="stats-panel" data-smart-box hidden><summary>Smart Picks <em class="tier gold">Gold</em></summary><div data-smart></div></details>
       <details class="stats-panel" data-stats-cards hidden><summary>Number stats</summary><div data-stats-body></div></details>
+      <details class="stats-panel" data-bias-box hidden><summary>Bias Tracker <em class="tier gold">Gold</em></summary><div data-bias></div></details>
+      <details class="stats-panel" data-test-box hidden><summary>Test Drive <em class="tier gold">Gold</em></summary><div data-test></div></details>
     </div>
 
     <div class="step" data-key-box hidden><label class="big-label">Key numbers <em class="tier gold">Gold</em></label><p class="fine">Tap the numbers from your pool that must appear in every line.</p><div class="pool" data-keys></div></div>

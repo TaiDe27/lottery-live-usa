@@ -1,0 +1,38 @@
+# Uploads the API Lambda's code whenever backend/src/api changes on main (code only: no CloudFormation
+# deploy, so the function's secrets are never touched — see .github/scripts/deploy-lambda-code.sh).
+name: Deploy API code
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/src/api/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  LAMBDA_FUNCTION: ${{ vars.LAMBDA_FUNCTION || 'lottery-live-usa-ApiFunction-nvzFBIIyVJ5I' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: API tests
+        run: node --test backend/tests/wheel.test.js
+      - name: Upload Lambda code
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/deploy-lambda-code.sh

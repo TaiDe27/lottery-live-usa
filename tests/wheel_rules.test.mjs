@@ -109,3 +109,12 @@ test("plain-English explanation of a finder option", () => {
   for (const o of R.finderOptions(keno8, lineCounts, 100)) assert.doesNotMatch(R.explainOption(keno8, o).join(" "), /special ball|Powerball/);
   for (const o of opts) assert.doesNotMatch(R.explainOption(powerball, o).join(" "), /odds|chance|improve/i);
 });
+
+test("pool size: over 56 only for the whole field; full wheels over 20 need Platinum", () => {
+  const all = R.finderOptions(powerball, lineCounts, 1e9);
+  assert.ok(!all.some((o) => o.v > 56 && o.v !== 69));
+  assert.ok(all.some((o) => o.v === 69));
+  assert.ok(!R.finderOptions(megaMillions, lineCounts, 1e9).some((o) => o.v === 69));
+  assert.equal(R.poolAllowed(powerball, 60), false);
+  assert.equal(R.poolAllowed(powerball, 56), true);
+});

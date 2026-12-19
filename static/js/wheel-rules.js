@@ -28,6 +28,10 @@
   const FREE_MAX_LINES = 1000;
   const PAID_MAX_LINES = 5000;
   const FULL_MAX_POOL = 40;
+  // Pool size by tier (backend/src/api/wheel.js): over 20 numbers needs Platinum, which goes to 56 or the whole field.
+  const POOL_GOLD_MAX = 20;
+  const POOL_PLATINUM_MAX = 56;
+  const poolAllowed = (game, v) => v <= POOL_PLATINUM_MAX || v === game.hi - game.lo + 1;
 
   /**
    * Every wheel for `game` whose total cost fits `budget`: abbreviated tables (counts[k][v][g] = lines)
@@ -41,7 +45,7 @@
     const tables = (counts && counts[String(k)]) || {};
     for (const [vs, gs] of Object.entries(tables)) {
       const v = Number(vs);
-      if (v > field) continue;
+      if (v > field || !poolAllowed(game, v)) continue;
       for (const [g, lines] of Object.entries(gs)) {
         const [t, m] = g.split("-").map(Number);
         const cost = costOf(game, lines);
@@ -55,7 +59,7 @@
       const cost = costOf(game, lines);
       if (cost > budget) break;
       out.push({ type: "full", v, g: `${k}-${k}`, t: k, m: k, lines, cost, strong: true, floor: floorFor(game, k),
-        lock: lines > FREE_MAX_LINES ? "gold" : null, pinned: false });
+        lock: v > POOL_GOLD_MAX ? "platinum" : lines > FREE_MAX_LINES ? "gold" : null, pinned: false });
     }
     // Recommendation, 5-number lotto games only, at this game's real price (the list above already dropped
     // anything over budget): "10 numbers, match 4 if 4" when it fits (the pool pick, about 51 lines), otherwise
@@ -119,5 +123,5 @@
     return out;
   }
 
-  root.LLUWheelRules = { money, comb, STRONG, isStrong, costOf, priceText, floorFor, finderOptions, sortOptions, priceForState, explainOption, FREE_MAX_LINES, PAID_MAX_LINES };
+  root.LLUWheelRules = { money, comb, STRONG, isStrong, costOf, priceText, floorFor, finderOptions, sortOptions, priceForState, explainOption, poolAllowed, FREE_MAX_LINES, PAID_MAX_LINES, POOL_GOLD_MAX, POOL_PLATINUM_MAX };
 })(typeof window !== "undefined" ? window : globalThis);

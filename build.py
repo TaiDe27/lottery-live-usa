@@ -90,6 +90,23 @@ def draw_stats(game: dict) -> dict | None:
             "through": drawings[0]["drawDate"].strftime("%b %-d, %Y")}
 
 
+def backtest_prizes(game: dict) -> dict:
+    """Base prize per payout tier for the wheel backtest: {"4+1": 50000, "3": 7, "5+1": "Jackpot", ...};
+    None when the table names a tier without a fixed amount (pari-mutuel or unknown)."""
+    out = {}
+    for t in game["payout"] or []:
+        key = str(t.get("tierKey") or "")
+        if not re.fullmatch(r"\d+(\+\d+)?", key):
+            continue
+        if t.get("isJackpotTier"):
+            out[key] = "Jackpot"
+        elif t.get("basePrize") is not None:
+            out[key] = float(t["basePrize"])
+        else:
+            out[key] = None
+    return out
+
+
 def keno_stat_sources(site: Site) -> list:
     """Keno-style games with draw data (numbers 1-80). Keno wheels aren't tied to a state, so the stats
     panel lets the user pick whose draws to look at; the one with the most draws comes first."""
@@ -121,7 +138,8 @@ def wheel_games(site: Site) -> dict:
                           "states": [[st["code"], st["name"]] for st in g["states"]],
                           "special": [p["specialRangeLower"], p["specialRangeUpper"]] if p.get("specialCount") and p.get("specialRangeLower") is not None else None,
                           "specialName": p.get("specialName"), "floors": prize_floors(g, p["mainCount"]),
-                          "history": [d["mainNumbers"] for d in g["drawings"][:30]], "stats": draw_stats(g)})
+                          "history": [d["mainNumbers"] for d in g["drawings"][:30]], "stats": draw_stats(g),
+                          "prizes": backtest_prizes(g)})
         elif not p.get("mainMustBeUnique", True) and g["match_kind"].startswith("positionalDigits") and 2 <= p["mainCount"] <= 5 \
                 and p["mainRangeLower"] == 0 and p["mainRangeUpper"] == 9:
             digits.append({**base, "digits": p["mainCount"], "history": [d["mainNumbers"] for d in g["drawings"][:30]],
@@ -134,6 +152,15 @@ def wheel_counts() -> dict:
     at build time, so the Budget Wheel Finder needs no API call to list options."""
     tables = json.loads((ROOT / "backend" / "src" / "api" / "wheels-data.json").read_text())
     return {k: {v: {g: len(lines) for g, lines in gs.items()} for v, gs in vs.items()} for k, vs in tables.items()}
+
+
+def usable_table_count(site: Site) -> int:
+    """Abbreviated tables a Platinum member can use: pools up to 56 numbers, or a game's whole number field."""
+    tables = json.loads((ROOT / "backend" / "src" / "api" / "wheels-data.json").read_text())
+    fields = {}
+    for g in wheel_games(site)["lotto"] + KENO_GAMES:
+        fields.setdefault(str(g["k"]), set()).add(g["hi"] - g["lo"] + 1)
+    return sum(len(gs) for k, vs in tables.items() for v, gs in vs.items() if int(v) <= 56 or int(v) in fields.get(k, set()))
 
 
 def game_payload(game: dict) -> dict:
@@ -217,9 +244,9 @@ class Builder:
         self.render("keno_wheels.html", "/keno-wheels/", wheel_games=wg["keno"], keno=True,
                     keno_sources=keno_stat_sources(site))
         self.render("budget_wheel_finder.html", "/budget-wheel-finder/",
-                    finder={"games": [{k: v for k, v in g.items() if k not in ("history", "stats")} for g in wg["lotto"] + wg["keno"]],
+                    finder={"games": [{k: v for k, v in g.items() if k not in ("history", "stats", "prizes")} for g in wg["lotto"] + wg["keno"]],
                             "counts": wheel_counts()})
-        self.render("pricing.html", "/pricing/")
+        self.render("pricing.html", "/pricing/", table_count=usable_table_count(site))
         # Paid-ad landing page: noindex, kept out of the sitemap.
         lp_games = [g for g in ("powerball", "mega-millions") if g in site.games and site.games[g]["checker_supported"]]
         self.render("lp_check_numbers.html", "/lp/check-lottery-numbers/", sitemap=False, lp_games=lp_games,
