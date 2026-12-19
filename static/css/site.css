@@ -404,3 +404,4 @@ body.fc-open{overflow:hidden}
 .fc-table{margin-top:12px;font-size:13.5px}.fc-table summary{cursor:pointer;font-weight:700;color:var(--blue-ink)}
 .fc-table table{border-collapse:collapse;margin-top:8px}.fc-table th,.fc-table td{padding:4px 12px;border-bottom:1px solid var(--line);text-align:left}
 .fc-tip{position:absolute;pointer-events:none;background:#16213a;color:#fff;font-size:12.5px;padding:6px 9px;border-radius:8px;max-width:240px;z-index:2}
+.legend-how{display:inline-block;margin-bottom:3px;color:var(--ink)}
