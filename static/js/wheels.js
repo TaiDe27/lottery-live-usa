@@ -344,6 +344,8 @@
     const wantedPool = poolLimit;
     if (wantedPool > 0) {
       $("[data-pool-title]", root).textContent = `2. Pick your ${wantedPool} numbers`;
+      const st = $("[data-smart-title]", root);
+      if (st) st.textContent = `Smart Picks for ${wantedPool} numbers`;
     }
   }
 
