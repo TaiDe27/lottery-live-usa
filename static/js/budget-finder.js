@@ -11,7 +11,7 @@
     const stateSel = $("[data-state]", root);
     const priceInput = $("[data-price]", root);
     const results = $("[data-results]", root);
-    let budget = 20;
+    let budget = 28;
     let game = null;
 
     const effectiveGame = () => {
@@ -65,11 +65,11 @@
       results.innerHTML = options.map((o) => {
         // Every row opens the wheel builder with this wheel set up; membership is asked for only at Generate.
         const badge = o.pinned ? `<em class="tier free">${o.pinLabel || "Recommended"}</em> ` : "";
-        const strength = o.type === "full" ? "" : ` · ${o.strong ? "Strong" : "Weak"} guarantee`;
+        const strength = o.type === "full" ? "" : ` · <span class="g-${o.strong ? "strong" : "weak"}">${o.strong ? "Strong" : "Weak"} guarantee</span>`;
         const href = builderUrl(o);
         return `<div class="finder-row${o.pinned ? " pinned" : ""}" role="button" tabindex="0" aria-expanded="false">
           <span class="finder-main">${badge}<b>${o.v} numbers</b> · ${guaranteeText(o)}${strength}</span>
-          <span class="finder-meta">${o.lines.toLocaleString("en-US")} ${game.kind === "keno" ? "ticket" : "line"}${o.lines === 1 ? "" : "s"} · total cost <b>${R.money(o.cost)}</b> · minimum prize: ${o.floor}</span>
+          <span class="finder-meta">${o.lines.toLocaleString("en-US")} ${game.kind === "keno" ? "ticket" : "line"}${o.lines === 1 ? "" : "s"} · total cost <b>${R.money(o.cost)}</b>${o.type === "full" ? "" : ` · minimum prize: ${o.floor}`}</span>
           ${o.pinNote ? `<span class="finder-meta">${o.pinNote}</span>` : ""}
           <span class="finder-more">How does this wheel work? <i aria-hidden="true">▾</i></span>
           <div class="finder-explain" hidden>

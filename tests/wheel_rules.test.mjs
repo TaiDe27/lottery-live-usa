@@ -71,11 +71,14 @@ test("sorting: pinned first; strength = strong, more matches, easier condition",
   const opts = R.sortOptions(R.finderOptions(powerball, lineCounts, 100), "strength");
   assert.equal(opts[0].pinned, true);
   const rest = opts.slice(1);
-  const firstWeak = rest.findIndex((o) => !o.strong);
-  assert.ok(firstWeak === -1 || rest.slice(firstWeak).every((o) => !o.strong));
-  const byCost = R.sortOptions(R.finderOptions(powerball, lineCounts, 100), "cost").slice(1);
+  const abbr = rest.filter((o) => o.type !== "full");
+  const firstWeak = abbr.findIndex((o) => !o.strong);
+  assert.ok(firstWeak === -1 || abbr.slice(firstWeak).every((o) => !o.strong));
+  const firstFull = rest.findIndex((o) => o.type === "full");
+  assert.ok(firstFull > 0 && rest.slice(firstFull).every((o) => o.type === "full"));
+  const byCost = R.sortOptions(R.finderOptions(powerball, lineCounts, 100), "cost").slice(1).filter((o) => o.type !== "full");
   for (let i = 1; i < byCost.length; i++) assert.ok(byCost[i - 1].cost <= byCost[i].cost);
-  const byPool = R.sortOptions(R.finderOptions(powerball, lineCounts, 100), "pool").slice(1);
+  const byPool = R.sortOptions(R.finderOptions(powerball, lineCounts, 100), "pool").slice(1).filter((o) => o.type !== "full");
   for (let i = 1; i < byPool.length; i++) assert.ok(byPool[i - 1].v <= byPool[i].v);
 });
 

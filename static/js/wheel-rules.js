@@ -87,8 +87,8 @@
     cost: (a, b) => (a.cost - b.cost) || byStrength(a, b),
     pool: (a, b) => (a.v - b.v) || byStrength(a, b),
   };
-  // The pinned option always comes first; the rest follow the chosen order.
-  const sortOptions = (options, by) => [...options].sort((a, b) => (b.pinned - a.pinned) || (SORTS[by] || SORTS.strength)(a, b));
+  // The pinned option always comes first and full wheels last; the rest follow the chosen order.
+  const sortOptions = (options, by) => [...options].sort((a, b) => (b.pinned - a.pinned) || ((a.type === "full") - (b.type === "full")) || (SORTS[by] || SORTS.strength)(a, b));
 
   // Price for a state: the national price unless that state's config sets its own (e.g. Idaho Powerball $3).
   const priceForState = (game, state) => {
