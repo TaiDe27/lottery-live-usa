@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from lotto import faq as faqs
-from lotto.content import cashpop_hubs, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
+from lotto.content import box_hub, box_hub_faq, cashpop_hubs, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
 from lotto.model import US_ZONES, Site, format_money
 
 ROOT = Path(__file__).parent
@@ -261,7 +261,7 @@ class Builder:
             one_in=one_in, money2=money2, pct=pct, num=num, years=years_text, rules_text=faqs.rules_text,
             game_faq=faqs.game_faq, history_faq=faqs.history_faq, time_faq=faqs.time_faq, odds_faq=faqs.odds_faq,
             stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq,
-            home_faq=lambda: faqs.home_faq(site),
+            home_faq=lambda: faqs.home_faq(site), box_hub_faq=box_hub_faq,
             faq_ld=lambda items: [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items],
         )
         self.env.globals["crumb_ld"] = lambda items: json.dumps({
@@ -293,6 +293,13 @@ class Builder:
                     by_state=latest_by_state(site), upcoming=next_draws(list(site.games.values()), 15))
         for state in site.states:
             self.render("state.html", f"/{state['slug']}/", lastmod=max((g["latest"]["drawDate"] for g in site.state_games(state)), default=None), state=state, games=site.state_games(state))
+        box_paths = {}
+        for n in (2, 3, 4):
+            h = box_hub(site, n)
+            if h:
+                box_paths[n] = (h["path"], h["combos"])
+                self.render("box_combinations.html", h["path"], lastmod=h["newest"], h=h)
+        self.env.globals["box_paths"] = box_paths
         for hub in cashpop_hubs(site):
             self.render("cashpop_hub.html", hub["path"], lastmod=hub["last"], hub=hub, state=hub["state"])
         for game in site.games.values():

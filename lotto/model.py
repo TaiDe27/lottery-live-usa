@@ -115,6 +115,9 @@ class Site:
             # "Texas Two Step" already names its state; prefixing it again gave "Texas Texas Two Step".
             named = home and game["name"].lower().startswith(home["name"].lower() + " ")
             game["display_name"] = game["name"] if game["is_multistate"] or not home or named else f"{home['name']} {game['name']}"
+            # Maine / New Hampshire / Vermont share the Tri-State Lottery's games (listed under Maine).
+            if set(game["state_codes"]) == {"ME", "NH", "VT"} and not game["name"].lower().startswith("tri-state"):
+                game["display_name"] = f"Tri-State {game['name']}"
 
     # MARK: - Game assembly
 

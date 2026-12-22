@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% block title %}All {{ '{:,}'.format(h.combos) }} {{ h.name }} Box Combinations – Odds &amp; How Often Each Is Drawn{% endblock %}
+{% block description %}Every {{ h.name }} box combination grouped by type ({% for g in h.groups %}{{ g.ways }}-way{{ ', ' if not loop.last }}{% endfor %}), with box odds and how often each came up in {{ '{:,}'.format(h.draws) }} draws of {{ h.games|length }} {{ h.name }} games.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (h.name ~ ' box combinations', h.path)]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>{{ h.name }} box combinations</h1>
+  <p class="lede">All {{ '{:,}'.format(h.combos) }} sets of {{ h.n }} digits you can play as a box, their odds, and how often each came up across {{ h.games|length }} {{ h.name }}-style games.</p>
+</div></section>
+<div class="wrap">
+  <section class="block">
+    <h2>Box types and odds</h2>
+    <p>A box play wins when the drawn digits are yours in any order. How many orders a number has depends on repeated digits, and that sets its odds out of the {{ '{:,}'.format(h.space) }} possible results.</p>
+    <table class="results-table"><thead><tr><th>Type</th><th>Box</th><th>Combinations</th><th>Results covered</th><th>Odds per play</th><th>Drawn (any combination of this type)</th><th>Expected</th></tr></thead>
+      <tbody>{% for g in h.groups %}<tr><td>{{ g.name }}</td><td>{{ g.ways }}-way</td><td>{{ g.count }}</td><td>{{ '{:,}'.format(g.results) }} ({{ g.share }})</td><td>{{ g.odds }}</td><td>{{ '{:,}'.format(g.drawn) }}</td><td>{{ g.expected }}</td></tr>{% endfor %}</tbody></table>
+    <p class="fine">Counts use {{ '{:,}'.format(h.draws) }} draws from {{ h.first.strftime('%b %-d, %Y') }} to {{ h.newest.strftime('%b %-d, %Y') }} across the games listed below. Prizes differ by state; see each game's prizes &amp; odds page.</p>
+  </section>
+
+  {% if h.top %}
+  <section class="block">
+    <h2>{{ h.name }} box numbers drawn most often</h2>
+    <table class="results-table"><thead><tr><th>Box number</th><th>Type</th><th>Times drawn</th><th>Latest</th></tr></thead>
+      <tbody>{% for i in h.top %}<tr><td>{{ i.key }}</td><td>{% for g in h.groups %}{% if i in g['items'] %}{{ g.ways }}-way{% endif %}{% endfor %}</td><td>{{ i.drawn }}</td><td>{% if i.last %}{{ i.last }} · <a href="{{ url(i.last_game.path) }}">{{ i.last_game.display_name }}</a>{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+
+  {% for g in h.groups %}
+  <section class="block">
+    <h2>{{ g.name }}: {{ g.count }} {{ g.ways }}-way box combinations</h2>
+    <p>Odds {{ g.odds }} per play. Each is expected about {{ g.expected_each }} times in {{ '{:,}'.format(h.draws) }} draws; the number in brackets is how often it actually came up{% if h.n <= 3 and g.ways > 1 %}, followed by the straight numbers the box covers{% endif %}.</p>
+    <p class="combo-list">{% for i in g['items'] %}<b>{{ i.key }}</b>{% if i.drawn %} ({{ i.drawn }}){% endif %}{% if i.perms and g.ways > 1 %}: {{ i.perms|join(' ') }}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</p>
+  </section>
+  {% endfor %}
+
+  <section class="block">
+    <h2>{{ h.name }} games included</h2>
+    <ul class="link-cols">{% for g in h.games %}<li><a href="{{ url(g.path ~ ('odds/' if g.payout_rows else '')) }}">{{ g.display_name }}</a> — {{ g.drawings|length }} draws</li>{% endfor %}</ul>
+  </section>
+
+  {{ e.faq(box_hub_faq(h), h.name ~ ' box FAQ') }}
+  <p><a class="more" href="{{ url('/pick-3-pick-4-wheels/') }}">{{ h.name }} wheels: cover several box numbers at once →</a></p>
+</div>
+{% endblock %}

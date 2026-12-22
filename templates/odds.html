@@ -82,12 +82,11 @@
   {% endif %}
   {% if x.boxes %}
   <section class="block">
-    <h2>All {{ game.name }} box combinations</h2>
-    <p>Every set of {{ o.n }} digits you can play as a box, grouped by how many orders it has. A box play wins if the drawn digits are yours in any order. The number in brackets is how many of the last {{ game.drawings|length }} draws came up as that box number.</p>
-    {% for grp in x.boxes %}
-    <h3>{{ grp.name }}: {{ grp.ways }}-way box, odds {{ grp.odds }} ({{ grp.count }} combinations)</h3>
-    <p class="combo-list">{% for key, c in grp.combos %}{{ key }}{% if c %} ({{ c }}){% endif %}{{ ' · ' if not loop.last }}{% endfor %}</p>
-    {% endfor %}
+    <h2>{{ game.name }} box numbers by type</h2>
+    <p>How the box numbers drawn in the last {{ game.drawings|length }} {{ game.name }} draws split by type, with the odds of each type.</p>
+    <table class="results-table"><thead><tr><th>Type</th><th>Box</th><th>Odds</th><th>Combinations</th><th>Drawn here</th><th>Most drawn here</th></tr></thead>
+      <tbody>{% for grp in x.boxes %}{% set hit = grp.combos|selectattr(1)|list|sort(attribute=1, reverse=True) %}<tr><td>{{ grp.name }}</td><td>{{ grp.ways }}-way</td><td>{{ grp.odds }}</td><td>{{ grp.count }}</td><td>{{ grp.combos|sum(attribute=1) }}</td><td>{% for key, c in hit[:3] %}{{ key }} ({{ c }}){{ ', ' if not loop.last }}{% else %}—{% endfor %}</td></tr>{% endfor %}</tbody></table>
+    {% if box_paths[o.n] %}<p><a class="more" href="{{ url(box_paths[o.n][0]) }}">All {{ '{:,}'.format(box_paths[o.n][1]) }} Pick {{ o.n }} box combinations, with how often each came up in every state →</a></p>{% endif %}
   </section>
   {% endif %}
   {% set ms = x.mult_stats %}

@@ -1244,3 +1244,61 @@ def state_extra_faq(state: dict, games: list[dict]) -> list[tuple[str, str]]:
     per_week = sum(g["x"]["sched"]["per_week"] for g in games)
     out.append((f"How many {name} lottery drawings are there each week?", f"About {per_week}, across {len(games)} draw games."))
     return out
+
+
+# MARK: - Shared box-combination pages (one per digit count instead of the same list on every Pick game's odds page)
+
+def box_hub(site, n: int) -> dict | None:
+    games = [g for g in site.games.values() if g.get("cls") == "digits" and (g["pick"] or {}).get("mainCount") == n]
+    if not games:
+        return None
+    draws = [(g, d) for g in games for d in g["drawings"] if len(d["mainNumbers"]) == n]
+    drawn = Counter("".join(map(str, sorted(d["mainNumbers"]))) for _, d in draws)
+    last = {}
+    for g, d in sorted(draws, key=lambda x: x[1]["drawDate"], reverse=True):
+        last.setdefault("".join(map(str, sorted(d["mainNumbers"]))), (g, d["drawDate"]))
+    space = 10 ** n
+    groups: dict[int, list] = {}
+    for combo in combinations_with_replacement(range(10), n):
+        key = "".join(map(str, combo))
+        sig = tuple(sorted(Counter(combo).values(), reverse=True))
+        ways = factorial(n) // _prod_fact(sig)
+        perms = sorted({"".join(map(str, p)) for p in __import__("itertools").permutations(combo)}) if n <= 3 else []
+        lg = last.get(key)
+        groups.setdefault(ways, []).append({"key": key, "perms": perms, "drawn": drawn.get(key, 0),
+                                            "last": date_text(lg[1]) if lg else None, "last_game": lg[0] if lg else None})
+    total = len(draws)
+    out = []
+    for ways, items in sorted(groups.items(), reverse=True):
+        sig = tuple(sorted(Counter(items[0]["key"]).values(), reverse=True))
+        p = ways / space
+        out.append({"ways": ways, "name": pattern_name(sig, n), "odds": one_in(p), "count": len(items), "results": len(items) * ways,
+                    "share": pct(len(items) * ways / space), "expected_each": num(total * p, 1), "items": items,
+                    "drawn": sum(i["drawn"] for i in items), "expected": num(total * len(items) * p, 0)})
+    ranked = sorted((i for grp in out for i in grp["items"]), key=lambda i: (-i["drawn"], i["key"]))
+    names = {2: "Pick 2", 3: "Pick 3", 4: "Pick 4"}
+    by_state = sorted(games, key=lambda g: ((g["home_state"] or {}).get("name", ""), g["name"]))
+    return {"n": n, "name": names[n], "path": f"/{names[n].lower().replace(' ', '-')}-box-combinations/", "groups": out,
+            "combos": sum(g["count"] for g in out), "space": space, "games": by_state, "draws": total, "top": ranked[:15],
+            "newest": max(d["drawDate"] for _, d in draws) if draws else None,
+            "first": min(d["drawDate"] for _, d in draws) if draws else None}
+
+
+def box_hub_faq(h: dict) -> list[tuple[str, str]]:
+    name, n = h["name"], h["n"]
+    out = [(f"How many {name} box combinations are there?",
+            f"{h['combos']:,} sets of {n} digits (order ignored), covering all {h['space']:,} possible results: " +
+            "; ".join(f"{g['count']} {g['name'].lower()} ({g['ways']}-way)" for g in h["groups"]) + ".")]
+    for g in h["groups"]:
+        if g["ways"] > 1:
+            out.append((f"What are the odds of a {g['ways']}-way {name} box?", f"{g['odds']}: the {g['ways']} orders of your digits out of {h['space']:,} results."))
+    if h["top"]:
+        out.append((f"Which {name} box numbers come up most often?",
+                    ", ".join(f"{i['key']} ({i['drawn']} times)" for i in h["top"][:5]) + f", across {h['draws']:,} draws of {len(h['games'])} {name}-style games."))
+    if n == 3:
+        out.append((f"What numbers does a {name} 6-way box cover?", "All six orders of three different digits: for 123 they are 123, 132, 213, 231, 312 and 321."))
+        out.append((f"What numbers does a {name} 3-way box cover?", "The three orders of a pair plus one digit: for 112 they are 112, 121 and 211."))
+    out.append((f"Can you play a {name} triple or double as a box?",
+                "A number with all digits the same has only one order, so a box play on it is the same as a straight play; most lotteries do not sell it as a box."
+                if n > 1 else ""))
+    return out
