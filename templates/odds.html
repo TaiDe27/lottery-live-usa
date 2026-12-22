@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
+{% import "_extra.html" as e %}
 {% block title %}{{ game.display_name }} Prizes &amp; Odds of Winning{% endblock %}
 {% block description %}{{ game.display_name }} prize chart and odds of winning for every prize tier{% if game.overall_odds %} ({{ game.overall_odds }}){% endif %}.{% endblock %}
 {% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path), ('Prizes & odds', game.path ~ 'odds/')]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path), ('Prizes & odds', game.path ~ 'odds/')]) }}{% endif %}{% endblock %}
@@ -20,5 +21,109 @@
     {% if game.jackpot_description %}<p>{{ game.jackpot_description }}</p>{% endif %}
     <p class="fine">Prize amounts are for reference only and may differ by state, add-on options or pari-mutuel payouts. Confirm with the official lottery before claiming.</p>
   </section>
+  {% set x = game.x %}{% set o = x.odds %}
+  {% if o %}
+  {% if o.kind in ('lotto', 'keno') %}
+  <section class="block">
+    <h2>Odds of every possible match</h2>
+    <p>{% if o.kind == 'keno' %}Odds when you play {{ o.k }} spots and {{ o.drawn }} of {{ o.n_pool }} numbers are drawn.{% else %}Every way a {{ game.name }} play can match the draw, including tiers that pay nothing.{% endif %}</p>
+    <table class="results-table">
+      <thead><tr><th>Match</th><th>Winning plays</th><th>Odds</th><th>Chance</th><th>{{ 'At least this many main numbers' }}</th><th>Prize</th></tr></thead>
+      <tbody>{% for r in o.rows %}<tr class="{{ 'jp' if loop.first }}"><td>{{ r.label }}</td><td>{{ '{:,}'.format(r.ways) }}</td><td>{{ r.odds }}</td><td>{{ r.pct }}</td><td>{{ r.at_least }}</td><td>{{ r.prize or 'Not listed' }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  <section class="block">
+    <h2>How the odds are calculated</h2>
+    <ul class="facts">
+      <li>Ways to choose {{ o.k }} numbers from {{ o.lo }}–{{ o.hi }}: C({{ o.n_pool }}, {{ o.k }}) = {{ '{:,}'.format(o.total_main) }}.</li>
+      {% if o.s_pool and o.s_k == 1 %}<li>Times {{ o.s_pool }} possible {{ o.special_name or 'bonus' }} numbers: {{ '{:,}'.format(o.total_main) }} × {{ o.s_pool }} = {{ '{:,}'.format(o.combos) }} possible plays.</li>
+      {% elif o.s_pool %}<li>Times C({{ o.s_pool }}, {{ o.s_k }}) = {{ '{:,}'.format(o.s_total) }} ways to choose the {{ o.s_k }} {{ o.special_name or 'bonus' }} numbers: {{ '{:,}'.format(o.combos) }} possible plays.</li>{% endif %}
+      <li>Plays matching exactly m of the {{ o.drawn }} drawn numbers: C({{ o.drawn }}, m) × C({{ o.n_pool - o.drawn }}, {{ o.k }} − m){% if o.s_pool and o.s_k == 1 %}, then × 1 for the {{ o.special_name or 'bonus' }} or × {{ o.s_pool - 1 }} without it{% elif o.s_pool %}, then the same count for the {{ o.special_name or 'bonus' }} numbers{% endif %}.</li>
+      <li>Odds = all plays ÷ winning plays. Example: the top tier has {{ '{:,}'.format(o.rows[0].ways) }} winning play{{ 's' if o.rows[0].ways > 1 }}, so {{ o.rows[0].odds }}.</li>
+      {% if o.p_any %}<li>Any listed prize ({{ o.any_tiers }} tier{{ 's' if o.any_tiers > 1 }} with a prize in the table): {{ one_in(o.p_any) }}.</li>{% endif %}
+    </ul>
+  </section>
+  {% elif o.kind == 'digits' %}
+  <section class="block">
+    <h2>Odds for straight and box plays</h2>
+    <table class="results-table">
+      <thead><tr><th>Play</th><th>Odds</th><th>Prize</th><th>Why</th></tr></thead>
+      <tbody>{% for r in o.rows %}<tr><td>{{ r.label }}</td><td>{{ r.odds }}</td><td>{{ r.prize or 'Not listed' }}</td><td>{{ r.note }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <h3>All {{ '{:,}'.format(o.space) }} results by type</h3>
+    <table class="results-table">
+      <thead><tr><th>Type</th><th>Results</th><th>Box ways</th><th>Share</th></tr></thead>
+      <tbody>{% for pt in o.patterns %}<tr><td>{{ pt.name }}</td><td>{{ '{:,}'.format(pt.count) }}</td><td>{{ pt.ways }}</td><td>{{ pct(pt.p) }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <ul class="facts">
+      <li>{{ o.n }} digits, each 0–9: 10^{{ o.n }} = {{ '{:,}'.format(o.space) }} possible results, so a straight play is 1 in {{ '{:,}'.format(o.space) }}.</li>
+      <li>A box play wins on every ordering of your digits. Its odds are (number of orderings) ÷ {{ '{:,}'.format(o.space) }}, which depends on whether your digits repeat.</li>
+    </ul>
+  </section>
+  {% elif o.kind == 'pop' %}
+  <section class="block">
+    <h2>Odds by how many numbers you play</h2>
+    <p>One number is drawn from {{ o.lo }} to {{ o.hi }}. Each number you play is a separate ticket with a 1 in {{ o.n_pool }} chance.</p>
+    <table class="results-table"><thead><tr><th>Numbers played</th><th>Odds one of them is drawn</th><th>Chance</th></tr></thead>
+      <tbody>{% for r in o.rows %}<tr><td>{{ r.label }}</td><td>{{ r.odds }}</td><td>{{ r.pct }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+
+  {% if o.kind in ('lotto', 'keno', 'digits') %}
+  <section class="block">
+    <h2>What the {{ game.name }} odds mean</h2>
+    <p>Expected number of winning plays for each tier if one million different plays were made in a single {{ game.name }} drawing:</p>
+    <table class="results-table"><thead><tr><th>{{ 'Play' if o.kind == 'digits' else 'Match' }}</th><th>Odds</th><th>Winners per 1,000,000 plays</th><th>One winner every</th></tr></thead>
+      <tbody>{% for r in o.rows %}<tr><td>{{ r.label }}</td><td>{{ r.odds }}</td><td>{{ '{:,.1f}'.format(r.p * 1000000) }}</td><td>{{ years(1 / r.p, x.per_year) }} of single plays</td></tr>{% endfor %}</tbody></table>
+    <p class="fine">"One winner every" assumes one play in every drawing ({{ x.per_year }} a year) and is an average over a very long run.</p>
+  </section>
+  {% endif %}
+  <section class="block">
+    <h2>{{ game.name }} odds over a year</h2>
+    <p>Playing every drawing ({{ x.per_year }} a year). "Top prize" is the chance of hitting {{ o.top_label }} at least once in the year{% if o.p_any %}; "Any prize per draw" is the chance at least one of your plays wins something in a single drawing{% endif %}. Assumes different plays each time.</p>
+    <table class="results-table"><thead><tr><th>Plays per drawing</th><th>Cost per year</th><th>Top prize in a year</th>{% if o.p_any %}<th>Any prize per draw</th>{% endif %}</tr></thead>
+      <tbody>{% for r in x.persp %}<tr><td>{{ r.tickets }}</td><td>{{ r.cost_year }}</td><td>{{ r.top_year }}</td>{% if o.p_any %}<td>{{ r.any_draw }}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+    <p>With one play per drawing, the top prize comes up once every {{ '{:,.0f}'.format(1 / o.p_top) }} drawings on average — {{ years(1 / o.p_top, x.per_year) }}.{% if x.cover_cost %} Buying all {{ '{:,}'.format(o.combos) }} combinations would cost {{ x.cover_cost }}.{% endif %}</p>
+  </section>
+
+  {% if x.mult %}{% set mt = x.mult %}
+  <section class="block">
+    <h2>{{ mt.name }} prize table</h2>
+    <p>What each tier pays with {{ mt.name }} at every multiplier value, from the {{ game.name }} prize rules.</p>
+    <table class="results-table"><thead><tr><th>Tier</th><th>Base</th>{% for k in mt.cols %}<th>{{ k }}×</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in mt.rows %}<tr><td>{{ r.label }}</td><td>{{ r.base }}</td>{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  {% if x.returns %}{% set rt = x.returns %}
+  <section class="block">
+    <h2>Average payback by prize tier</h2>
+    <p>Chance × base prize shows how much each fixed-prize tier pays back on average per play{% if rt.total %} at {{ rt.price }} a play{% endif %}.{% if rt.excluded %} Not included (jackpot, pari-mutuel or variable prizes): {{ rt.excluded|join(', ') }}.{% endif %}</p>
+    <table class="results-table"><thead><tr><th>{{ 'Play' if o.kind == 'digits' else 'Tier' }}</th><th>Odds</th><th>Base prize</th><th>Average per play</th><th>Per $1 spent</th></tr></thead>
+      <tbody>{% for r in rt.rows %}<tr><td>{{ r.label }}</td><td>{{ r.odds }}</td><td>{{ r.prize }}</td><td>{{ r.per_play }}</td><td>{{ r.per_dollar }}</td></tr>{% endfor %}</tbody></table>
+    {% if rt.total %}<p>All fixed prizes together pay back {{ rt.total }} per {{ rt.price }} play on average ({{ rt.total_pct }}){% if game.jackpot %}, before the jackpot{% endif %}. Multipliers and add-ons are not included.</p>
+    {% else %}<p>Each row is a separate play type, so the rows are not added together.</p>{% endif %}
+  </section>
+  {% endif %}
+
+  {% set peers = x.peers|selectattr('x.odds')|list %}
+  {% if peers|length > 1 %}
+  <section class="block">
+    <h2>{{ game.name }} odds compared with {% if game.is_multistate %}other multi-state games{% else %}other {{ game.home_state.name }} games{% endif %}</h2>
+    <table class="results-table sortable"><thead><tr><th>Game</th><th>Price</th><th>Top prize odds</th>{% if peers|selectattr('x.odds.p_any')|list %}<th>Any prize</th>{% endif %}</tr></thead>
+      <tbody>{% for g in peers|sort(attribute='x.odds.p_top', reverse=True) %}<tr class="{{ 'jp' if g.id == game.id }}"><td>{% if g.id == game.id %}{{ g.name }}{% else %}<a href="{{ url(g.path ~ ('odds/' if g.payout_rows else '')) }}">{{ g.name }}</a>{% endif %}</td><td>{{ money2(g.x.price) if g.x.price else '—' }}</td><td data-sort="{{ (1 / g.x.odds.p_top)|round(0) }}">{{ one_in(g.x.odds.p_top) }}</td>{% if peers|selectattr('x.odds.p_any')|list %}<td>{{ one_in(g.x.odds.p_any) if g.x.odds.p_any else '—' }}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+
+  <section class="block tool">
+    <h2>{{ game.name }} odds calculator</h2>
+    <p>Enter how many different plays you buy per drawing and for how many drawings.</p>
+    <div class="odds-calc" data-top="{{ o.p_top }}" data-any="{{ o.p_any or '' }}" data-price="{{ x.price or '' }}" data-top-label="{{ o.top_label }}"></div>
+  </section>
+  {% endif %}
+
+  <section class="block"><h2>{{ game.display_name }} facts</h2>{{ e.glance(game) }}</section>
+  {{ e.faq(odds_faq(game), game.display_name ~ ' odds FAQ') }}
+  {{ e.related(game) }}
+  {{ e.data_note(game) }}
 </div>
 {% endblock %}

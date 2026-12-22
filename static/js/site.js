@@ -291,6 +291,78 @@
     generate();
   }
 
+  // MARK: - Page tools: sortable tables, history search, odds calculator
+
+  function initSortable(table) {
+    const head = table.tHead && table.tHead.rows[0];
+    if (!head) return;
+    Array.from(head.cells).forEach((th, col) => {
+      th.classList.add("sort-th");
+      th.setAttribute("title", "Sort");
+      let asc = false;
+      th.addEventListener("click", () => {
+        asc = !asc;
+        const body = table.tBodies[0];
+        const key = (tr) => {
+          const td = tr.cells[col];
+          const raw = td ? (td.dataset.sort != null ? td.dataset.sort : td.textContent) : "";
+          const n = parseFloat(String(raw).replace(/[$,%×+]|1 in /g, "").replace("−", "-"));
+          return isNaN(n) ? String(raw).trim().toLowerCase() : n;
+        };
+        Array.from(body.rows)
+          .sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * (asc ? 1 : -1); })
+          .forEach((tr) => body.append(tr));
+      });
+    });
+  }
+
+  function initHistorySearch(node) {
+    const table = document.getElementById(node.dataset.table);
+    if (!table) return;
+    const input = el("input", { type: "text", inputmode: "numeric", placeholder: "e.g. 7 23", "aria-label": "Numbers to find" });
+    const out = el("p", { class: "fine" });
+    const run = () => {
+      const want = (input.value.match(/\d+/g) || []).map(Number);
+      let hits = 0;
+      Array.from(table.tBodies[0].rows).forEach((tr) => {
+        const have = (tr.dataset.n || "").split(" ").map(Number);
+        const hit = want.length > 0 && want.every((n) => have.includes(n));
+        tr.classList.toggle("win-row", hit);
+        if (hit) hits++;
+      });
+      out.textContent = want.length ? `${hits} of ${table.tBodies[0].rows.length} draws contain ${want.join(", ")}.` : "";
+    };
+    input.addEventListener("input", run);
+    node.append(el("div", { class: "qp-controls" }, [input]), out);
+  }
+
+  function initOddsCalc(node) {
+    const pTop = parseFloat(node.dataset.top), pAny = parseFloat(node.dataset.any), price = parseFloat(node.dataset.price);
+    if (!(pTop > 0)) return;
+    const plays = el("input", { type: "number", min: "1", value: "1", "aria-label": "Plays per drawing" });
+    const draws = el("input", { type: "number", min: "1", value: "104", "aria-label": "Number of drawings" });
+    const out = el("ul", { class: "facts" });
+    const oneIn = (p) => (p >= 0.5 ? (p * 100).toFixed(1) + "%" : "1 in " + Math.round(1 / p).toLocaleString("en-US"));
+    const run = () => {
+      const t = Math.max(1, Math.floor(+plays.value || 1)), d = Math.max(1, Math.floor(+draws.value || 1));
+      const n = t * d;
+      const top = 1 - Math.pow(1 - pTop, n);
+      const items = [`${node.dataset.topLabel} at least once: ${oneIn(top)}`];
+      if (pAny > 0) {
+        const any = 1 - Math.pow(1 - pAny, n);
+        items.push(`At least one prize of any listed tier: ${oneIn(any)}`);
+        items.push(`Average number of winning plays: ${(n * pAny).toLocaleString("en-US", { maximumFractionDigits: 1 })}`);
+      }
+      if (price > 0) items.push(`Total spent: $${(n * price).toLocaleString("en-US", { maximumFractionDigits: 2 })}`);
+      out.innerHTML = "";
+      items.forEach((txt) => out.append(el("li", { text: txt })));
+    };
+    [plays, draws].forEach((i) => i.addEventListener("input", run));
+    node.append(el("div", { class: "qp-controls" }, [el("label", { text: "Plays per drawing " }, [plays]), el("label", { text: " Drawings " }, [draws])]), out,
+      el("p", { class: "fine", text: "Assumes a different play each time; every drawing is counted separately." }));
+    run();
+  }
+
   window.LottoLive = { match, quickPick };
 
   if (typeof document === "undefined") return;
@@ -298,5 +370,8 @@
     initCountdowns();
     document.querySelectorAll(".checker").forEach(initChecker);
     document.querySelectorAll(".quickpick").forEach(initQuickPick);
+    document.querySelectorAll("table.sortable").forEach(initSortable);
+    document.querySelectorAll(".hist-search").forEach(initHistorySearch);
+    document.querySelectorAll(".odds-calc").forEach(initOddsCalc);
   });
 })();

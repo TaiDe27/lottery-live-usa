@@ -1,25 +1,117 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% set x = game.x %}
 {% block title %}{{ game.display_name }} Past Results – Last {{ game.drawings|length }} Drawings{% endblock %}
 {% block description %}{{ game.display_name }} winning numbers history: the last {{ game.drawings|length }} drawings from {{ game.drawings[-1].drawDate.strftime('%B %-d, %Y') }} to {{ game.latest.drawDate.strftime('%B %-d, %Y') }}{% if game.jackpot %} with jackpot amounts{% endif %}.{% endblock %}
 {% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path), ('Past results', game.path ~ 'history/')]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path), ('Past results', game.path ~ 'history/')]) }}{% endif %}{% endblock %}
 {% block content %}
 <section class="hero"><div class="wrap">
   <h1>{{ game.display_name }} Past Results</h1>
-  <p class="lede">The last {{ game.drawings|length }} drawings, newest first.</p>
+  <p class="lede">The last {{ game.drawings|length }} drawings, newest first{% if x.hist_cols %}, with the sum and number mix of every draw{% endif %}.</p>
 </div></section>
 <div class="wrap">
   {{ m.game_tabs(game, 'history') }}
+  {% if game.shape == 'numeric' %}
+  <section class="block tool">
+    <h2>Find a number in {{ game.name }} history</h2>
+    <p>Type one or more numbers to highlight every draw that contains them.</p>
+    <div class="hist-search" data-table="hist-table"></div>
+  </section>
+  {% endif %}
   <section class="block">
-    <table class="results-table">
-      <thead><tr><th>Date</th><th>Winning numbers</th>{% if game.jackpot %}<th>Jackpot</th>{% endif %}</tr></thead>
+    <table class="results-table" id="hist-table">
+      <thead><tr><th>Date</th><th>Winning numbers</th>{% for c in x.hist_cols %}<th>{{ c }}</th>{% endfor %}{% if game.jackpot %}<th>Jackpot</th>{% endif %}</tr></thead>
       <tbody>
-      {% for d in game.drawings %}
-        <tr><td>{{ d.drawDate.strftime('%a, %b %-d, %Y') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if game.jackpot %}<td>{{ money(d.jackpot) or '—' }}</td>{% endif %}</tr>
+      {% for d in game.drawings %}{% set f = x.rows[loop.index0] %}
+        <tr data-n="{{ d.mainNumbers|join(' ') }}"><td>{{ d.drawDate.strftime('%a, %b %-d, %Y') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if x.hist_cols %}<td>{{ f.a }}</td><td>{{ f.b }}</td>{% if x.hist_cols|length > 2 %}<td>{{ f.c }}</td><td>{{ f.d }}</td><td>{{ f.e }}</td>{% endif %}{% endif %}{% if game.jackpot %}<td>{{ money(d.jackpot) or '—' }}</td>{% endif %}</tr>
       {% endfor %}
       </tbody>
     </table>
   </section>
   {% if game.checker_supported %}<p><a class="btn" href="{{ url(game.path) }}#check">Check your numbers against all {{ game.drawings|length }} draws</a></p>{% endif %}
+
+  {% if x.hist_cols %}
+  <section class="block">
+    <h2>How to read the columns</h2>
+    <ul class="facts">
+    {% if x.cls in ('lotto', 'keno') %}{% set an = x.an %}
+      <li><strong>Sum</strong> adds up the {{ an.drawn }} main numbers. Over every possible {{ game.name }} combination the average sum is {{ an.sum_mean_theory }}; in these {{ an.facts_count }} draws it was {{ an.avg_sum }} (range {{ an.min_sum }}–{{ an.max_sum }}).</li>
+      <li><strong>Odd-Even</strong> counts odd and even main numbers. {{ an.odd_in_pool }} of the {{ an.n_pool }} numbers are odd.</li>
+      <li><strong>Low-High</strong> splits the field at {{ an.mid }}: {{ an.lo }}–{{ an.mid }} is low ({{ an.low_in_pool }} numbers) and {{ an.mid + 1 }}–{{ an.hi }} is high.</li>
+      <li><strong>Repeated</strong> lists main numbers that were also drawn in the previous draw; <strong>Spread</strong> is the highest minus the lowest main number.</li>
+      {% if an.special %}<li>The {{ an.special.name }} is not included in these columns.</li>{% endif %}
+    {% elif x.cls == 'digits' %}
+      <li><strong>Sum</strong> adds the {{ x.an.n }} digits (0–{{ 9 * x.an.n }}). The average over all {{ '{:,}'.format(10 ** x.an.n) }} results is {{ x.an.sum_theory }}; here it was {{ x.an.avg_sum }}.</li>
+      <li><strong>Box type</strong> is how many different orders the digits can be arranged in: a box ticket on a 6-way number wins on any of 6 orders. "single" means every digit is the same.</li>
+      <li><strong>Box order</strong> lists the digits from smallest to largest, so draws with the same box number line up.</li>
+      <li><strong>Front pair</strong> and <strong>back pair</strong> are the first two and last two digits in drawn order, the numbers that pair bets use.</li>
+    {% elif x.cls == 'pop' %}
+      <li><strong>Odd/Even</strong> and <strong>Low/High</strong> describe the drawn number; low is {{ x.an.lo }}–{{ ((x.an.lo + x.an.hi) // 2) }}.</li>
+    {% endif %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="block">
+    <h2>{{ game.name }} results by month</h2>
+    <table class="results-table">
+      <thead><tr><th>Month</th><th>Draws</th><th>Most drawn</th>{% if x.cls in ('lotto', 'keno', 'digits') %}<th>Average sum</th>{% endif %}{% if x.jackpot %}<th>Top jackpot</th>{% endif %}</tr></thead>
+      <tbody>{% for r in x.months %}<tr><td>{{ r.month }}</td><td>{{ r.draws }}</td><td>{{ r.leaders }}</td>{% if x.cls in ('lotto', 'keno', 'digits') %}<td>{{ r.avg_sum }}</td>{% endif %}{% if x.jackpot %}<td>{{ r.jackpot or '—' }}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table>
+  </section>
+
+  {% if x.an and x.an.hot is defined and x.cls in ('lotto', 'keno', 'pop') %}
+  <section class="block">
+    <h2>Most and least drawn in these {{ game.drawings|length }} draws</h2>
+    <table class="results-table"><thead><tr><th>Most drawn</th><th>Times</th><th>Least drawn</th><th>Times</th></tr></thead>
+      <tbody>{% for i in range([x.an.hot|length, x.an.cold|length]|min) %}<tr><td>{{ x.an.hot[i].n }}</td><td>{{ x.an.hot[i].count }}</td><td>{{ x.an.cold[i].n }}</td><td>{{ x.an.cold[i].count }}</td></tr>{% endfor %}</tbody></table>
+    {% if game.stats %}<p><a class="more" href="{{ url(game.path ~ 'statistics/') }}">Full {{ game.name }} frequency table →</a></p>{% endif %}
+  </section>
+  {% elif x.an and x.cls == 'digits' %}
+  <section class="block">
+    <h2>Digits drawn in these {{ game.drawings|length }} draws</h2>
+    <table class="results-table"><thead><tr><th>Digit</th>{% for r in x.an.digit_rows %}<th>{{ r.digit }}</th>{% endfor %}</tr></thead>
+      <tbody><tr><td>Times</td>{% for r in x.an.digit_rows %}<td>{{ r.count }}</td>{% endfor %}</tr><tr><td>Last 10 draws</td>{% for r in x.an.digit_rows %}<td>{{ r.c10 }}</td>{% endfor %}</tr></tbody></table>
+    {% if game.stats %}<p><a class="more" href="{{ url(game.path ~ 'statistics/') }}">Digit frequency by position →</a></p>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if x.weekdays|length > 1 %}
+  <section class="block">
+    <h2>{{ game.name }} results by day of the week</h2>
+    <table class="results-table"><thead><tr><th>Day</th><th>Draws</th><th>Most drawn</th>{% if x.cls in ('lotto', 'keno', 'digits') %}<th>Average sum</th>{% endif %}<th>Latest</th></tr></thead>
+      <tbody>{% for r in x.weekdays %}<tr><td>{{ r.day }}</td><td>{{ r.draws }}</td><td>{{ r.leaders }}</td>{% if x.cls in ('lotto', 'keno', 'digits') %}<td>{{ r.avg_sum }}</td>{% endif %}<td>{{ r.last }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+
+  {% if x.an and x.cls in ('lotto', 'keno') %}{% set an = x.an %}
+  <section class="block">
+    <h2>Numbers repeated from the previous draw</h2>
+    <p>How many of each draw's main numbers had also come up in the draw before it. With {{ an.drawn }} of {{ an.n_pool }} numbers drawn, random draws repeat {{ an.repeat_theory }} numbers on average; these draws repeated {{ an.repeat_avg }}.</p>
+    <table class="results-table"><thead><tr><th>Repeated numbers</th><th>Draws</th></tr></thead>
+      <tbody>{% for k, c in an.repeat_dist %}<tr><td>{{ k }}</td><td>{{ c }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% elif x.an and x.cls == 'digits' %}
+  <section class="block">
+    <h2>Repeated {{ game.name }} results</h2>
+    {% if x.an.repeat_straights %}<p>Exact results drawn more than once: {% for s, c in x.an.repeat_straights %}<strong>{{ s }}</strong> ({{ c }}×){{ ', ' if not loop.last }}{% endfor %}.</p>{% else %}<p>No exact result came up twice in these {{ x.an.total }} draws.</p>{% endif %}
+    {% if x.an.repeat_boxes %}<p>Same digits in any order (box) more than once: {% for s, c in x.an.repeat_boxes %}<strong>{{ s }}</strong> ({{ c }}×){{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if x.jackpot %}
+  <section class="block">
+    <h2>{{ game.name }} jackpot in these draws</h2>
+    <p>The advertised jackpot ranged from {{ x.jackpot.low }} ({{ x.jackpot.low_date }}) to {{ x.jackpot.high }} ({{ x.jackpot.high_date }}).{% if x.jackpot.resets %} It reset {{ x.jackpot.resets|length }} time{{ 's' if x.jackpot.resets|length > 1 }}, which happens after a jackpot is won:{% else %} It did not reset in this period.{% endif %}</p>
+    {% if x.jackpot.resets %}<table class="results-table"><thead><tr><th>Draw</th><th>Jackpot before</th><th>Jackpot after</th></tr></thead>
+      <tbody>{% for r in x.jackpot.resets %}<tr><td>{{ r.date }}</td><td>{{ r.before }}</td><td>{{ r.after }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="block"><h2>{{ game.display_name }} facts</h2>{{ e.glance(game) }}</section>
+  {{ e.faq(history_faq(game), game.display_name ~ ' results FAQ') }}
+  {{ e.related(game) }}
+  {{ e.data_note(game) }}
 </div>
 {% endblock %}

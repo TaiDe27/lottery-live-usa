@@ -405,3 +405,15 @@ body.fc-open{overflow:hidden}
 .fc-table table{border-collapse:collapse;margin-top:8px}.fc-table th,.fc-table td{padding:4px 12px;border-bottom:1px solid var(--line);text-align:left}
 .fc-tip{position:absolute;pointer-events:none;background:#16213a;color:#fff;font-size:12.5px;padding:6px 9px;border-radius:8px;max-width:240px;z-index:2}
 .legend-how{display:inline-block;margin-bottom:3px;color:var(--ink)}
+
+/* Data-driven page content (lotto/content.py) */
+.faq-item{border-radius:16px;background:rgba(255,255,255,.75);border:1px solid rgba(207,221,243,.8);padding:12px 16px;margin:8px 0}
+.faq-item summary{font-weight:700;cursor:pointer;color:var(--navy)}.faq-item p{margin:8px 0 0}
+.link-cols{columns:2 260px;column-gap:28px;padding-left:18px}.link-cols li{margin-bottom:6px;break-inside:avoid}
+.related h3{margin-top:16px;font-size:16px}
+.results-table.kv th{width:32%;text-transform:none;letter-spacing:0;font-size:14px;border-top:1px solid rgba(207,221,243,.8)}
+.results-table.grid10 td,.results-table.grid10 th{text-align:center;padding:6px 4px}
+.sort-th{cursor:pointer;user-select:none}.sort-th:hover{text-decoration:underline}
+.odds-calc input,.hist-search input{width:110px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:rgba(255,255,255,.9)}
+.hist-search input{width:220px}
+@media(max-width:700px){.block{overflow-x:auto}}

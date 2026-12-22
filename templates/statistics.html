@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
+{% import "_extra.html" as e %}
 {% set st = game.stats %}
 {% block title %}{{ game.display_name }} Hot &amp; Cold Numbers – Frequency Statistics{% endblock %}
 {% block description %}How often each {{ game.display_name }} number was drawn in the last {{ game.stats.draws }} drawings: most and least frequent numbers and numbers not seen recently.{% endblock %}
@@ -24,5 +25,155 @@
     {{ pool(game.stats.main_label, game.stats.main) }}
     {% if game.stats.special %}{{ pool(game.stats.special_label, game.stats.special) }}{% endif %}
   </section>
+  {% set an = game.x.an %}
+  {% if an %}
+  <section class="block">
+    <h2>How these numbers are counted</h2>
+    <ul class="facts">
+      <li><strong>Window:</strong> the last {{ an.total }} {{ game.display_name }} drawings, {{ an.first.strftime('%b %-d, %Y') }} to {{ an.last.strftime('%b %-d, %Y') }}.</li>
+      {% if an.cls in ('lotto', 'keno') %}
+      <li><strong>Expected count:</strong> draws × numbers drawn ÷ numbers in the field = {{ an.total }} × {{ an.drawn }} ÷ {{ an.n_pool }} = {{ an.expected_text }} times per number.</li>
+      <li><strong>Difference</strong> is the actual count minus the expected count. In {{ an.total }} draws, differences of a few either way are normal.</li>
+      <li><strong>Last drawn</strong> is the most recent draw in the window that included the number.</li>
+      <li><strong>Average gap</strong> and <strong>longest gap</strong> count the draws between a number's appearances inside the window; a number is drawn every {{ (an.n_pool / an.drawn)|round(1) }} draws on average.</li>
+      {% elif an.cls == 'digits' %}
+      <li><strong>Expected count:</strong> each digit 0–9 has a 1 in 10 chance in every position, so {{ an.total }} draws ÷ 10 = {{ an.expected_pos }} per position and {{ an.expected_digit }} across all {{ an.n }} positions.</li>
+      <li><strong>Result types</strong> group draws by repeated digits; the share of each type comes from counting all {{ '{:,}'.format(10 ** an.n) }} possible results.</li>
+      {% elif an.cls == 'pop' %}
+      <li><strong>Expected count:</strong> one number is drawn from {{ an.n_pool }}, so each appears {{ an.total }} ÷ {{ an.n_pool }} ≈ {{ (an.total / an.n_pool)|round(1) }} times.</li>
+      {% endif %}
+    </ul>
+  </section>
+
+  {% if an.cls in ('lotto', 'keno', 'digits') %}
+  <section class="block">
+    <h2>Last {{ [game.drawings|length, 15]|min }} {{ game.name }} draws in numbers</h2>
+    <table class="results-table"><thead><tr><th>Date</th><th>Numbers</th>{% for c in game.x.hist_cols[:3] %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for d in game.drawings[:15] %}{% set f = game.x.rows[loop.index0] %}<tr><td>{{ d.drawDate.strftime('%b %-d, %Y') }}</td><td>{{ d.mainNumbers|join(' ') }}{% if d.specialNumbers %} + {{ d.specialNumbers|join(' ') }}{% endif %}</td><td>{{ f.a }}</td><td>{{ f.b }}</td><td>{{ f.c }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  {% if an.cls in ('lotto', 'keno', 'pop') %}
+  <section class="block">
+    <h2>Every {{ game.name }} number: frequency table</h2>
+    <p>Click a column heading to sort.</p>
+    <table class="results-table sortable">
+      <thead><tr><th>Number</th><th>Last 10 draws</th><th>Last 25 draws</th><th>All {{ an.total }} draws</th><th>% of draws</th><th>Expected</th>{% if an.cls != 'pop' %}<th>Difference</th><th>Average gap</th><th>Longest gap</th>{% endif %}<th>Last drawn</th></tr></thead>
+      <tbody>{% for r in an.table %}<tr><td>{{ r.n }}</td><td>{{ r.c10 }}</td><td>{{ r.c25 }}</td><td>{{ r.count }}</td><td>{{ r.share }}</td><td>{{ r.expected }}</td>{% if an.cls != 'pop' %}<td>{{ r.diff }}</td><td>{{ r.avg_gap }}</td><td>{{ r.max_gap }}</td>{% endif %}<td data-sort="{{ r.ago if r.ago is not none else 9999 }}">{{ r.last }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% if an.never %}<p>Not drawn in the last {{ an.total }} draws: {{ an.never|join(', ') }}.</p>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if an.cls == 'pop' %}
+  <section class="block">
+    <h2>Odd, even, low and high</h2>
+    <table class="results-table"><thead><tr><th>Type</th><th>Numbers in the field</th><th>Expected</th><th>Drawn</th></tr></thead>
+      <tbody><tr><td>Odd</td><td>{{ an.odd_in_pool }}</td><td>{{ (an.total * an.odd_in_pool / an.n_pool)|round(1) }}</td><td>{{ an.odd }}</td></tr>
+      <tr><td>Even</td><td>{{ an.n_pool - an.odd_in_pool }}</td><td>{{ (an.total * (an.n_pool - an.odd_in_pool) / an.n_pool)|round(1) }}</td><td>{{ an.even }}</td></tr></tbody></table>
+    <p>The same number was drawn twice in a row {{ an.repeats }} times (about {{ an.repeat_theory }} expected).</p>
+    <h3>Last {{ [game.drawings|length, 30]|min }} numbers drawn</h3>
+    <table class="results-table"><thead><tr><th>Date</th><th>Number</th></tr></thead>
+      <tbody>{% for d in game.drawings[:30] %}<tr><td>{{ d.drawDate.strftime('%a, %b %-d, %Y · %-I:%M %p') }}</td><td>{{ d.mainNumbers|join(', ') }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  {% if an.cls in ('lotto', 'keno') %}
+  {% if an.special %}{% set sp = an.special %}
+  <section class="block">
+    <h2>{{ sp.name }} frequency</h2>
+    <p>The {{ sp.name }} is drawn from {{ sp.lo }} to {{ sp.hi }}, so each number is expected {{ sp.expected }} times in {{ an.total }} draws.</p>
+    <table class="results-table sortable">
+      <thead><tr><th>{{ sp.name }}</th><th>Times drawn</th><th>% of draws</th><th>Last drawn</th></tr></thead>
+      <tbody>{% for r in sp.rows %}<tr><td>{{ r.n }}</td><td>{{ r.count }}</td><td>{{ r.share }}</td><td data-sort="{{ r.ago if r.ago is not none else 9999 }}">{{ r.last }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  <section class="block">
+    <h2>Odd and even numbers</h2>
+    <p>{{ an.odd_in_pool }} of the {{ an.n_pool }} numbers are odd. "Share of combinations" is the exact share of all possible draws with that split; "Expected" applies it to these {{ an.facts_count }} draws.</p>
+    <table class="results-table"><thead><tr><th>Split</th><th>Share of combinations</th><th>Expected</th><th>Drawn</th></tr></thead>
+      <tbody>{% for r in an.odd_even %}<tr><td>{{ r.label }}</td><td>{{ r.p }}</td><td>{{ r.expected }}</td><td>{{ r.observed }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+
+  <section class="block">
+    <h2>Low and high numbers</h2>
+    <p>Low is {{ an.lo }}–{{ an.mid }} ({{ an.low_in_pool }} numbers); high is {{ an.mid + 1 }}–{{ an.hi }}.</p>
+    <table class="results-table"><thead><tr><th>Split</th><th>Share of combinations</th><th>Expected</th><th>Drawn</th></tr></thead>
+      <tbody>{% for r in an.low_high %}<tr><td>{{ r.label }}</td><td>{{ r.p }}</td><td>{{ r.expected }}</td><td>{{ r.observed }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+
+  {% if an.sum_rows %}
+  <section class="block">
+    <h2>Sum of the winning numbers</h2>
+    <p>The {{ an.drawn }} main numbers add up to {{ an.sum_mean_theory }} on average over every possible combination. These draws averaged {{ an.avg_sum }} (lowest {{ an.min_sum }}, highest {{ an.max_sum }}).</p>
+    <table class="results-table"><thead><tr><th>Sum range</th><th>Share of combinations</th><th>Expected</th><th>Drawn</th></tr></thead>
+      <tbody>{% for r in an.sum_rows %}<tr><td>{{ r.range }}</td><td>{{ r.p }}</td><td>{{ r.expected }}</td><td>{{ r.observed }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+
+  <section class="block">
+    <h2>Numbers by range</h2>
+    <table class="results-table"><thead><tr><th>Range</th><th>Numbers</th><th>Times drawn</th><th>Expected</th><th>Share</th></tr></thead>
+      <tbody>{% for r in an.decades %}<tr><td>{{ r.range }}</td><td>{{ r.size }}</td><td>{{ r.observed }}</td><td>{{ r.expected }}</td><td>{{ r.share }}</td></tr>{% endfor %}</tbody></table>
+    <p>{{ an.with_consec }} of the {{ an.facts_count }} draws included at least one pair of consecutive numbers.</p>
+  </section>
+
+  {% if an.top_pairs %}
+  <section class="block">
+    <h2>Number pairs drawn together</h2>
+    <p>Any given pair is expected together {{ an.pair_expect }} times in {{ an.total }} draws. Pairs seen most often:</p>
+    <table class="results-table"><thead><tr><th>Pair</th><th>Times together</th></tr></thead>
+      <tbody>{% for p in an.top_pairs %}<tr><td>{{ p.pair }}</td><td>{{ p.count }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+
+  {% elif an.cls == 'digits' %}
+  <section class="block">
+    <h2>Digit frequency by position</h2>
+    <p>Each cell counts how often a digit was drawn in that position. Expected: {{ an.expected_pos }} per cell.</p>
+    <table class="results-table"><thead><tr><th>Digit</th>{% for p in an.positions %}<th>{{ p }} digit</th>{% endfor %}<th>All positions</th></tr></thead>
+      <tbody>{% for r in an.pos_table %}<tr><td>{{ r.digit }}</td>{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}<td>{{ r.total }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <section class="block">
+    <h2>Every digit: recent and overall counts</h2>
+    <table class="results-table sortable"><thead><tr><th>Digit</th><th>Last 10 draws</th><th>Last 25 draws</th><th>All {{ an.total }} draws</th><th>Expected</th>{% for p in an.positions %}<th>Draws since, {{ p }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in an.digit_rows %}<tr><td>{{ r.digit }}</td><td>{{ r.c10 }}</td><td>{{ r.c25 }}</td><td>{{ r.count }}</td><td>{{ r.expected }}</td>{% for v in r.since %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+    <p class="fine">"Draws since" counts back from the latest draw (0 = in the latest draw) to the last time the digit appeared in that position.</p>
+  </section>
+  <section class="block">
+    <h2>Result types: repeated digits</h2>
+    <table class="results-table"><thead><tr><th>Type</th><th>Box ways</th><th>Share of all results</th><th>Expected</th><th>Drawn</th></tr></thead>
+      <tbody>{% for r in an.pattern_rows %}<tr><td>{{ r.name }}</td><td>{{ r.ways }}</td><td>{{ r.p }}</td><td>{{ r.expected }}</td><td>{{ r.observed }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% set dp = game.x.dpairs %}
+  {% if dp %}
+  <section class="block">
+    <h2>Front pairs, back pairs and box numbers</h2>
+    <p>Each 2-digit pair has a 1 in 100 chance per draw, so a pair is expected {{ dp.pair_expected }} times in {{ dp.total }} draws. {{ dp.distinct_boxes }} different box numbers came up.</p>
+    <table class="results-table"><thead><tr><th>Front pair</th><th>Times</th><th>Back pair</th><th>Times</th></tr></thead>
+      <tbody>{% for i in range([dp.front|length, dp.back|length]|max) %}<tr><td>{{ dp.front[i][0] if i < dp.front|length else '' }}</td><td>{{ dp.front[i][1] if i < dp.front|length else '' }}</td><td>{{ dp.back[i][0] if i < dp.back|length else '' }}</td><td>{{ dp.back[i][1] if i < dp.back|length else '' }}</td></tr>{% endfor %}</tbody></table>
+    <h3>Front pair grid (first digit down, second digit across)</h3>
+    <table class="results-table grid10"><thead><tr><th></th>{% for b in range(10) %}<th>{{ b }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in dp.front_grid %}<tr><th>{{ r.first }}</th>{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+    <h3>Back pair grid</h3>
+    <table class="results-table grid10"><thead><tr><th></th>{% for b in range(10) %}<th>{{ b }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in dp.back_grid %}<tr><th>{{ r.first }}</th>{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+    <h3>Most drawn box numbers (digits in any order)</h3>
+    <table class="results-table"><thead><tr><th>Box number</th><th>Times</th></tr></thead>
+      <tbody>{% for b, c in dp.boxes %}<tr><td>{{ b }}</td><td>{{ c }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  <section class="block">
+    <h2>Digit sums</h2>
+    <p>The {{ an.n }} digits add up to {{ an.sum_theory }} on average over all results; these draws averaged {{ an.avg_sum }}.</p>
+    <table class="results-table"><thead><tr><th>Sum</th><th>Share of all results</th><th>Expected</th><th>Drawn</th></tr></thead>
+      <tbody>{% for r in an.sum_rows %}<tr><td>{{ r.range }}</td><td>{{ r.p }}</td><td>{{ r.expected }}</td><td>{{ r.observed }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  {% endif %}
+  <section class="block"><h2>{{ game.display_name }} facts</h2>{{ e.glance(game) }}</section>
+  {{ e.faq(stats_faq(game), game.display_name ~ ' statistics FAQ') }}
+  {{ e.related(game) }}
+  {{ e.data_note(game) }}
 </div>
 {% endblock %}

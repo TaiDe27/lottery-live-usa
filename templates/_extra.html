@@ -1,0 +1,63 @@
+{# Shared blocks for the data-driven page content built in lotto/content.py and lotto/faq.py. #}
+
+{% macro faq(items, title='Frequently asked questions') -%}
+{% if items %}
+<section class="block faq">
+  <h2>{{ title }}</h2>
+  {% for q, a in items %}<details class="faq-item"{% if loop.index <= 2 %} open{% endif %}><summary>{{ q }}</summary><p>{{ a }}</p></details>{% endfor %}
+</section>
+<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": faq_ld(items)}|tojson_compact|replace('</', '<\\/')|safe }}</script>
+{% endif %}
+{%- endmacro %}
+
+{% macro related(game) -%}
+{% set r = game.x.rel %}
+<section class="block related">
+  <h2>More about {{ game.display_name }}</h2>
+  <ul class="link-cols">
+    <li><a href="{{ url(game.path) }}">{{ game.name }} latest results &amp; number checker</a></li>
+    <li><a href="{{ url(game.path ~ 'history/') }}">{{ game.name }} past {{ game.drawings|length }} draws</a></li>
+    <li><a href="{{ url(game.path ~ 'drawing-time/') }}">{{ game.name }} drawing time &amp; schedule</a></li>
+    {% if game.payout_rows %}<li><a href="{{ url(game.path ~ 'odds/') }}">{{ game.name }} prizes &amp; odds</a></li>{% endif %}
+    {% if game.stats %}<li><a href="{{ url(game.path ~ 'statistics/') }}">{{ game.name }} hot &amp; cold numbers</a></li>{% endif %}
+    {% if game.home_state and not game.is_multistate %}<li><a href="{{ url('/' ~ game.home_state.slug ~ '/') }}">All {{ game.home_state.name }} lottery results</a></li>{% endif %}
+  </ul>
+  {% if r.state_games %}
+  <h3>Other {{ game.home_state.name }} games</h3>
+  <ul class="link-cols">{% for g in r.state_games %}<li><a href="{{ url(g.path) }}">{{ g.name }}</a> — {{ g.draw_days|join(', ') }} {{ g.draw_time_local }} {{ g.tz_abbr }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if r.similar %}
+  <h3>Similar games in other states</h3>
+  <ul class="link-cols">{% for g in r.similar %}<li><a href="{{ url(g.path) }}">{{ g.display_name }}</a>{% if g.x.odds %} — top prize {{ one_in(g.x.odds.p_top) }}{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if r.multistate %}
+  <h3>Multi-state games</h3>
+  <ul class="link-cols">{% for g in r.multistate %}<li><a href="{{ url(g.path) }}">{{ g.name }}</a>{% if g.jackpot %} — jackpot {{ g.jackpot.text }}{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+  <h3>Tools</h3>
+  <ul class="link-cols">{% for p, label in r.tools %}<li><a href="{{ url(p) }}">{{ label }}</a></li>{% endfor %}</ul>
+</section>
+{%- endmacro %}
+
+{% macro data_note(game) -%}
+<p class="fine">Data: official {{ game.display_name }} results, {{ game.drawings|length }} drawings from {{ game.drawings[-1].drawDate.strftime('%b %-d, %Y') }} to {{ game.latest.drawDate.strftime('%b %-d, %Y') }}. Prize amounts are for reference; the official lottery's figures are final.</p>
+{%- endmacro %}
+
+{# A k-of-N "how to play" table, used on the results and odds pages. #}
+{% macro glance(game) -%}
+{% set x = game.x %}{% set o = x.odds %}
+<table class="results-table kv">
+  <tbody>
+    {% if game.pick and game.pick.mainCount %}<tr><th>How to play</th><td>{{ rules_text(game) }}</td></tr>{% endif %}
+    {% if x.price %}<tr><th>Price per play</th><td>{{ money2(x.price) }}{% for a in (game.pick or {}).get('addOns') or [] %} · {{ a.name }} +{{ money2(a.price|float) }}{% endfor %}</td></tr>{% endif %}
+    {% if game.draw_days %}<tr><th>Drawings</th><td>{{ game.draw_days|join(', ') }} at {{ game.draw_time_local }} {{ game.tz_abbr }} ({{ x.sched.per_week }} a week, about {{ x.per_year }} a year)</td></tr>{% endif %}
+    {% if game.jackpot %}<tr><th>Jackpot</th><td>{{ game.jackpot.text }}{% if game.jackpot.cash_text %} (cash {{ game.jackpot.cash_text }}){% endif %}</td></tr>
+    {% elif game.fixed_top_prize %}<tr><th>Top prize</th><td>{{ game.fixed_top_prize }}</td></tr>{% endif %}
+    {% if o %}<tr><th>Top prize odds</th><td>{{ one_in(o.p_top) }} ({{ o.top_label }})</td></tr>
+    {% if o.p_any %}<tr><th>Odds of any listed prize</th><td>{{ one_in(o.p_any) }}</td></tr>{% endif %}
+    <tr><th>Possible combinations</th><td>{{ '{:,}'.format(o.combos) }}{% if x.cover_cost %} (all of them would cost {{ x.cover_cost }}){% endif %}</td></tr>{% endif %}
+    <tr><th>Sold in</th><td>{% if game.is_multistate %}{{ game.states|length }} jurisdictions{% elif game.home_state %}{{ game.home_state.name }}{% endif %}</td></tr>
+    <tr><th>Draws on file</th><td>{{ game.drawings|length }} ({{ game.drawings[-1].drawDate.strftime('%b %-d, %Y') }} – {{ game.latest.drawDate.strftime('%b %-d, %Y') }})</td></tr>
+  </tbody>
+</table>
+{%- endmacro %}

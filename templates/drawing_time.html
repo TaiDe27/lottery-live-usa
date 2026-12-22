@@ -1,13 +1,9 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
+{% import "_extra.html" as e %}
 {% block title %}What Time Is the {{ game.display_name }} Drawing? Schedule &amp; Countdown{% endblock %}
 {% block description %}{{ game.display_name }} is drawn {{ game.draw_days|join(', ') }} at {{ game.draw_time_local }} {{ game.tz_abbr }}. See the drawing time in your time zone with a live countdown to the next draw.{% endblock %}
-{% block head %}
-<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
-  {"@type": "Question", "name": "What time is the " ~ game.display_name ~ " drawing?", "acceptedAnswer": {"@type": "Answer", "text": game.display_name ~ " is drawn " ~ (game.draw_days|join(', ')) ~ " at " ~ game.draw_time_local ~ " " ~ game.tz_abbr ~ ". Ticket sales close shortly before the drawing; check your state lottery for the exact cutoff."}},
-  {"@type": "Question", "name": "What days is " ~ game.display_name ~ " drawn?", "acceptedAnswer": {"@type": "Answer", "text": (game.draw_days|join(', '))}}
-]}|tojson_compact|replace('</', '<\\/')|safe }}</script>
-{% endblock %}
+
 {% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path), ('Drawing time', game.path ~ 'drawing-time/')]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path), ('Drawing time', game.path ~ 'drawing-time/')]) }}{% endif %}{% endblock %}
 {% block content %}
 <section class="hero"><div class="wrap">
@@ -32,5 +28,48 @@
     <h2>Latest {{ game.name }} result</h2>
     <div class="result-card single"><div class="rc-main"><div class="rc-label">{{ game.latest.drawDate.strftime('%A, %B %-d, %Y') }}</div>{{ m.balls(game, game.latest, 'lg') }}</div></div>
   </section>
+  {% set sc = game.x.sched %}
+  {% if sc.rows %}
+  <section class="block">
+    <h2>{{ game.name }} drawings for the next 4 weeks, in every US time zone</h2>
+    <table class="results-table">
+      <thead><tr><th>Date ({{ game.tz_abbr }})</th>{% for z in sc.zones %}<th>{{ z }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in sc.rows %}<tr><td>{{ r.date }}</td>{% for t in r.zones %}<td>{{ t }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  {% endif %}
+  {% if sc.state_rows|length > 1 %}
+  <section class="block">
+    <h2>{{ game.name }} drawing time in each state</h2>
+    <p>Local clock time of the next drawing where {{ game.name }} is sold (states with more than one time zone use the zone of most of the state).</p>
+    <table class="results-table"><thead><tr><th>State</th><th>Local time</th></tr></thead>
+      <tbody>{% for r in sc.state_rows %}<tr><td><a href="{{ url('/' ~ r.state.slug ~ '/') }}">{{ r.state.name }}</a></td><td>{{ r.time }} {{ r.zone }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  <section class="block">
+    <h2>{{ game.name }} schedule facts</h2>
+    <ul class="facts">
+      <li>{{ sc.per_week }} drawing{{ 's' if sc.per_week > 1 }} a week, about {{ sc.per_year }} a year.</li>
+      {% if game.draw_schedule %}<li>Official schedule: {{ game.draw_schedule }}.</li>{% endif %}
+      {% if sc.avg_gap %}<li>Average gap between the stored draws: {{ sc.avg_gap }} days.</li>{% endif %}
+      <li>Stored draws by weekday: {% for r in sc.by_day %}{{ r.day }} {{ r.count }}{{ ', ' if not loop.last }}{% endfor %}.</li>
+      <li>How the upcoming times are worked out: the weekdays and local clock time of the {{ [game.drawings|length, 40]|min }} most recent draws, converted to each zone for that exact date, so daylight saving changes are applied per date.</li>
+    </ul>
+  </section>
+  <section class="block">
+    <h2>Recent {{ game.name }} drawings</h2>
+    <table class="results-table"><thead><tr><th>Date</th><th>Time ({{ game.tz_abbr }})</th><th>Winning numbers</th></tr></thead>
+      <tbody>{% for r in sc.recent %}<tr><td>{{ r.date }}</td><td>{{ r.time }}</td><td>{{ m.balls(game, r.d, 'sm') }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% if sc.others %}
+  <section class="block">
+    <h2>{% if game.is_multistate %}Other multi-state drawings{% else %}Other {{ game.home_state.name }} drawings{% endif %}</h2>
+    <table class="results-table"><thead><tr><th>Game</th><th>Days</th><th>Time</th></tr></thead>
+      <tbody>{% for g in sc.others %}<tr><td><a href="{{ url(g.path ~ 'drawing-time/') }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  {{ e.faq(time_faq(game), game.display_name ~ ' drawing time FAQ') }}
+  {{ e.related(game) }}
+  {{ e.data_note(game) }}
 </div>
 {% endblock %}

@@ -1,15 +1,11 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
+{% import "_extra.html" as e %}
 {% set latest = game.latest %}
 {% set nums_text %}{% if game.shape == 'teamPick' %}{{ latest.winningTeams|join(', ') }}{% elif game.shape == 'cardDraw' %}{{ latest.pokerCards|join(', ') }}{% elif game.shape == 'horseRace' %}{{ latest.derbyPositions|join('-') }}{% else %}{{ latest.mainNumbers|join('-') }}{% if latest.specialNumbers %} {{ (game.pick or {}).get('specialName') or 'Bonus' }} {{ latest.specialNumbers|join(', ') }}{% endif %}{% endif %}{% endset %}
 {% block title %}{{ game.display_name }} Results &amp; Winning Numbers – {{ latest.drawDate.strftime('%b %-d, %Y') }}{% endblock %}
 {% block description %}Latest {{ game.display_name }} winning numbers for {{ latest.drawDate.strftime('%A, %B %-d, %Y') }}: {{ nums_text|trim }}.{% if game.jackpot %} Next jackpot {{ game.jackpot.text }}.{% endif %} Next drawing countdown, past results, prizes and odds.{% endblock %}
-{% block head %}
-<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
-  {"@type": "Question", "name": "What are the latest " ~ game.display_name ~ " winning numbers?", "acceptedAnswer": {"@type": "Answer", "text": "The " ~ game.display_name ~ " winning numbers for " ~ latest.drawDate.strftime('%A, %B %-d, %Y') ~ " are " ~ (nums_text|trim) ~ "."}},
-  {"@type": "Question", "name": "When is the next " ~ game.display_name ~ " drawing?", "acceptedAnswer": {"@type": "Answer", "text": game.display_name ~ " is drawn " ~ (game.draw_days|join(', ')) ~ " at " ~ game.draw_time_local ~ " " ~ game.tz_abbr ~ "."}}
-]}|tojson_compact|replace('</', '<\\/')|safe }}</script>
-{% endblock %}
+
 {% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path)]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path)]) }}{% endif %}{% endblock %}
 {% block content %}
 <section class="hero"><div class="wrap">
@@ -30,10 +26,10 @@
   <section class="block">
     <h2>Recent {{ game.name }} results</h2>
     <table class="results-table">
-      <thead><tr><th>Date</th><th>Winning numbers</th>{% if game.jackpot %}<th>Jackpot</th>{% endif %}</tr></thead>
+      <thead><tr><th>Date</th><th>Winning numbers</th>{% for c in game.x.hist_cols[:2] %}<th>{{ c }}</th>{% endfor %}{% if game.jackpot %}<th>Jackpot</th>{% endif %}</tr></thead>
       <tbody>
-      {% for d in game.drawings[:10] %}
-        <tr><td>{{ d.drawDate.strftime('%a, %b %-d, %Y') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if game.jackpot %}<td>{{ money(d.jackpot) or '—' }}</td>{% endif %}</tr>
+      {% for d in game.drawings[:20] %}{% set f = game.x.rows[loop.index0] %}
+        <tr><td>{{ d.drawDate.strftime('%a, %b %-d, %Y') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if game.x.hist_cols %}<td>{{ f.a }}</td><td>{{ f.b }}</td>{% endif %}{% if game.jackpot %}<td>{{ money(d.jackpot) or '—' }}</td>{% endif %}</tr>
       {% endfor %}
       </tbody>
     </table>
@@ -45,6 +41,7 @@
     {% if game.checker_supported %}
     <p>Enter the numbers on your ticket. We compare them against every one of the last {{ game.drawings|length }} draws.</p>
     <div class="checker" data-game="game-data"></div>
+    <p class="fine">How it works: your numbers are compared with each of the {{ game.drawings|length }} stored {{ game.name }} draws ({{ game.drawings[-1].drawDate.strftime('%b %-d, %Y') }} – {{ game.latest.drawDate.strftime('%b %-d, %Y') }}) using the game's prize rules{% if game.power_play %}, with {{ game.power_play.name }} applied when you tick it{% endif %}. Nothing you type leaves your browser.</p>
     {% else %}
     <p>Online checking isn't available for this game yet. Use the <a href="{{ app_store_url }}" rel="noopener">Lottery Live app</a> to scan or save your ticket and check it automatically.</p>
     {% endif %}
@@ -55,6 +52,67 @@
     <h2>{{ game.name }} quick pick generator</h2>
     <p>Generate random numbers that follow {{ game.name }}'s official rules. Every combination has the same chance of winning.</p>
     <div class="quickpick" data-game="game-data"></div>
+    <p class="fine">Each line follows {{ game.name }}'s rules{% if game.pick and game.pick.mainCount %}: {{ rules_text(game)|lower|replace('pick ', '', 1) }}{% endif %} Numbers are drawn at random in your browser.</p>
+  </section>
+  {% endif %}
+
+  {% set x = game.x %}
+  {% if x.latest_facts %}
+  <section class="block">
+    <h2>{{ latest.drawDate.strftime('%B %-d') }} draw at a glance</h2>
+    {% set f = x.latest_facts %}
+    {% if x.cls in ('lotto', 'keno') %}{% set an = x.an %}
+    <table class="results-table kv"><tbody>
+      <tr><th>Sum of the main numbers</th><td>{{ f.sum }}{% if an %} (average of the last {{ an.facts_count }} draws: {{ an.avg_sum }}; over all combinations: {{ an.sum_mean_theory }}){% endif %}</td></tr>
+      <tr><th>Odd / even</th><td>{{ f.odd }} odd, {{ f.even }} even</td></tr>
+      <tr><th>Low / high</th><td>{{ f.low }} low ({{ an.lo if an else '' }}–{{ an.mid if an else '' }}), {{ f.high }} high</td></tr>
+      <tr><th>Spread</th><td>{{ f.spread }} (lowest to highest number)</td></tr>
+      <tr><th>Consecutive pairs</th><td>{{ f.consec or 'None' }}</td></tr>
+      {% if x.latest_repeats is defined %}<tr><th>Repeated from the previous draw</th><td>{{ x.latest_repeats|join(', ') if x.latest_repeats else 'None' }}{% if an %} (draws repeat {{ an.repeat_avg }} numbers on average){% endif %}</td></tr>{% endif %}
+    </tbody></table>
+    {% else %}
+    <table class="results-table kv"><tbody>
+      <tr><th>Digit sum</th><td>{{ f.a }}{% if x.an %} (average of the last {{ x.an.total }} draws: {{ x.an.avg_sum }}; over all results: {{ x.an.sum_theory }}){% endif %}</td></tr>
+      <tr><th>Box type</th><td>{{ f.b }}{% if f.b != 'single' %} — a box ticket with these digits in any order wins{% endif %}</td></tr>
+      <tr><th>Digits in box order</th><td>{{ f.c }}</td></tr>
+    </tbody></table>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="block">
+    <h2>{{ game.display_name }} at a glance</h2>
+    {{ e.glance(game) }}
+    {% if x.odds and x.odds.rows %}
+    <h3>Prize tiers and odds</h3>
+    <table class="results-table">
+      <thead><tr><th>Match</th><th>Odds</th>{% if x.odds.kind != 'pop' %}<th>Prize</th>{% endif %}</tr></thead>
+      <tbody>{% for r in x.odds.rows[:8] %}<tr><td>{{ r.label }}</td><td>{{ r.odds }}</td>{% if x.odds.kind != 'pop' %}<td>{{ r.prize or 'Not listed' }}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table>
+    {% if game.payout_rows %}<p><a class="more" href="{{ url(game.path ~ 'odds/') }}">Full {{ game.name }} prize chart and odds →</a></p>{% endif %}
+    {% endif %}
+  </section>
+
+  {% if x.an and x.an.hot is defined and x.cls in ('lotto', 'keno', 'pop') %}
+  <section class="block">
+    <h2>{{ game.name }} number trends</h2>
+    <p>Over the last {{ x.an.total }} drawings, the most drawn numbers were {% for r in x.an.hot[:3] %}<strong>{{ r.n }}</strong> ({{ r.count }}×){{ ', ' if not loop.last }}{% endfor %} and the least drawn were {% for r in x.an.cold[:3] %}<strong>{{ r.n }}</strong> ({{ r.count }}×){{ ', ' if not loop.last }}{% endfor %}. Each number appears {{ x.an.expected_text if x.an.expected_text is defined else (x.an.total / x.an.n_pool)|round(1) }} times on average in that many draws.</p>
+    {% if game.stats %}<p><a class="more" href="{{ url(game.path ~ 'statistics/') }}">Every {{ game.name }} number's frequency →</a></p>{% endif %}
+  </section>
+  {% elif x.an and x.cls == 'digits' %}
+  <section class="block">
+    <h2>{{ game.name }} digit trends</h2>
+    <p>Over the last {{ x.an.total }} drawings, the most drawn digits were {% for d in x.an.hot %}<strong>{{ d }}</strong>{{ ', ' if not loop.last }}{% endfor %} and the least drawn were {% for d in x.an.cold %}<strong>{{ d }}</strong>{{ ', ' if not loop.last }}{% endfor %}. Each digit appears {{ x.an.expected_digit }} times on average across all positions.</p>
+    {% if game.stats %}<p><a class="more" href="{{ url(game.path ~ 'statistics/') }}">Digit frequency by position →</a></p>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if game.upcoming %}
+  <section class="block">
+    <h2>Upcoming {{ game.name }} drawings</h2>
+    <table class="results-table"><thead><tr><th>Date</th><th>{{ game.tz_abbr or 'Local' }}</th><th>ET</th><th>PT</th></tr></thead>
+      <tbody>{% for d in game.upcoming[:5] %}<tr><td>{{ (d|in_zone(game.tz)).strftime('%A, %B %-d, %Y') }}</td><td>{{ (d|in_zone(game.tz)).strftime('%-I:%M %p') }}</td><td>{{ (d|in_zone('America/New_York')).strftime('%-I:%M %p') }}</td><td>{{ (d|in_zone('America/Los_Angeles')).strftime('%-I:%M %p') }}</td></tr>{% endfor %}</tbody></table>
+    <p><a class="more" href="{{ url(game.path ~ 'drawing-time/') }}">{{ game.name }} drawing times in every time zone →</a></p>
   </section>
   {% endif %}
 
@@ -87,6 +145,9 @@
     <div class="chips">{% for s in game.states %}<a href="{{ url('/' ~ s.slug ~ '/') }}">{{ s.name }}</a>{% endfor %}</div>
   </section>
   {% endif %}
+  {{ e.faq(game_faq(game), game.display_name ~ ' FAQ') }}
+  {{ e.related(game) }}
+  {{ e.data_note(game) }}
 </div>
 <script type="application/json" id="game-data">{{ payload|tojson_compact|replace('</', '<\\/')|safe }}</script>
 {% endblock %}

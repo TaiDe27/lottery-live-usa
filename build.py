@@ -19,6 +19,8 @@ from zoneinfo import ZoneInfo
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from lotto import faq as faqs
+from lotto.content import enrich, money2, num, one_in, pct, years_text
 from lotto.model import US_ZONES, Site, format_money
 
 ROOT = Path(__file__).parent
@@ -256,6 +258,10 @@ class Builder:
             google_site_verification=os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip(),
             api_url=os.environ.get("API_URL", DEFAULT_API_URL).rstrip("/"), support_email=SUPPORT_EMAIL,
             legal_name=os.environ.get("LEGAL_NAME", "").strip(), prices=PRICES,
+            one_in=one_in, money2=money2, pct=pct, num=num, years=years_text, rules_text=faqs.rules_text,
+            game_faq=faqs.game_faq, history_faq=faqs.history_faq, time_faq=faqs.time_faq, odds_faq=faqs.odds_faq,
+            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq,
+            faq_ld=lambda items: [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items],
         )
         self.env.globals["crumb_ld"] = lambda items: json.dumps({
             "@context": "https://schema.org", "@type": "BreadcrumbList",
@@ -337,6 +343,7 @@ def main():
     parser.add_argument("--site-url", default=os.environ.get("SITE_URL", DEFAULT_SITE_URL))
     args = parser.parse_args()
     site = Site(Path(args.data), ROOT / "data" / "states.json", now=datetime.now(timezone.utc))
+    enrich(site)
     Builder(site, Path(args.out), args.site_url).build()
 
 

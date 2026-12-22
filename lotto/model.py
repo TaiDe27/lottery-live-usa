@@ -85,7 +85,7 @@ class Site:
             code = cfg["stateCode"]
             meta = state_meta.get(code, {})
             state = {"code": code, "slug": slug, "name": meta.get("name", code),
-                     "game_ids": []}
+                     "tz": meta.get("timezoneIdentifier"), "game_ids": []}
             self.states.append(state)
             for raw in cfg["games"]:
                 gid = raw["id"]

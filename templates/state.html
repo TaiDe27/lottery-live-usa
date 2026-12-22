@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
+{% import "_extra.html" as e %}
 {% block title %}{{ state.name }} Lottery Results &amp; Winning Numbers{% endblock %}
 {% block description %}Latest {{ state.name }} lottery results for {{ games|map(attribute='name')|list|join(', ') }}. Winning numbers, jackpots, past results and drawing times.{% endblock %}
 {% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/')]) }}{% endblock %}
@@ -17,5 +18,46 @@
       <tbody>{% for g in games %}<tr><td><a href="{{ url(g.path ~ 'drawing-time/') }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}</tbody>
     </table>
   </section>
+  <section class="block">
+    <h2>{{ state.name }} games compared</h2>
+    <table class="results-table sortable">
+      <thead><tr><th>Game</th><th>Price</th><th>Top prize</th><th>Top prize odds</th><th>Latest draw</th></tr></thead>
+      <tbody>{% for g in games %}<tr><td><a href="{{ url(g.path) }}">{{ g.name }}</a></td><td>{{ money2(g.x.price) if g.x.price else '—' }}</td><td>{{ g.jackpot.text if g.jackpot else (g.fixed_top_prize or '—') }}</td><td data-sort="{{ (1 / g.x.odds.p_top)|round(0) if g.x.odds else 999999999999 }}">{{ one_in(g.x.odds.p_top) if g.x.odds else '—' }}</td><td>{{ g.latest.drawDate.strftime('%b %-d, %Y') }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="fine">Top prize odds are for one play, worked out from each game's number field (and bonus ball, where it has one). Click a heading to sort.</p>
+  </section>
+  {% set jg = games|selectattr('jackpot')|list %}
+  {% if jg %}
+  <section class="block">
+    <h2>{{ state.name }} jackpots right now</h2>
+    <table class="results-table"><thead><tr><th>Game</th><th>Next jackpot</th><th>Cash value</th><th>Next drawing</th></tr></thead>
+      <tbody>{% for g in jg|sort(attribute='jackpot.amount', reverse=True) %}<tr><td><a href="{{ url(g.path) }}">{{ g.name }}</a></td><td>{{ g.jackpot.text }}</td><td>{{ g.jackpot.cash_text or '—' }}</td><td>{% if g.upcoming %}{{ (g.upcoming[0]|in_zone(g.tz)).strftime('%a, %b %-d · %-I:%M %p') }} {{ g.tz_abbr }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  {% set mg = games|selectattr('is_multistate')|list %}
+  {% if mg %}
+  <section class="block">
+    <h2>Multi-state games sold in {{ state.name }}</h2>
+    <table class="results-table"><thead><tr><th>Game</th><th>How to play</th><th>Price</th><th>Top prize odds</th><th>Latest numbers</th></tr></thead>
+      <tbody>{% for g in mg %}<tr><td><a href="{{ url(g.path) }}">{{ g.name }}</a></td><td>{{ rules_text(g) }}</td><td>{{ money2(g.state_prices[state.code].price) if g.state_prices and state.code in g.state_prices and g.state_prices[state.code].price else (money2(g.x.price) if g.x.price else '—') }}</td><td>{{ one_in(g.x.odds.p_top) if g.x.odds else '—' }}</td><td>{{ g.latest.mainNumbers|join(' ') }}{% if g.latest.specialNumbers %} + {{ g.latest.specialNumbers|join(' ') }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  <section class="block">
+    <h2>{{ state.name }} drawings per week</h2>
+    <table class="results-table sortable"><thead><tr><th>Game</th><th>Drawings a week</th><th>About a year</th><th>Draws on file</th><th>Since</th></tr></thead>
+      <tbody>{% for g in games %}<tr><td><a href="{{ url(g.path ~ 'drawing-time/') }}">{{ g.name }}</a></td><td>{{ g.x.sched.per_week }}</td><td>{{ g.x.per_year }}</td><td>{{ g.drawings|length }}</td><td>{{ g.drawings[-1].drawDate.strftime('%b %-d, %Y') }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <section class="block">
+    <h2>How to play {{ state.name }} lottery games</h2>
+    <table class="results-table"><thead><tr><th>Game</th><th>How to play</th></tr></thead>
+      <tbody>{% for g in games|rejectattr('is_multistate') %}<tr><td><a href="{{ url(g.path) }}">{{ g.name }}</a></td><td>{{ rules_text(g) }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <section class="block">
+    <h2>{{ state.name }} lottery pages</h2>
+    <ul class="link-cols">{% for g in games %}{% if g.payout_rows %}<li><a href="{{ url(g.path ~ 'odds/') }}">{{ g.name }} prizes &amp; odds</a></li>{% endif %}{% if g.stats %}<li><a href="{{ url(g.path ~ 'statistics/') }}">{{ g.name }} hot &amp; cold numbers</a></li>{% endif %}<li><a href="{{ url(g.path ~ 'history/') }}">{{ g.name }} past results</a></li>{% endfor %}</ul>
+    <h3>Tools</h3>
+    <ul class="link-cols"><li><a href="{{ url('/check-numbers/') }}">Lottery number checker</a></li><li><a href="{{ url('/quick-picks/') }}">Quick pick generator</a></li><li><a href="{{ url('/lottery-wheels/') }}">Lottery wheels</a></li><li><a href="{{ url('/pick-3-pick-4-wheels/') }}">Pick 3 &amp; Pick 4 wheels</a></li><li><a href="{{ url('/jackpots/') }}">Current jackpots</a></li><li><a href="{{ url('/draw-times/') }}">All drawing times</a></li></ul>
+  </section>
+  {{ e.faq(state_faq(state, games), state.name ~ ' lottery FAQ') }}
 </div>
 {% endblock %}
