@@ -22,6 +22,7 @@
     {{ m.countdown(game) }}
   </div>
   {{ m.game_tabs(game, 'results') }}
+  {% if game.hub %}<div class="note">{{ game.name }} is one of {{ game.hub.sessions|length }} daily sessions. See <a href="{{ url(game.hub.path) }}">all {{ game.hub.name }} results, draw times and number frequency on one page</a>.</div>{% endif %}
 
   <section class="block">
     <h2>Recent {{ game.name }} results</h2>

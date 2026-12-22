@@ -21,6 +21,7 @@
 </div></section>
 <div class="wrap">
   {{ m.game_tabs(game, 'stats') }}
+  {% if game.hub %}<div class="note">{{ game.name }} is one of {{ game.hub.sessions|length }} daily sessions. See <a href="{{ url(game.hub.path) }}">all {{ game.hub.name }} results, draw times and number frequency on one page</a>.</div>{% endif %}
   <section class="block">
     {{ pool(game.stats.main_label, game.stats.main) }}
     {% if game.stats.special %}{{ pool(game.stats.special_label, game.stats.special) }}{% endif %}

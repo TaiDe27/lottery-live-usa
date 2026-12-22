@@ -11,6 +11,7 @@
 </div></section>
 <div class="wrap">
   {{ m.game_tabs(game, 'odds') }}
+  {% if game.hub %}<div class="note">{{ game.name }} is one of {{ game.hub.sessions|length }} daily sessions. See <a href="{{ url(game.hub.path) }}">all {{ game.hub.name }} results, draw times and number frequency on one page</a>.</div>{% endif %}
   <section class="block">
     {% set has_odds = game.payout_rows|selectattr('odds')|list|length > 0 %}
     <table class="results-table">

@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from lotto import faq as faqs
-from lotto.content import enrich, money2, num, one_in, pct, years_text
+from lotto.content import cashpop_hubs, enrich, hub_faq, money2, num, one_in, pct, years_text
 from lotto.model import US_ZONES, Site, format_money
 
 ROOT = Path(__file__).parent
@@ -260,7 +260,7 @@ class Builder:
             legal_name=os.environ.get("LEGAL_NAME", "").strip(), prices=PRICES,
             one_in=one_in, money2=money2, pct=pct, num=num, years=years_text, rules_text=faqs.rules_text,
             game_faq=faqs.game_faq, history_faq=faqs.history_faq, time_faq=faqs.time_faq, odds_faq=faqs.odds_faq,
-            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq,
+            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq,
             faq_ld=lambda items: [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items],
         )
         self.env.globals["crumb_ld"] = lambda items: json.dumps({
@@ -288,15 +288,22 @@ class Builder:
         self.render("home.html", "/", multistate=site.multistate_games(), jackpots=site.jackpot_ranking()[:8])
         for state in site.states:
             self.render("state.html", f"/{state['slug']}/", state=state, games=site.state_games(state))
+        for hub in cashpop_hubs(site):
+            self.render("cashpop_hub.html", hub["path"], hub=hub, state=hub["state"])
         for game in site.games.values():
             ctx = {"game": game, "payload": game_payload(game), "state": game["home_state"]}
-            self.render("game.html", game["path"], **ctx)
-            self.render("history.html", game["path"] + "history/", **ctx)
-            self.render("drawing_time.html", game["path"] + "drawing-time/", **ctx)
+            # Cash Pop sessions that share a state page: kept for visitors, canonical to that page, not in the sitemap.
+            hub = game.get("hub")
+            if hub:
+                ctx["canonical"] = hub["path"]
+            listed = not hub
+            self.render("game.html", game["path"], sitemap=listed, **ctx)
+            self.render("history.html", game["path"] + "history/", sitemap=listed, **ctx)
+            self.render("drawing_time.html", game["path"] + "drawing-time/", sitemap=listed, **ctx)
             if game["payout_rows"]:
-                self.render("odds.html", game["path"] + "odds/", **ctx)
+                self.render("odds.html", game["path"] + "odds/", sitemap=listed, **ctx)
             if game["stats"]:
-                self.render("statistics.html", game["path"] + "statistics/", **ctx)
+                self.render("statistics.html", game["path"] + "statistics/", sitemap=listed, **ctx)
 
         self.render("jackpots.html", "/jackpots/", jackpots=site.jackpot_ranking())
         self.render("tool_hub.html", "/quick-picks/", tool="quick-pick")

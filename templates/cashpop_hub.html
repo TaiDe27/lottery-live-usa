@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% set an = hub.an %}{% set o = hub.odds %}{% set latest = hub.draws[0] %}
+{% block title %}{{ hub.name }} Results Today – All {{ hub.sessions|length }} Drawings &amp; Winning Numbers{% endblock %}
+{% block description %}{{ hub.name }} winning numbers for every session ({{ hub.sessions|map(attribute='draw_time_local')|join(', ') }}). Latest: {{ latest.mainNumbers[0] }} ({{ latest.session.name }}, {{ latest.drawDate.strftime('%b %-d, %Y') }}). Draw times, odds and number frequency.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), ('Cash Pop', hub.path)]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>{{ hub.name }} Results</h1>
+  <p class="lede">All {{ hub.sessions|length }} daily {{ hub.name }} drawings on one page: latest numbers, draw times, odds and how often each number has come up in {{ an.total }} drawings.</p>
+</div></section>
+<div class="wrap">
+  <section class="block">
+    <h2>Latest {{ hub.name }} numbers by session</h2>
+    <table class="results-table">
+      <thead><tr><th>Session</th><th>Draw time</th><th>Days</th><th>Latest draw</th><th>Number</th></tr></thead>
+      <tbody>{% for g in hub.sessions %}<tr><td><a href="{{ url(g.path) }}">{{ g.name }}</a></td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.latest.drawDate.strftime('%a, %b %-d, %Y') }}</td><td>{{ m.balls(g, g.latest, 'sm') }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="fine">Each session is a separate drawing with its own winning number. About {{ hub.per_day }} drawings a day on file.</p>
+  </section>
+
+  <section class="block">
+    <h2>How to play {{ hub.name }}</h2>
+    <ul class="facts">
+      <li>Choose a number from {{ an.lo }} to {{ an.hi }}{% if hub.price %} — {{ money2(hub.price) }} per number, per session{% endif %}.</li>
+      <li>Pick which session(s) your ticket is for. One number is drawn in each session; if it is yours, you win.</li>
+      <li>The odds are 1 in {{ an.n_pool }} for each number you play in a session.</li>
+    </ul>
+    <table class="results-table"><thead><tr><th>Numbers played</th><th>Odds one of them is drawn</th><th>Chance</th></tr></thead>
+      <tbody>{% for r in o.rows %}<tr><td>{{ r.label }}</td><td>{{ r.odds }}</td><td>{{ r.pct }}</td></tr>{% endfor %}</tbody></table>
+    {% if hub.payout_rows %}
+    <h3>Prize table</h3>
+    <table class="results-table"><thead><tr><th>Tier</th><th>Prize</th>{% if hub.payout_rows|selectattr('odds')|list %}<th>Odds</th>{% endif %}</tr></thead>
+      <tbody>{% for r in hub.payout_rows %}<tr><td>{{ r.label }}</td><td>{{ r.prize }}</td>{% if hub.payout_rows|selectattr('odds')|list %}<td>{{ r.odds or '—' }}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+    {% endif %}
+  </section>
+
+  <section class="block">
+    <h2>Every {{ hub.name }} number: frequency across all sessions</h2>
+    <p>Counted over {{ an.total }} drawings from {{ hub.first.strftime('%b %-d, %Y') }} to {{ hub.last.strftime('%b %-d, %Y') }}. Each number is expected {{ an.total }} ÷ {{ an.n_pool }} ≈ {{ (an.total / an.n_pool)|round(1) }} times. Click a heading to sort.</p>
+    <table class="results-table sortable">
+      <thead><tr><th>Number</th><th>All sessions</th><th>Last 10 draws</th><th>Last 25 draws</th><th>% of draws</th>{% for g in hub.sessions %}<th>{{ g.draw_time_local }}</th>{% endfor %}<th>Last drawn</th></tr></thead>
+      <tbody>{% for r in an.table %}<tr><td>{{ r.n }}</td><td>{{ r.count }}</td><td>{{ r.c10 }}</td><td>{{ r.c25 }}</td><td>{{ r.share }}</td>{% for c in r.by_session %}<td>{{ c }}</td>{% endfor %}<td data-sort="{{ r.ago if r.ago is not none else 9999 }}">{{ r.last }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <table class="results-table"><thead><tr><th>Type</th><th>Numbers in the field</th><th>Expected</th><th>Drawn</th></tr></thead>
+      <tbody><tr><td>Odd</td><td>{{ an.odd_in_pool }}</td><td>{{ (an.total * an.odd_in_pool / an.n_pool)|round(1) }}</td><td>{{ an.odd }}</td></tr>
+      <tr><td>Even</td><td>{{ an.n_pool - an.odd_in_pool }}</td><td>{{ (an.total * (an.n_pool - an.odd_in_pool) / an.n_pool)|round(1) }}</td><td>{{ an.even }}</td></tr></tbody></table>
+    <p>The same number came up in two drawings in a row {{ an.repeats }} times (about {{ an.repeat_theory }} expected).</p>
+  </section>
+
+  <section class="block">
+    <h2>Recent {{ hub.name }} drawings, all sessions</h2>
+    <table class="results-table"><thead><tr><th>Date</th><th>Time</th><th>Session</th><th>Number</th></tr></thead>
+      <tbody>{% for d in hub.draws[:60] %}<tr><td>{{ d.drawDate.strftime('%a, %b %-d, %Y') }}</td><td>{{ d.drawDate.strftime('%-I:%M %p') }} {{ d.session.tz_abbr }}</td><td><a href="{{ url(d.session.path) }}">{{ d.session.name }}</a></td><td>{{ d.mainNumbers|join(', ') }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+
+  {{ e.faq(hub_faq(hub), hub.name ~ ' FAQ') }}
+
+  <section class="block related">
+    <h2>More {{ state.name }} lottery</h2>
+    <ul class="link-cols">
+      <li><a href="{{ url('/' ~ state.slug ~ '/') }}">All {{ state.name }} lottery results</a></li>
+      {% for g in hub.sessions %}<li><a href="{{ url(g.path ~ 'history/') }}">{{ g.name }} past results</a></li>{% endfor %}
+      {% for g in hub.sessions[0].x.rel.state_games if not g.hub %}<li><a href="{{ url(g.path) }}">{{ g.name }}</a></li>{% endfor %}
+    </ul>
+    <h3>Tools</h3>
+    <ul class="link-cols"><li><a href="{{ url('/check-numbers/') }}">Lottery number checker</a></li><li><a href="{{ url('/quick-picks/') }}">Quick pick generator</a></li><li><a href="{{ url('/draw-times/') }}">All drawing times</a></li><li><a href="{{ url('/jackpots/') }}">Current jackpots</a></li></ul>
+  </section>
+  <p class="fine">Data: official {{ hub.name }} results, {{ an.total }} drawings from {{ hub.first.strftime('%b %-d, %Y') }} to {{ hub.last.strftime('%b %-d, %Y') }}. Prize amounts are for reference; the official lottery's figures are final.</p>
+</div>
+{% endblock %}

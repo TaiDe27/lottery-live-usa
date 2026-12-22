@@ -12,6 +12,7 @@
 </div></section>
 <div class="wrap">
   {{ m.game_tabs(game, 'history') }}
+  {% if game.hub %}<div class="note">{{ game.name }} is one of {{ game.hub.sessions|length }} daily sessions. See <a href="{{ url(game.hub.path) }}">all {{ game.hub.name }} results, draw times and number frequency on one page</a>.</div>{% endif %}
   {% if game.shape == 'numeric' %}
   <section class="block tool">
     <h2>Find a number in {{ game.name }} history</h2>

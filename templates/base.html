@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{% block title %}Lottery Live USA — Live Lottery Results for Every State{% endblock %}</title>
 <meta name="description" content="{% block description %}Live US lottery results, winning numbers, jackpots and drawing times for Powerball, Mega Millions and every state lottery game.{% endblock %}">
-<link rel="canonical" href="{{ abs_url(path) }}">
+<link rel="canonical" href="{{ abs_url(canonical or path) }}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Lottery Live USA">
 <meta property="og:title" content="{{ self.title() }}">
 <meta property="og:description" content="{{ self.description() }}">
-<meta property="og:url" content="{{ abs_url(path) }}">
+<meta property="og:url" content="{{ abs_url(canonical or path) }}">
 <meta name="apple-itunes-app" content="app-id=6827471850">
 {% if google_site_verification and path == '/' %}<meta name="google-site-verification" content="{{ google_site_verification }}">{% endif %}
 <link rel="stylesheet" href="{{ url('/static/css/site.css') }}?v={{ asset_version }}">

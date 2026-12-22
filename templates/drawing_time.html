@@ -13,6 +13,7 @@
 <div class="wrap">
   <div class="result-card single">{{ m.countdown(game) }}</div>
   {{ m.game_tabs(game, 'time') }}
+  {% if game.hub %}<div class="note">{{ game.name }} is one of {{ game.hub.sessions|length }} daily sessions. See <a href="{{ url(game.hub.path) }}">all {{ game.hub.name }} results, draw times and number frequency on one page</a>.</div>{% endif %}
   <section class="block">
     <h2>{{ game.name }} drawing time by time zone</h2>
     {% if game.upcoming %}{% set ref = game.upcoming[0] %}

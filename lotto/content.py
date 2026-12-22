@@ -767,3 +767,63 @@ def enrich(site) -> None:
         elif cls == "digits" and latest["mainNumbers"]:
             x["latest_facts"] = draw_row_facts(g, cls, latest)
         g["x"] = x
+
+
+# MARK: - Multi-session Cash Pop hubs
+
+def cashpop_hubs(site) -> list[dict]:
+    """One page per state whose Cash Pop runs several daily sessions (each its own game in the data). The session
+    pages stay up but point their canonical URL here, so the state's Cash Pop is one page with all the draws."""
+    groups: dict[str, list] = {}
+    for g in site.games.values():
+        if g.get("cls") == "pop" and g["home_state"] and not g["is_multistate"]:
+            groups.setdefault(g["home_state"]["code"], []).append(g)
+    taken = {g["path"] for g in site.games.values()}
+    hubs = []
+    for code, sessions in groups.items():
+        if len(sessions) < 2:
+            continue
+        state = sessions[0]["home_state"]
+        path = f"/{state['slug']}/cash-pop/"
+        if path in taken:
+            continue
+        sessions.sort(key=lambda g: (g["latest"]["drawDate"].astimezone(ZoneInfo(g["tz"])).time(), g["name"]))
+        merged = sorted((dict(d, session=g) for g in sessions for d in g["drawings"]), key=lambda d: d["drawDate"], reverse=True)
+        pseudo = {"drawings": merged, "pick": sessions[0]["pick"], "shape": "numeric"}
+        an = pop_analysis(pseudo)
+        odds = pop_odds(pseudo)
+        per_session = {g["id"]: Counter(d["mainNumbers"][0] for d in g["drawings"] if d["mainNumbers"]) for g in sessions}
+        for row in an["table"]:
+            row["by_session"] = [per_session[g["id"]].get(row["n"], 0) for g in sessions]
+        days = Counter(d["drawDate"].astimezone(ZoneInfo(sessions[0]["tz"])).date() for d in merged)
+        hub = {"path": path, "state": state, "name": f"{state['name']} Cash Pop", "sessions": sessions, "draws": merged,
+               "an": an, "odds": odds, "first": merged[-1]["drawDate"], "last": merged[0]["drawDate"],
+               "per_day": num(mean(days.values()), 1) if days else "0", "price": price_of(sessions[0]),
+               "payout_rows": next((g["payout_rows"] for g in sessions if g["payout_rows"]), []),
+               "tz_abbr": sessions[0]["tz_abbr"]}
+        for g in sessions:
+            g["hub"] = hub
+        hubs.append(hub)
+    return hubs
+
+
+def hub_faq(hub: dict) -> list[tuple[str, str]]:
+    name, an, s = hub["name"], hub["an"], hub["sessions"]
+    latest = hub["draws"][0]
+    out = [(f"How many {name} drawings are there each day?",
+            f"{len(s)} sessions: " + "; ".join(f"{g['name']} at {g['draw_time_local']} {g['tz_abbr']}" for g in s) + "."),
+           (f"What was the latest {name} number?",
+            f"{latest['mainNumbers'][0]} in the {latest['session']['name']} drawing on {latest['drawDate'].strftime('%A, %B %-d, %Y at %-I:%M %p')}."),
+           (f"How do you play {name}?",
+            f"Pick a number from {an['lo']} to {an['hi']} for the session(s) you want. One number is drawn per session; you win if it is yours."),
+           (f"What are the odds of winning {name}?", f"1 in {an['n_pool']} for each number you play in a session."),
+           (f"Which {name} numbers come up most?",
+            ", ".join(f"{r['n']} ({r['count']} times)" for r in an["hot"]) + f" across all {an['total']} drawings on file."),
+           (f"Which {name} numbers come up least?", ", ".join(f"{r['n']} ({r['count']} times)" for r in an["cold"]) + "."),
+           (f"How often should each {name} number come up?",
+            f"About {num(an['total'] / an['n_pool'])} times in {an['total']} drawings, since each draw picks 1 of {an['n_pool']}.")]
+    if hub["price"]:
+        out.append((f"How much does {name} cost?", f"{money2(hub['price'])} per number, per session."))
+    out.append((f"Is every {name} session drawn separately?",
+                "Yes. Each session has its own drawing and its own winning number; a ticket only counts for the sessions it was bought for."))
+    return out
