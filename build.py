@@ -247,7 +247,7 @@ class Builder:
         self.site, self.out = site, out
         self.site_url = site_url.rstrip("/")
         self.base_path = urlparse(self.site_url).path.rstrip("/")
-        self.pages: list[str] = []
+        self.pages: list[tuple[str, str | None]] = []  # (path, lastmod)
         self.env = Environment(loader=FileSystemLoader(ROOT / "templates"), autoescape=select_autoescape(["html", "xml"]),
                                trim_blocks=True, lstrip_blocks=True)
         self.env.globals.update(
@@ -271,13 +271,15 @@ class Builder:
         self.env.filters["tojson_compact"] = lambda v: json.dumps(v, separators=(",", ":"))
         self.env.filters["in_zone"] = lambda d, tz: d.astimezone(ZoneInfo(tz))
 
-    def render(self, template: str, path: str, sitemap: bool = True, **ctx):
+    def render(self, template: str, path: str, sitemap: bool = True, lastmod=None, **ctx):
+        """lastmod: when the page's data last changed (the newest draw it shows), for the sitemap; None leaves it out
+        (pages whose content only changes with a site release)."""
         html = self.env.get_template(template).render(path=path, **ctx)
         target = self.out / path.lstrip("/") / "index.html" if path.endswith("/") else self.out / path.lstrip("/")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(html)
         if sitemap:
-            self.pages.append(path)
+            self.pages.append((path, lastmod.strftime("%Y-%m-%d") if lastmod else None))
 
     def build(self):
         if self.out.exists():
@@ -285,11 +287,12 @@ class Builder:
         shutil.copytree(ROOT / "static", self.out / "static")
         site = self.site
 
-        self.render("home.html", "/", multistate=site.multistate_games(), jackpots=site.jackpot_ranking()[:8])
+        newest = site.last_updated()
+        self.render("home.html", "/", lastmod=newest, multistate=site.multistate_games(), jackpots=site.jackpot_ranking()[:8])
         for state in site.states:
-            self.render("state.html", f"/{state['slug']}/", state=state, games=site.state_games(state))
+            self.render("state.html", f"/{state['slug']}/", lastmod=max((g["latest"]["drawDate"] for g in site.state_games(state)), default=None), state=state, games=site.state_games(state))
         for hub in cashpop_hubs(site):
-            self.render("cashpop_hub.html", hub["path"], hub=hub, state=hub["state"])
+            self.render("cashpop_hub.html", hub["path"], lastmod=hub["last"], hub=hub, state=hub["state"])
         for game in site.games.values():
             ctx = {"game": game, "payload": game_payload(game), "state": game["home_state"]}
             # Cash Pop sessions that share a state page: kept for visitors, canonical to that page, not in the sitemap.
@@ -297,6 +300,7 @@ class Builder:
             if hub:
                 ctx["canonical"] = hub["path"]
             listed = not hub
+            ctx["lastmod"] = game["latest"]["drawDate"]
             self.render("game.html", game["path"], sitemap=listed, **ctx)
             self.render("history.html", game["path"] + "history/", sitemap=listed, **ctx)
             self.render("drawing_time.html", game["path"] + "drawing-time/", sitemap=listed, **ctx)
@@ -305,13 +309,14 @@ class Builder:
             if game["stats"]:
                 self.render("statistics.html", game["path"] + "statistics/", sitemap=listed, **ctx)
             for entry in game["x"]["years"]:
-                self.render("year.html", f"{game['path']}{entry['year']}/", sitemap=listed, yp=year_page(game, entry), **ctx)
+                yp = year_page(game, entry)
+                self.render("year.html", f"{game['path']}{entry['year']}/", sitemap=listed, yp=yp, **{**ctx, "lastmod": yp["last"]})
 
-        self.render("jackpots.html", "/jackpots/", jackpots=site.jackpot_ranking())
-        self.render("tool_hub.html", "/quick-picks/", tool="quick-pick")
-        self.render("tool_hub.html", "/check-numbers/", tool="checker")
-        self.render("draw_times.html", "/draw-times/")
-        self.render("where_to_play.html", "/where-to-play/", multistate=site.multistate_games())
+        self.render("jackpots.html", "/jackpots/", lastmod=newest, jackpots=site.jackpot_ranking())
+        self.render("tool_hub.html", "/quick-picks/", lastmod=newest, tool="quick-pick")
+        self.render("tool_hub.html", "/check-numbers/", lastmod=newest, tool="checker")
+        self.render("draw_times.html", "/draw-times/", lastmod=newest)
+        self.render("where_to_play.html", "/where-to-play/", lastmod=newest, multistate=site.multistate_games())
         self.render("about.html", "/about/")
         wg = wheel_games(site)
         self.render("wheels.html", "/lottery-wheels/", wheel_games=wg["lotto"])
@@ -334,8 +339,8 @@ class Builder:
         print(f"Built {len(self.pages)} pages for {len(site.games)} games in {len(site.states)} jurisdictions -> {self.out}")
 
     def write_seo_files(self):
-        lastmod = self.site.now.strftime("%Y-%m-%d")
-        urls = "\n".join(f"  <url><loc>{escape(self.site_url + p)}</loc><lastmod>{lastmod}</lastmod></url>" for p in self.pages)
+        urls = "\n".join(f"  <url><loc>{escape(self.site_url + p)}</loc>" + (f"<lastmod>{m}</lastmod>" if m else "") + "</url>"
+                          for p, m in self.pages)
         (self.out / "sitemap.xml").write_text(
             f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n')
         (self.out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {self.site_url}/sitemap.xml\n")
