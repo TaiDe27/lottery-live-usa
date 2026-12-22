@@ -128,6 +128,15 @@
     <p>With one play per drawing, the top prize comes up once every {{ '{:,.0f}'.format(1 / o.p_top) }} drawings on average — {{ years(1 / o.p_top, x.per_year) }}.{% if x.cover_cost %} Buying all {{ '{:,}'.format(o.combos) }} combinations would cost {{ x.cover_cost }}.{% endif %}</p>
   </section>
 
+  {% set pz = x.prizes %}
+  {% if pz and pz.rows %}
+  <section class="block">
+    <h2>{{ game.name }} prizes that change every draw</h2>
+    <p>These tiers share a prize pool among each draw's winners, so the amount per winning play is set after the draw. Actual amounts from the official results of the last {{ pz.rows[0].n }} drawings on file:</p>
+    <table class="results-table"><thead><tr><th>Tier</th><th>Latest</th><th>Average</th><th>Lowest</th><th>Highest</th><th>Winners per draw</th></tr></thead>
+      <tbody>{% for r in pz.rows %}<tr><td>{{ r.label }}</td><td>{{ r.latest }}</td><td>{{ r.avg }}</td><td>{{ r.min }}</td><td>{{ r.max }}</td><td>{{ r.winners }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
   {% if x.mult %}{% set mt = x.mult %}
   <section class="block">
     <h2>{{ mt.name }} prize table</h2>
@@ -139,7 +148,7 @@
   {% if x.returns %}{% set rt = x.returns %}
   <section class="block">
     <h2>Average payback by prize tier</h2>
-    <p>Chance × base prize shows how much each fixed-prize tier pays back on average per play{% if rt.total %} at {{ rt.price }} a play{% endif %}.{% if rt.excluded %} Not included (jackpot, pari-mutuel or variable prizes): {{ rt.excluded|join(', ') }}.{% endif %}</p>
+    <p>Chance × prize shows how much each tier pays back on average per play (fixed prizes at their set amount; prizes that change every draw at their recent average){% if rt.total %} at {{ rt.price }} a play{% endif %}.{% if rt.excluded %} Not included (jackpot, pari-mutuel or variable prizes): {{ rt.excluded|join(', ') }}.{% endif %}</p>
     <table class="results-table"><thead><tr><th>{{ 'Play' if o.kind == 'digits' else 'Tier' }}</th><th>Odds</th><th>Base prize</th><th>Average per play</th><th>Per $1 spent</th></tr></thead>
       <tbody>{% for r in rt.rows %}<tr><td>{{ r.label }}</td><td>{{ r.odds }}</td><td>{{ r.prize }}</td><td>{{ r.per_play }}</td><td>{{ r.per_dollar }}</td></tr>{% endfor %}</tbody></table>
     {% if rt.total %}<p>All fixed prizes together pay back {{ rt.total }} per {{ rt.price }} play on average ({{ rt.total_pct }}){% if game.jackpot %}, before the jackpot{% endif %}. Multipliers and add-ons are not included.</p>

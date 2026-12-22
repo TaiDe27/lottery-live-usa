@@ -180,6 +180,7 @@ class Site:
         game["draw_days"] = self._draw_days(drawings)
         game["jackpot"] = self._current_jackpot(game)
         game["fixed_top_prize"] = self._fixed_top_prize(game)
+        game["draw_prizes"] = self._draw_prizes(raw["id"], drawings)
         game["payout_rows"] = self._payout_rows(game)
         game["stats"] = self._stats(game)
         return game
@@ -261,6 +262,33 @@ class Site:
             return format_money(Decimal(str(straight["basePrize"])))
         return format_money(max(prizes)) if prizes else None
 
+    def _draw_prizes(self, game_id: str, drawings: list[dict]) -> dict:
+        """Actual prize per tier for each draw, from Lotto-Live-Data data/prizes/<gameId>/<year>.json
+        (scripts/update_prizes.py: official per-draw data for games whose prizes change every draw).
+        Returns {"YYYY-MM-DD": {tierKey: {"prize": float|None, "winners": int|None}}}."""
+        folder = self.data_dir / "data" / "prizes" / game_id
+        out: dict = {}
+        if folder.exists():
+            for f in sorted(folder.glob("*.json")):
+                try:
+                    for row in json.loads(f.read_text()):
+                        out[row["date"]] = row.get("tiers") or {}
+                except (json.JSONDecodeError, KeyError, TypeError):
+                    continue
+        for d in drawings:
+            d["prizes"] = out.get(d["drawDate"].strftime("%Y-%m-%d"))
+        return out
+
+    @staticmethod
+    def _recent_prize(game: dict, key: str, n: int = 10) -> dict | None:
+        def paid(d):  # an amount was paid in this draw: skip tiers nobody won (0 winners)
+            v = (d.get("prizes") or {}).get(key) or {}
+            return v.get("prize") is not None and v.get("winners") != 0
+        vals = [d["prizes"][key]["prize"] for d in game["drawings"] if paid(d)][:n]
+        if not vals:
+            return None
+        return {"latest": vals[0], "avg": sum(vals) / len(vals), "min": min(vals), "max": max(vals), "n": len(vals)}
+
     @staticmethod
     def _payout_rows(game: dict) -> list[dict]:
         rows = []
@@ -270,7 +298,8 @@ class Site:
             elif t.get("basePrize") is not None:
                 prize = format_money(Decimal(str(t["basePrize"])))
             else:
-                prize = "Varies"
+                recent = Site._recent_prize(game, str(t.get("tierKey")))
+                prize = f"Varies (last draw {format_money(Decimal(str(round(recent['latest'], 2))))})" if recent else "Varies"
             if t.get("cashOption"):  # prizes paid "a year for life" also list their lump-sum cash option
                 prize = f"{prize} a year for life, or {format_money(Decimal(str(t['cashOption'])))} cash"
             rows.append({"label": t.get("label") or t.get("tierKey"), "prize": prize, "odds": format_odds(t.get("odds")),

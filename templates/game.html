@@ -81,6 +81,16 @@
   </section>
   {% endif %}
 
+  {% set pz = x.prizes %}
+  {% if pz and pz.latest_rows %}
+  <section class="block">
+    <h2>Prizes paid in the {{ pz.latest.drawDate.strftime('%B %-d, %Y') }} drawing</h2>
+    <p>Actual prize per winning play and number of winners, from the lottery's official results.{% if pz.rows %} Tiers marked "varies" are shared among that draw's winners, so they change every draw.{% endif %}</p>
+    <table class="results-table"><thead><tr><th>Tier</th><th>Prize</th><th>Winners</th></tr></thead>
+      <tbody>{% for r in pz.latest_rows %}<tr><td>{{ r.label }}{% if r.varies %} <span class="fine">varies</span>{% endif %}</td><td>{{ r.prize }}</td><td>{{ r.winners }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+
   <section class="block">
     <h2>{{ game.display_name }} at a glance</h2>
     {{ e.glance(game) }}

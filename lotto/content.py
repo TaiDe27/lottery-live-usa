@@ -595,7 +595,7 @@ def returns_table(odds: dict | None, price: float | None) -> dict | None:
     for r in odds["rows"]:
         if r.get("value"):
             per_play = r["p"] * r["value"]
-            rows.append({"label": r["label"], "odds": r["odds"], "prize": money2(r["value"]), "per_play": f"${per_play:,.3f}",
+            rows.append({"label": r["label"], "odds": r["odds"], "prize": money2(round(r["value"], 2)) + (" (recent average)" if r.get("avg_actual") else ""), "per_play": f"${per_play:,.3f}",
                          "per_dollar": f"{per_play / price * 100:.1f}¢"})
     if not rows:
         return None
@@ -747,6 +747,13 @@ def enrich(site) -> None:
         x["months"] = monthly_summary(g, cls)
         x["jackpot"] = jackpot_story(g)
         x["rel"] = related(g, site, cls)
+        x["prizes"] = prize_history(g)
+        if x["prizes"] and x["odds"] and x["odds"]["kind"] in ("lotto", "keno"):
+            avg = {r["key"]: r["value"] for r in x["prizes"]["rows"]}
+            for r in x["odds"]["rows"]:
+                key = f"{r['m']}+{r['s']}" if x["odds"].get("s_pool") else str(r["m"])
+                if not r.get("value") and avg.get(key):
+                    r["value"], r["avg_actual"] = avg[key], True
         x["returns"] = returns_table(x["odds"], x["price"])
         x["mult"] = multiplier_table(g)
         x["weekdays"] = weekday_breakdown(g, cls)
@@ -1302,3 +1309,36 @@ def box_hub_faq(h: dict) -> list[tuple[str, str]]:
                 "A number with all digits the same has only one order, so a box play on it is the same as a straight play; most lotteries do not sell it as a box."
                 if n > 1 else ""))
     return out
+
+
+
+# MARK: - Actual per-draw prizes (games whose prizes change every draw)
+
+def prize_history(game: dict) -> dict | None:
+    """Latest draw's actual prizes and, per tier, the last 10 draws' latest / average / low / high."""
+    from .model import Site
+    if not game.get("draw_prizes"):
+        return None
+    labels = {str(t.get("tierKey")): t.get("label") or t.get("tierKey") for t in game["payout"]}
+    pm = {str(t.get("tierKey")) for t in game["payout"] if t.get("pariMutuel")}
+    latest = next((d for d in game["drawings"] if d.get("prizes")), None)
+    rows = []
+    for t in game["payout"]:
+        key = str(t.get("tierKey"))
+        r = Site._recent_prize(game, key)
+        if r and not t.get("isJackpotTier") and (key in pm or t.get("basePrize") is None):
+            winners = [d["prizes"][key].get("winners") for d in game["drawings"] if d.get("prizes") and key in d["prizes"]][:10]
+            winners = [w for w in winners if w is not None]
+            rows.append({"label": labels[key], "latest": money2(round(r["latest"], 2)), "avg": money2(round(r["avg"], 2)),
+                         "min": money2(round(r["min"], 2)), "max": money2(round(r["max"], 2)), "n": r["n"],
+                         "winners": num(sum(winners) / len(winners), 1) if winners else "—", "key": key, "value": r["avg"]})
+    latest_rows = []
+    if latest:
+        for t in game["payout"]:
+            key = str(t.get("tierKey"))
+            v = latest["prizes"].get(key)
+            if v:
+                no_winner = t.get("isJackpotTier") and v.get("winners") == 0
+                latest_rows.append({"label": labels[key], "prize": "No winner" if no_winner else (money2(round(v["prize"], 2)) if v.get("prize") is not None else "—"),
+                                    "winners": f"{v['winners']:,}" if v.get("winners") is not None else "—", "varies": key in pm})
+    return {"rows": rows, "latest": latest, "latest_rows": latest_rows, "draws": len(game["draw_prizes"])} if (rows or latest_rows) else None
