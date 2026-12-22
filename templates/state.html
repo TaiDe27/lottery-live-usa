@@ -11,6 +11,21 @@
 </div></section>
 <div class="wrap">
   <div class="card-grid">{% for g in games %}{{ m.game_card(g, state) }}{% endfor %}</div>
+  {% set rr = recent_results(games, 0) %}
+  <section class="block">
+    <h2>{{ state.name }} lottery results: last {{ rr.days }} days</h2>
+    <p>Every {{ state.name }} draw from {{ rr.from }} to {{ rr.to }}, newest first ({{ rr.rows|length }} drawings). Numbers in brackets are add-on digits such as Fireball or Wild Ball.</p>
+    <table class="results-table"><thead><tr><th>Date</th><th>Time</th><th>Game</th><th>Winning numbers</th></tr></thead>
+      <tbody>{% for r in rr.rows %}<tr><td>{{ (r.when|in_zone(r.game.tz)).strftime('%a, %b %-d') }}</td><td>{{ (r.when|in_zone(r.game.tz)).strftime('%-I:%M %p') }} {{ r.game.tz_abbr }}</td><td><a href="{{ url(r.game.path) }}">{{ r.game.name }}</a></td><td>{{ r.numbers }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% set nd = next_draws(games, 12) %}
+  {% if nd %}
+  <section class="block">
+    <h2>Next {{ state.name }} drawings</h2>
+    <table class="results-table"><thead><tr><th>When</th><th>Game</th><th>Jackpot / top prize</th></tr></thead>
+      <tbody>{% for r in nd %}<tr><td>{{ (r.when|in_zone(r.game.tz)).strftime('%a, %b %-d · %-I:%M %p') }} {{ r.game.tz_abbr }}</td><td><a href="{{ url(r.game.path ~ 'drawing-time/') }}">{{ r.game.name }}</a></td><td>{{ r.game.jackpot.text if r.game.jackpot else (r.game.fixed_top_prize or '—') }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
   <section class="block">
     <h2>{{ state.name }} drawing schedule</h2>
     <table class="results-table">
@@ -58,6 +73,6 @@
     <h3>Tools</h3>
     <ul class="link-cols"><li><a href="{{ url('/check-numbers/') }}">Lottery number checker</a></li><li><a href="{{ url('/quick-picks/') }}">Quick pick generator</a></li><li><a href="{{ url('/lottery-wheels/') }}">Lottery wheels</a></li><li><a href="{{ url('/pick-3-pick-4-wheels/') }}">Pick 3 &amp; Pick 4 wheels</a></li><li><a href="{{ url('/jackpots/') }}">Current jackpots</a></li><li><a href="{{ url('/draw-times/') }}">All drawing times</a></li></ul>
   </section>
-  {{ e.faq(state_faq(state, games), state.name ~ ' lottery FAQ') }}
+  {{ e.faq(state_extra_faq(state, games) + state_faq(state, games), state.name ~ ' lottery FAQ') }}
 </div>
 {% endblock %}

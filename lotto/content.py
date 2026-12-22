@@ -1170,3 +1170,77 @@ def single_number_odds(game: dict, odds: dict | None) -> dict | None:
         sp = {"name": odds["special_name"] or "bonus", "p": one_in(ps), "rows": [{"draws": k, "one": pct(1 - (1 - ps) ** k)} for k in (1, 10, 25, 50, 100)]}
     return {"p1": one_in(p1), "p2": one_in(p2), "rows": rows, "sp": sp, "n_pool": n_pool, "drawn": drawn,
             "avg_gap": num(n_pool / drawn, 1)}
+
+
+# MARK: - State and home page blocks
+
+def nums_text(game: dict, d: dict) -> str:
+    if game["shape"] == "teamPick":
+        return ", ".join(d.get("winningTeams") or [])
+    if game["shape"] == "cardDraw":
+        return ", ".join(d.get("pokerCards") or [])
+    if game["shape"] == "horseRace":
+        return "-".join(map(str, d.get("derbyPositions") or []))
+    t = " ".join(map(str, d["mainNumbers"]))
+    if d["specialNumbers"]:
+        t += f" + {' '.join(map(str, d['specialNumbers']))}"
+    if d.get("addOnDigit") is not None:
+        t += f" (+{d['addOnDigit']})"
+    return t
+
+
+def recent_results(games: list[dict], days: int = 7) -> dict:
+    """Every draw of these games in the last `days` days before the newest one, newest first. days=0 picks 7, 14 or
+    30 days: the shortest window with at least 25 draws, so states with few games still show a useful list."""
+    if days == 0:
+        for days in (7, 14, 30):
+            if len(recent_results(games, days)["rows"]) >= 25:
+                break
+    newest = max(g["latest"]["drawDate"] for g in games)
+    cutoff = newest - timedelta(days=days)
+    rows = []
+    for g in games:
+        for d in g["drawings"]:
+            if d["drawDate"] <= cutoff:
+                break
+            rows.append({"when": d["drawDate"], "game": g, "numbers": nums_text(g, d)})
+    rows.sort(key=lambda r: (r["when"].date(), r["when"].astimezone(ZoneInfo("America/New_York")).time()), reverse=True)
+    return {"rows": rows, "days": days, "from": date_text(cutoff + timedelta(days=1)), "to": date_text(newest)}
+
+
+def next_draws(games: list[dict], count: int = 12) -> list[dict]:
+    rows = [{"when": d, "game": g} for g in games for d in g["upcoming"][:4]]
+    rows.sort(key=lambda r: r["when"])
+    return rows[:count]
+
+
+def latest_by_state(site) -> list[dict]:
+    out = []
+    for st in site.states:
+        games = [g for g in site.state_games(st) if not g["is_multistate"]] or site.state_games(st)
+        if not games:
+            continue
+        g = max(games, key=lambda g: g["latest"]["drawDate"])
+        out.append({"state": st, "game": g, "date": g["latest"]["drawDate"], "numbers": nums_text(g, g["latest"]), "count": len(site.state_games(st))})
+    return out
+
+
+def state_extra_faq(state: dict, games: list[dict]) -> list[tuple[str, str]]:
+    name, out = state["name"], []
+    rr = recent_results(games, 1)
+    if rr["rows"]:
+        day = rr["rows"][0]["when"]
+        same = [r for r in rr["rows"] if r["when"].date() == day.date()]
+        out.append((f"What were the {name} lottery numbers on {day.strftime('%B %-d, %Y')}?",
+                    "; ".join(f"{r['game']['name']}: {r['numbers']}" for r in same[:8]) + "."))
+    nd = next_draws(games, 6)
+    if nd:
+        first = nd[0]
+        out.append((f"When is the next {name} lottery drawing?",
+                    f"{first['game']['name']} on {first['when'].astimezone(ZoneInfo(first['game']['tz'])).strftime('%A, %B %-d at %-I:%M %p')} {first['game']['tz_abbr']}."))
+        day = first["when"].astimezone(ZoneInfo(first["game"]["tz"])).date()
+        same_day = sorted({r["game"]["name"] for r in next_draws(games, 60) if r["when"].astimezone(ZoneInfo(r["game"]["tz"])).date() == day})
+        out.append((f"Which {name} lottery games are drawn on {day.strftime('%A, %B %-d')}?", join_words(same_day) + "."))
+    per_week = sum(g["x"]["sched"]["per_week"] for g in games)
+    out.append((f"How many {name} lottery drawings are there each week?", f"About {per_week}, across {len(games)} draw games."))
+    return out

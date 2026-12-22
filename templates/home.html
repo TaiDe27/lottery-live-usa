@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
+{% import "_extra.html" as e %}
 {% block title %}Lottery Live USA – Live Lottery Results &amp; Winning Numbers for Every State{% endblock %}
 {% block content %}
 <section class="hero hero-home"><div class="wrap">
@@ -44,6 +45,20 @@
   </section>
 
   <section class="block">
+    <h2>Latest results in every state</h2>
+    <p>The most recent drawing of each state's own games (multi-state games where a state has none).</p>
+    <table class="results-table sortable"><thead><tr><th>State</th><th>Game</th><th>Drawn</th><th>Winning numbers</th><th>Games</th></tr></thead>
+      <tbody>{% for r in by_state %}<tr><td><a href="{{ url('/' ~ r.state.slug ~ '/') }}">{{ r.state.name }}</a></td><td><a href="{{ url(r.game.path) }}">{{ r.game.name }}</a></td><td data-sort="{{ r.date.strftime('%Y%m%d%H%M') }}">{{ (r.date|in_zone(r.game.tz)).strftime('%a, %b %-d · %-I:%M %p') }} {{ r.game.tz_abbr }}</td><td>{{ r.numbers }}</td><td>{{ r.count }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+
+  <section class="block">
+    <h2>Next drawings</h2>
+    <table class="results-table"><thead><tr><th>When (ET)</th><th>Game</th><th>Where</th></tr></thead>
+      <tbody>{% for r in upcoming %}<tr><td>{{ (r.when|in_zone('America/New_York')).strftime('%a, %b %-d · %-I:%M %p') }}</td><td><a href="{{ url(r.game.path ~ 'drawing-time/') }}">{{ r.game.display_name }}</a></td><td>{% if r.game.is_multistate %}{{ r.game.states|length }} jurisdictions{% elif r.game.home_state %}{{ r.game.home_state.name }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+    <p><a class="more" href="{{ url('/draw-times/') }}">Every game's drawing time →</a></p>
+  </section>
+
+  <section class="block">
     <h2>Biggest jackpots right now</h2>
     <ol class="jackpot-list">{% for g in jackpots %}<li><a href="{{ url(g.path) }}">{{ g.display_name }}</a><b>{{ g.jackpot.text }}</b></li>{% endfor %}</ol>
     <p><a class="more" href="{{ url('/jackpots/') }}">All jackpots →</a></p>
@@ -53,6 +68,8 @@
     <h2>Multi-state games</h2>
     <div class="card-grid">{% for g in multistate %}{{ m.game_card(g) }}{% endfor %}</div>
   </section>
+
+  {{ e.faq(home_faq(), 'Lottery results FAQ') }}
 
   <section class="block tools-row">
     <a class="tool-card" href="{{ url('/check-numbers/') }}"><h3>Check your numbers</h3><p>Compare your ticket against the last 100 draws of any game.</p></a>

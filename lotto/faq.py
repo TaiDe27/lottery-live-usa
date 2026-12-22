@@ -449,3 +449,32 @@ def _extra_stats_faq(game):
 
 def _extra_state_faq(state, games):
     return []
+
+
+def home_faq(site) -> list[tuple[str, str]]:
+    from zoneinfo import ZoneInfo
+    out = []
+    for gid in ("powerball", "mega-millions"):
+        g = site.games.get(gid)
+        if not g:
+            continue
+        d = g["latest"]
+        out.append((f"What are the latest {g['name']} winning numbers?", f"{d['drawDate'].strftime('%A, %B %-d, %Y')}: {numbers_text(g, d)}."))
+        if g["upcoming"]:
+            out.append((f"When is the next {g['name']} drawing?",
+                        g["upcoming"][0].astimezone(ZoneInfo(g["tz"])).strftime("%A, %B %-d at %-I:%M %p") + f" {g['tz_abbr']}."))
+    jp = site.jackpot_ranking()
+    if jp:
+        out.append(("What is the biggest lottery jackpot right now?", f"{jp[0]['display_name']} at {jp[0]['jackpot']['text']} (latest estimate on file)."))
+    out.append(("How many lottery games and states are covered?",
+                f"{len(site.games)} draw games from {len(site.states)} state and territory lotteries, including "
+                f"{len(site.multistate_games())} multi-state games."))
+    daily = sum(1 for g in site.games.values() if g["draw_days"] == ["Daily"])
+    out.append(("How many lottery games are drawn every day?", f"{daily} of the {len(site.games)} games here are drawn daily."))
+    best = sorted([g for g in site.games.values() if g["x"]["odds"] and g["x"]["odds"]["kind"] == "lotto" and g["x"]["price"]],
+                  key=lambda g: -g["x"]["odds"]["p_top"])
+    if best:
+        out.append(("Which lottery game has the best jackpot odds?",
+                    f"Among the number games here, {best[0]['display_name']}: {one_in(best[0]['x']['odds']['p_top'])} for its top prize. "
+                    f"The longest odds are {best[-1]['display_name']}'s, {one_in(best[-1]['x']['odds']['p_top'])}."))
+    return out
