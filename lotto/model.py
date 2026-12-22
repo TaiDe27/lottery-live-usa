@@ -50,6 +50,10 @@ def format_odds(odds: str | None) -> str | None:
     if not odds:
         return None
     text = odds.strip()
+    # Configs write odds as "1,000", "1 in 1,000" or "1:1,000"; show them all as "1 in 1,000".
+    m = re.match(r"^1\s*(?:in|:)\s*(.+)$", text, re.I)
+    if m:
+        text = m.group(1).strip()
     if text[:1].isdigit():
         number = text.replace(",", "")
         try:
@@ -267,6 +271,8 @@ class Site:
                 prize = format_money(Decimal(str(t["basePrize"])))
             else:
                 prize = "Varies"
+            if t.get("cashOption"):  # prizes paid "a year for life" also list their lump-sum cash option
+                prize = f"{prize} a year for life, or {format_money(Decimal(str(t['cashOption'])))} cash"
             rows.append({"label": t.get("label") or t.get("tierKey"), "prize": prize, "odds": format_odds(t.get("odds")),
                          "jackpot": bool(t.get("isJackpotTier"))})
         return rows
