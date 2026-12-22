@@ -128,7 +128,8 @@ class Site:
             entries = json.loads(source.read_text())
         except json.JSONDecodeError:
             return None
-        drawings = make_drawings(entries if isinstance(entries, list) else [], rule)[:history_limit]
+        drawings = make_drawings(entries if isinstance(entries, list) else [], rule)
+        drawings = self._with_archive(source.parent / "archive", rule, drawings)[:history_limit]
         if not drawings:
             return None
         scale = MONEY_SCALE.get(raw["id"])
@@ -175,6 +176,25 @@ class Site:
         game["payout_rows"] = self._payout_rows(game)
         game["stats"] = self._stats(game)
         return game
+
+    @staticmethod
+    def _with_archive(folder: Path, rule: dict, drawings: list[dict]) -> list[dict]:
+        """latest.json's draws plus any other draws in the game's last two yearly archive files, newest first.
+        Lotto-Live-Data's official-results workflow keeps some games' archives current from official bulk data even
+        when their scrapers are not running; those draws carry numbers but no jackpot figures. For a draw in both,
+        latest.json's copy wins (it has the jackpot data)."""
+        if not folder.exists():
+            return drawings
+        entries = []
+        for f in sorted(folder.glob("*.json"), reverse=True)[:2]:
+            try:
+                entries += json.loads(f.read_text())
+            except json.JSONDecodeError:
+                continue
+        # Each archive file is newest first and the files are read newest year first, as make_drawings expects.
+        merged = {d["drawDate"]: d for d in make_drawings(entries, rule)}
+        merged.update({d["drawDate"]: d for d in drawings})
+        return sorted(merged.values(), key=lambda d: d["drawDate"], reverse=True)
 
     @staticmethod
     def _special_color(raw: dict) -> str:

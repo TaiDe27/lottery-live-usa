@@ -877,7 +877,7 @@ def archive_years(game: dict) -> list[dict]:
     invalid = [d["drawDate"].date() for d in clean if not _valid(game, d, drawn)]
     since = max([RULES_SINCE.get(game["id"], _date(1900, 1, 1))] + [x + timedelta(days=1) for x in invalid])
     clean = [d for d in clean if d["drawDate"].date() >= since and _valid(game, d, drawn)]
-    if len(clean) < len(game["drawings"]) + 100:
+    if len(clean) < len(game["drawings"]) + 50:
         return []
     years: dict[int, list] = {}
     for d in clean:
