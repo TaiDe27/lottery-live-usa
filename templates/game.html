@@ -108,12 +108,14 @@
   </section>
   {% endif %}
 
-  {% if game.upcoming %}
+  {% set lh = x.latest_hist %}
+  {% if lh %}
   <section class="block">
-    <h2>Upcoming {{ game.name }} drawings</h2>
-    <table class="results-table"><thead><tr><th>Date</th><th>{{ game.tz_abbr or 'Local' }}</th><th>ET</th><th>PT</th></tr></thead>
-      <tbody>{% for d in game.upcoming[:5] %}<tr><td>{{ (d|in_zone(game.tz)).strftime('%A, %B %-d, %Y') }}</td><td>{{ (d|in_zone(game.tz)).strftime('%-I:%M %p') }}</td><td>{{ (d|in_zone('America/New_York')).strftime('%-I:%M %p') }}</td><td>{{ (d|in_zone('America/Los_Angeles')).strftime('%-I:%M %p') }}</td></tr>{% endfor %}</tbody></table>
-    <p><a class="more" href="{{ url(game.path ~ 'drawing-time/') }}">{{ game.name }} drawing times in every time zone →</a></p>
+    <h2>History of the {{ lh.date.strftime('%B %-d') }} numbers</h2>
+    <p>How often each number of the latest draw came up in the previous {{ lh.window }} draws, and when it was last seen before this draw.</p>
+    <table class="results-table"><thead><tr><th>Number</th><th>Times in previous {{ lh.window }} draws</th><th>Expected</th><th>Previously drawn</th><th>Draws between</th></tr></thead>
+      <tbody>{% for r in lh.rows %}<tr><td>{{ r.n }}</td><td>{{ r.count }}</td><td>{{ r.expected }}</td><td>{{ r.prev }}</td><td>{{ r.gap if r.gap is not none else '—' }}</td></tr>{% endfor %}</tbody></table>
+    <p>{% if lh.same %}This exact result was also drawn on {{ lh.same|join(', ') }}.{% else %}This exact result did not come up in the previous {{ lh.window }} draws.{% endif %}{% if lh.same_box %} The same digits in another order (box) came up on {{ lh.same_box|join(', ') }}.{% endif %}</p>
   </section>
   {% endif %}
 

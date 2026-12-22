@@ -9,7 +9,8 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime, timedelta
 from decimal import Decimal
-from itertools import combinations, product
+import re
+from itertools import combinations, combinations_with_replacement, product
 from math import comb, factorial
 from statistics import mean
 from zoneinfo import ZoneInfo
@@ -17,8 +18,7 @@ from zoneinfo import ZoneInfo
 from .model import TZ_ABBR, format_money
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-MAIN_ZONES = [("ET", "America/New_York"), ("CT", "America/Chicago"), ("MT", "America/Denver"), ("PT", "America/Los_Angeles"),
-              ("AKT", "America/Anchorage"), ("HT", "Pacific/Honolulu")]
+MAIN_ZONES = [("ET", "America/New_York"), ("CT", "America/Chicago"), ("MT", "America/Denver"), ("PT", "America/Los_Angeles")]
 ZONE_ABBR = {**TZ_ABBR, "America/Anchorage": "AKT", "Pacific/Honolulu": "HT", "America/Indiana/Indianapolis": "ET",
              "America/Detroit": "ET", "America/Kentucky/Louisville": "ET", "America/Boise": "MT", "America/St_Thomas": "AST"}
 
@@ -768,6 +768,7 @@ def enrich(site) -> None:
         elif cls == "digits" and latest["mainNumbers"]:
             x["latest_facts"] = draw_row_facts(g, cls, latest)
         g["x"] = x
+    enrich_extra(site)
 
 
 # MARK: - Multi-session Cash Pop hubs
@@ -932,3 +933,240 @@ def year_faq(game: dict, yp: dict) -> list[tuple[str, str]]:
                 "From official results: the lottery's own published numbers, collected after each drawing, and for past years the "
                 "lottery's official historical data downloads."))
     return out
+
+
+# MARK: - Extra per-game data blocks (replace the repeated sections removed 2026-12-22)
+
+def latest_number_history(game: dict, cls: str | None) -> dict | None:
+    """For each number in the latest draw: how often it came up before in the window and when it was last seen."""
+    ds = game["drawings"]
+    if cls not in ("lotto", "keno", "pop", "digits") or len(ds) < 10 or not ds[0]["mainNumbers"]:
+        return None
+    latest, older = ds[0], ds[1:]
+    rows = []
+    if cls == "digits":
+        for pos, dg in enumerate(latest["mainNumbers"]):
+            prev = next((i for i, d in enumerate(older) if len(d["mainNumbers"]) > pos and d["mainNumbers"][pos] == dg), None)
+            count = sum(1 for d in older if len(d["mainNumbers"]) > pos and d["mainNumbers"][pos] == dg)
+            rows.append({"n": f"{dg} ({['1st', '2nd', '3rd', '4th', '5th'][pos]} digit)", "count": count, "expected": num(len(older) / 10),
+                         "prev": date_text(older[prev]["drawDate"]) if prev is not None else f"Not in the previous {len(older)}",
+                         "gap": prev + 1 if prev is not None else None})
+        same = [d for d in older if d["mainNumbers"] == latest["mainNumbers"]]
+        box = sorted(latest["mainNumbers"])
+        same_box = [d for d in older if sorted(d["mainNumbers"]) == box]
+    else:
+        lo, hi = pool_range(game, cls)
+        n_pool, drawn = hi - lo + 1, len(latest["mainNumbers"])
+        for n in sorted(latest["mainNumbers"][:20]):
+            prev = next((i for i, d in enumerate(older) if n in d["mainNumbers"]), None)
+            rows.append({"n": str(n), "count": sum(1 for d in older if n in d["mainNumbers"]), "expected": num(len(older) * drawn / n_pool),
+                         "prev": date_text(older[prev]["drawDate"]) if prev is not None else f"Not in the previous {len(older)}",
+                         "gap": prev + 1 if prev is not None else None})
+        same = [d for d in older if sorted(d["mainNumbers"]) == sorted(latest["mainNumbers"])]
+        same_box = []
+    return {"date": latest["drawDate"], "rows": rows, "window": len(older),
+            "same": [date_text(d["drawDate"]) for d in same][:5], "same_box": [date_text(d["drawDate"]) for d in same_box][:5]}
+
+
+def companions(game: dict, cls: str | None) -> list[dict]:
+    """Numbers most often drawn in the same draw as each number of the latest draw."""
+    ds = game["drawings"]
+    if cls not in ("lotto", "keno") or len(ds) < 20:
+        return []
+    out = []
+    for n in sorted(ds[0]["mainNumbers"][:10]):
+        with_n = [d for d in ds if n in d["mainNumbers"]]
+        c = Counter(m for d in with_n for m in d["mainNumbers"] if m != n)
+        top = [(m, k) for m, k in c.most_common(4) if k > 1]
+        out.append({"n": n, "draws": len(with_n), "top": top})
+    return out
+
+
+def notable_draws(game: dict, cls: str | None) -> list[dict]:
+    ds = [d for d in game["drawings"] if d["mainNumbers"]]
+    if len(ds) < 10:
+        return []
+    fmt = lambda d: " ".join(map(str, d["mainNumbers"])) + (f" + {' '.join(map(str, d['specialNumbers']))}" if d["specialNumbers"] else "")
+    rows = []
+    if cls in ("lotto", "keno"):
+        lo, hi = pool_range(game, cls)
+        f = [(d, lotto_draw_facts(d["mainNumbers"], lo, hi)) for d in ds]
+        pick = lambda key, best: best(f, key=lambda x: x[1][key])
+        for label, key, best in (("Highest sum", "sum", max), ("Lowest sum", "sum", min), ("Widest spread", "spread", max),
+                                 ("Narrowest spread", "spread", min), ("Most consecutive pairs", "consec", max)):
+            d, v = pick(key, best)
+            if key == "consec" and v[key] == 0:
+                continue
+            rows.append({"label": label, "date": date_text(d["drawDate"]), "numbers": fmt(d), "value": str(v[key])})
+        for label, cond in (("All odd", lambda v: v["even"] == 0), ("All even", lambda v: v["odd"] == 0),
+                            ("All low", lambda v: v["high"] == 0), ("All high", lambda v: v["low"] == 0)):
+            hits = [d for d, v in f if cond(v)]
+            if hits:
+                rows.append({"label": label, "date": date_text(hits[0]["drawDate"]), "numbers": fmt(hits[0]), "value": f"{len(hits)} draw{'s' if len(hits) > 1 else ''}"})
+        reps = [(a, len(set(a["mainNumbers"]) & set(b["mainNumbers"]))) for a, b in zip(ds, ds[1:])]
+        if reps:
+            d, r = max(reps, key=lambda x: x[1])
+            if r:
+                rows.append({"label": "Most numbers repeated from the draw before", "date": date_text(d["drawDate"]), "numbers": fmt(d), "value": str(r)})
+    elif cls == "digits":
+        sums = sorted(ds, key=lambda d: sum(d["mainNumbers"]))
+        rows.append({"label": "Highest digit sum", "date": date_text(sums[-1]["drawDate"]), "numbers": fmt(sums[-1]), "value": str(sum(sums[-1]["mainNumbers"]))})
+        rows.append({"label": "Lowest digit sum", "date": date_text(sums[0]["drawDate"]), "numbers": fmt(sums[0]), "value": str(sum(sums[0]["mainNumbers"]))})
+        for label, cond in (("All digits the same", lambda n: len(set(n)) == 1), ("All digits different", lambda n: len(set(n)) == len(n)),
+                            ("Digits in rising order", lambda n: all(a < b for a, b in zip(n, n[1:]))),
+                            ("Digits in falling order", lambda n: all(a > b for a, b in zip(n, n[1:])))):
+            hits = [d for d in ds if cond(d["mainNumbers"])]
+            if hits:
+                rows.append({"label": label, "date": date_text(hits[0]["drawDate"]), "numbers": fmt(hits[0]),
+                             "value": f"{len(hits)} draw{'s' if len(hits) > 1 else ''} (latest shown)"})
+        same = [(a, b) for a, b in zip(ds, ds[1:]) if a["mainNumbers"] == b["mainNumbers"]]
+        if same:
+            rows.append({"label": "Same result twice in a row", "date": date_text(same[0][0]["drawDate"]), "numbers": fmt(same[0][0]), "value": str(len(same))})
+    return rows
+
+
+def addon_stats(game: dict) -> dict | None:
+    ds = [d for d in game["drawings"] if d.get("addOnDigit") is not None]
+    if len(ds) < 10:
+        return None
+    c = Counter(d["addOnDigit"] for d in ds)
+    c10 = Counter(d["addOnDigit"] for d in ds[:10])
+    matched = sum(1 for d in ds if d["addOnDigit"] in d["mainNumbers"])
+    n = len(ds[0]["mainNumbers"]) or 3
+    p_match = 1 - 0.9 ** n
+    field = (game.get("live_rule") or {}).get("addOnDigitField") or ""
+    name = {"fireball": "Fireball", "wild_ball": "Wild Ball", "superball": "Superball"}.get(field) or (field.replace("_", " ").title() or "Add-on digit")
+    return {"name": name, "total": len(ds), "rows": [{"d": dg, "count": c.get(dg, 0), "c10": c10.get(dg, 0),
+            "share": pct(c.get(dg, 0) / len(ds))} for dg in range(10)], "expected": num(len(ds) / 10), "matched": matched,
+            "matched_expected": num(len(ds) * p_match), "p_match": pct(p_match), "latest": ds[0]["addOnDigit"]}
+
+
+def multiplier_stats(game: dict) -> dict | None:
+    ds = [d for d in game["drawings"] if d.get("multiplier")]
+    if len(ds) < 10:
+        return None
+    c = Counter(d["multiplier"] for d in ds)
+    return {"name": (game["power_play"] or {}).get("name") or game.get("multiplier_label") or "Multiplier", "total": len(ds),
+            "rows": [{"x": k, "count": v, "share": pct(v / len(ds))} for k, v in sorted(c.items())],
+            "avg": num(mean(d["multiplier"] for d in ds), 2), "latest": ds[0]["multiplier"]}
+
+
+def winners_summary(game: dict) -> dict | None:
+    ds = [d for d in game["drawings"] if d.get("winnersByTier")]
+    if len(ds) < 5:
+        return None
+    labels = {str(t.get("tierKey")): t.get("label") or t.get("tierKey") for t in game["payout"]}
+    tot, hit = Counter(), Counter()
+    for d in ds:
+        for w in d["winnersByTier"]:
+            k = str(w.get("tierKey"))
+            n = w.get("winnerCount") or 0
+            tot[k] += n
+            hit[k] += 1 if n else 0
+    rows = [{"tier": labels.get(k, k), "winners": tot[k], "draws": hit[k], "avg": num(tot[k] / len(ds), 1)} for k in tot if k in labels]
+    if len(rows) < 3:  # only worth a table when the scraped tiers line up with the prize table
+        return None
+    return {"draws": len(ds), "rows": rows, "first": date_text(ds[-1]["drawDate"]), "last": date_text(ds[0]["drawDate"])}
+
+
+def enrich_extra(site) -> None:
+    for g in site.games.values():
+        x, cls = g["x"], g["cls"]
+        x["latest_hist"] = latest_number_history(g, cls)
+        x["companions"] = companions(g, cls)
+        x["notable"] = notable_draws(g, cls)
+        x["addon"] = addon_stats(g)
+        x["mult_stats"] = multiplier_stats(g)
+        x["winners"] = winners_summary(g)
+        x["dpat"] = digit_patterns_by_position(g) if cls == "digits" else None
+        x["dsums"] = digit_exact_sums(g) if cls == "digits" else []
+        x["boxes"] = box_combinations(g) if cls == "digits" else None
+        x["sessions"] = sibling_sessions(g, site)
+        x["single"] = single_number_odds(g, x["odds"])
+
+
+def digit_patterns_by_position(game: dict) -> dict | None:
+    """Odd/even and low(0-4)/high(5-9) pattern of each draw, position by position, against the 1/2^n expected share."""
+    n = (game["pick"] or {}).get("mainCount") or 0
+    ds = [d for d in game["drawings"] if len(d["mainNumbers"]) == n]
+    if not ds or n < 2 or n > 4:
+        return None
+    oe = Counter("".join("O" if dg % 2 else "E" for dg in d["mainNumbers"]) for d in ds)
+    lh = Counter("".join("H" if dg >= 5 else "L" for dg in d["mainNumbers"]) for d in ds)
+    keys = ["".join(p) for p in product("OE", repeat=n)]
+    keys_lh = ["".join(p) for p in product("LH", repeat=n)]
+    exp = num(len(ds) / 2 ** n)
+    return {"total": len(ds), "expected": exp, "share": pct(1 / 2 ** n),
+            "oe": [{"p": "-".join(k), "count": oe.get(k, 0)} for k in keys],
+            "lh": [{"p": "-".join(k), "count": lh.get(k, 0)} for k in keys_lh]}
+
+
+def digit_exact_sums(game: dict) -> list[dict]:
+    n = (game["pick"] or {}).get("mainCount") or 0
+    ds = [d for d in game["drawings"] if len(d["mainNumbers"]) == n]
+    if not ds or n not in (2, 3, 4):
+        return []
+    dist = digit_sum_distribution(n)
+    obs = Counter(sum(d["mainNumbers"]) for d in ds)
+    space = 10 ** n
+    last = {}
+    for i, d in enumerate(ds):
+        last.setdefault(sum(d["mainNumbers"]), d["drawDate"])
+    return [{"sum": s, "ways": dist[s], "odds": one_in(dist[s] / space), "expected": num(dist[s] / space * len(ds), 2), "drawn": obs.get(s, 0),
+             "last": date_text(last[s]) if s in last else "—"} for s in sorted(dist)]
+
+
+def box_combinations(game: dict) -> list[dict] | None:
+    """Every box number of a Pick 2-4 game, grouped by type, with its odds and how often it was drawn (any order)."""
+    n = (game["pick"] or {}).get("mainCount") or 0
+    if n not in (2, 3, 4):
+        return None
+    ds = [d for d in game["drawings"] if len(d["mainNumbers"]) == n]
+    drawn = Counter("".join(map(str, sorted(d["mainNumbers"]))) for d in ds)
+    groups: dict[int, list] = {}
+    for combo in combinations_with_replacement(range(10), n):
+        sig = tuple(sorted(Counter(combo).values(), reverse=True))
+        ways = factorial(n) // _prod_fact(sig)
+        key = "".join(map(str, combo))
+        groups.setdefault(ways, []).append((key, drawn.get(key, 0)))
+    space = 10 ** n
+    return [{"ways": w, "name": pattern_name(tuple(sorted(Counter(items[0][0]).values(), reverse=True)), n), "odds": one_in(w / space),
+             "count": len(items), "combos": items} for w, items in sorted(groups.items(), reverse=True)]
+
+
+SESSION_WORDS = re.compile(r"\s*[\(\-]?\s*\b(midday|mid-day|evening|night|day|morning|noche|d[ií]a|sunset)\b\s*\)?\s*$", re.I)
+
+
+def sibling_sessions(game: dict, site) -> list[dict] | None:
+    """Same-day results of a game's other daily sessions (Midday / Evening ...) side by side."""
+    if not game["home_state"] or game["is_multistate"] or not SESSION_WORDS.search(game["name"]):
+        return None
+    base = SESSION_WORDS.sub("", game["name"]).strip()
+    sibs = [g for g in site.state_games(game["home_state"]) if SESSION_WORDS.search(g["name"]) and SESSION_WORDS.sub("", g["name"]).strip() == base
+            and g["pick"] == game["pick"]]
+    if len(sibs) < 2:
+        return None
+    sibs.sort(key=lambda g: g["latest"]["drawDate"].astimezone(ZoneInfo(g["tz"])).time())
+    by_day: dict = {}
+    for g in sibs:
+        for d in g["drawings"]:
+            by_day.setdefault(d["drawDate"].date(), {})[g["id"]] = " ".join(map(str, d["mainNumbers"]))
+    days = sorted(by_day, reverse=True)[:30]
+    return {"base": base, "games": sibs, "rows": [{"date": day.strftime("%a, %b %-d, %Y"), "cells": [by_day[day].get(g["id"], "—") for g in sibs]}
+                                                  for day in days]}
+
+
+def single_number_odds(game: dict, odds: dict | None) -> dict | None:
+    """Chance that one chosen number (and one chosen pair) is drawn, per draw and over several draws."""
+    if not odds or odds["kind"] not in ("lotto", "keno"):
+        return None
+    n_pool, drawn = odds["n_pool"], odds["drawn"]
+    p1 = drawn / n_pool
+    p2 = drawn * (drawn - 1) / (n_pool * (n_pool - 1))
+    rows = [{"draws": k, "one": pct(1 - (1 - p1) ** k), "miss": pct((1 - p1) ** k), "pair": pct(1 - (1 - p2) ** k)} for k in (1, 5, 10, 25, 50, 100)]
+    sp = None
+    if odds.get("s_pool") and odds.get("s_k") == 1:
+        ps = 1 / odds["s_pool"]
+        sp = {"name": odds["special_name"] or "bonus", "p": one_in(ps), "rows": [{"draws": k, "one": pct(1 - (1 - ps) ** k)} for k in (1, 10, 25, 50, 100)]}
+    return {"p1": one_in(p1), "p2": one_in(p2), "rows": rows, "sp": sp, "n_pool": n_pool, "drawn": drawn,
+            "avg_gap": num(n_pool / drawn, 1)}

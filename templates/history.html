@@ -63,19 +63,20 @@
     </table>
   </section>
 
-  {% if x.an and x.an.hot is defined and x.cls in ('lotto', 'keno', 'pop') %}
+  {% set ss = x.sessions %}
+  {% if ss %}
   <section class="block">
-    <h2>Most and least drawn in these {{ game.drawings|length }} draws</h2>
-    <table class="results-table"><thead><tr><th>Most drawn</th><th>Times</th><th>Least drawn</th><th>Times</th></tr></thead>
-      <tbody>{% for i in range([x.an.hot|length, x.an.cold|length]|min) %}<tr><td>{{ x.an.hot[i].n }}</td><td>{{ x.an.hot[i].count }}</td><td>{{ x.an.cold[i].n }}</td><td>{{ x.an.cold[i].count }}</td></tr>{% endfor %}</tbody></table>
-    {% if game.stats %}<p><a class="more" href="{{ url(game.path ~ 'statistics/') }}">Full {{ game.name }} frequency table →</a></p>{% endif %}
+    <h2>{{ ss.base }}: all sessions by day</h2>
+    <p>Each day's {{ ss.base }} results side by side, last {{ ss.rows|length }} days.</p>
+    <table class="results-table"><thead><tr><th>Date</th>{% for g in ss.games %}<th>{% if g.id == game.id %}{{ g.name }}{% else %}<a href="{{ url(g.path ~ 'history/') }}">{{ g.name }}</a>{% endif %}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in ss.rows %}<tr><td>{{ r.date }}</td>{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
   </section>
-  {% elif x.an and x.cls == 'digits' %}
+  {% endif %}
+  {% if x.notable %}
   <section class="block">
-    <h2>Digits drawn in these {{ game.drawings|length }} draws</h2>
-    <table class="results-table"><thead><tr><th>Digit</th>{% for r in x.an.digit_rows %}<th>{{ r.digit }}</th>{% endfor %}</tr></thead>
-      <tbody><tr><td>Times</td>{% for r in x.an.digit_rows %}<td>{{ r.count }}</td>{% endfor %}</tr><tr><td>Last 10 draws</td>{% for r in x.an.digit_rows %}<td>{{ r.c10 }}</td>{% endfor %}</tr></tbody></table>
-    {% if game.stats %}<p><a class="more" href="{{ url(game.path ~ 'statistics/') }}">Digit frequency by position →</a></p>{% endif %}
+    <h2>Notable {{ game.name }} draws in this list</h2>
+    <table class="results-table"><thead><tr><th>Record</th><th>Draw</th><th>Numbers</th><th>Value</th></tr></thead>
+      <tbody>{% for r in x.notable %}<tr><td>{{ r.label }}</td><td>{{ r.date }}</td><td>{{ r.numbers }}</td><td>{{ r.value }}</td></tr>{% endfor %}</tbody></table>
   </section>
   {% endif %}
 
@@ -111,7 +112,6 @@
   </section>
   {% endif %}
 
-  <section class="block"><h2>{{ game.display_name }} facts</h2>{{ e.glance(game) }}</section>
   {{ e.faq(history_faq(game), game.display_name ~ ' results FAQ') }}
   {{ e.related(game) }}
   {{ e.data_note(game) }}

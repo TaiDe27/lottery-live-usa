@@ -417,3 +417,4 @@ body.fc-open{overflow:hidden}
 .odds-calc input,.hist-search input{width:110px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:rgba(255,255,255,.9)}
 .hist-search input{width:220px}
 @media(max-width:700px){.block{overflow-x:auto}}
+.combo-list{font-variant-numeric:tabular-nums;line-height:1.9;word-spacing:2px}

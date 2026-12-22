@@ -244,6 +244,10 @@ class Site:
 
     @staticmethod
     def _fixed_top_prize(game: dict):
+        # A game whose top tier is a jackpot has no fixed top prize: without a current jackpot amount, show none
+        # rather than the largest fixed prize (Powerball's $1 million second prize is not its top prize).
+        if any(t.get("isJackpotTier") for t in game["payout"]):
+            return None
         prizes = [Decimal(str(t["basePrize"])) for t in game["payout"] if t.get("basePrize") is not None]
         straight = next((t for t in game["payout"] if t.get("tierKey") == "straight" and t.get("basePrize")), None)
         if straight:

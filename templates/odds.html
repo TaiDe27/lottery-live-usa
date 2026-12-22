@@ -70,13 +70,55 @@
   </section>
   {% endif %}
 
-  {% if o.kind in ('lotto', 'keno', 'digits') %}
+  {% set so = x.single %}
+  {% if so %}
   <section class="block">
-    <h2>What the {{ game.name }} odds mean</h2>
-    <p>Expected number of winning plays for each tier if one million different plays were made in a single {{ game.name }} drawing:</p>
-    <table class="results-table"><thead><tr><th>{{ 'Play' if o.kind == 'digits' else 'Match' }}</th><th>Odds</th><th>Winners per 1,000,000 plays</th><th>One winner every</th></tr></thead>
-      <tbody>{% for r in o.rows %}<tr><td>{{ r.label }}</td><td>{{ r.odds }}</td><td>{{ '{:,.1f}'.format(r.p * 1000000) }}</td><td>{{ years(1 / r.p, x.per_year) }} of single plays</td></tr>{% endfor %}</tbody></table>
-    <p class="fine">"One winner every" assumes one play in every drawing ({{ x.per_year }} a year) and is an average over a very long run.</p>
+    <h2>Odds that a given {{ game.name }} number is drawn</h2>
+    <p>{{ so.drawn }} of the {{ so.n_pool }} numbers are drawn each time, so any one number you choose is drawn with odds of {{ so.p1 }} per drawing (on average once every {{ so.avg_gap }} drawings), and a chosen pair of numbers with odds of {{ so.p2 }}. Over several drawings:</p>
+    <table class="results-table"><thead><tr><th>Drawings</th><th>Your number drawn at least once</th><th>Not drawn at all</th><th>Your pair drawn together at least once</th></tr></thead>
+      <tbody>{% for r in so.rows %}<tr><td>{{ r.draws }}</td><td>{{ r.one }}</td><td>{{ r.miss }}</td><td>{{ r.pair }}</td></tr>{% endfor %}</tbody></table>
+    {% if so.sp %}<p>A chosen {{ so.sp.name }} number: {{ so.sp.p }} per drawing; at least once in {% for r in so.sp.rows %}{{ r.draws }} drawing{{ 's' if r.draws > 1 }}: {{ r.one }}{{ '; ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  </section>
+  {% endif %}
+  {% if x.boxes %}
+  <section class="block">
+    <h2>All {{ game.name }} box combinations</h2>
+    <p>Every set of {{ o.n }} digits you can play as a box, grouped by how many orders it has. A box play wins if the drawn digits are yours in any order. The number in brackets is how many of the last {{ game.drawings|length }} draws came up as that box number.</p>
+    {% for grp in x.boxes %}
+    <h3>{{ grp.name }}: {{ grp.ways }}-way box, odds {{ grp.odds }} ({{ grp.count }} combinations)</h3>
+    <p class="combo-list">{% for key, c in grp.combos %}{{ key }}{% if c %} ({{ c }}){% endif %}{{ ' · ' if not loop.last }}{% endfor %}</p>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% set ms = x.mult_stats %}
+  {% if ms %}
+  <section class="block">
+    <h2>{{ ms.name }} values actually drawn</h2>
+    <p>The {{ ms.name }} multiplier drawn in each of the last {{ ms.total }} {{ game.name }} drawings (latest: {{ ms.latest }}×). Average {{ ms.avg }}×.</p>
+    <table class="results-table"><thead><tr><th>Multiplier</th><th>Drawings</th><th>Share</th></tr></thead>
+      <tbody>{% for r in ms.rows %}<tr><td>{{ r.x }}×</td><td>{{ r.count }}</td><td>{{ r.share }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  {% set wn = x.winners %}
+  {% if wn %}
+  <section class="block">
+    <h2>{{ game.name }} winners by prize tier</h2>
+    <p>Winning tickets reported in the {{ wn.draws }} drawings from {{ wn.first }} to {{ wn.last }}.</p>
+    <table class="results-table"><thead><tr><th>Tier</th><th>Winning tickets</th><th>Drawings with a winner</th><th>Average per drawing</th></tr></thead>
+      <tbody>{% for r in wn.rows %}<tr><td>{{ r.tier }}</td><td>{{ '{:,}'.format(r.winners) }}</td><td>{{ r.draws }}</td><td>{{ r.avg }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  {% set ad = x.addon %}
+  {% if ad and o.kind == 'digits' %}{% set n = o.n %}{% set space = o.space %}
+  <section class="block">
+    <h2>Straight odds with the {{ ad.name }}</h2>
+    <p>The {{ ad.name }} is an extra digit (0–9) drawn with every {{ game.name }} draw. With the {{ ad.name }} option, it may replace any one of the {{ n }} drawn digits, which gives a straight play {{ n }} extra ways to win.</p>
+    <table class="results-table"><thead><tr><th>Straight play</th><th>Winning outcomes</th><th>Odds</th></tr></thead>
+      <tbody>
+        <tr><td>Without {{ ad.name }}</td><td>Exact match only</td><td>1 in {{ '{:,}'.format(space) }}</td></tr>
+        <tr><td>With {{ ad.name }}</td><td>Exact match, or {{ n }} digits match exactly except one position and the {{ ad.name }} is that position's digit</td><td>{{ one_in((1 + 0.9 * n) / space) }}</td></tr>
+      </tbody></table>
+    <p class="fine">Why: an exact match wins (1 in {{ '{:,}'.format(space) }}). A draw that differs from your number in exactly one position happens {{ n }} × 9 = {{ 9 * n }} ways in {{ '{:,}'.format(space) }}, and wins when the {{ ad.name }} is your digit (1 in 10): (1 + {{ 9 * n }} ÷ 10) ÷ {{ '{:,}'.format(space) }}. The {{ ad.name }} was {{ ad.latest }} in the latest draw; see the {{ ad.name }} frequency on the hot &amp; cold page.</p>
   </section>
   {% endif %}
   <section class="block">
@@ -122,7 +164,6 @@
   </section>
   {% endif %}
 
-  <section class="block"><h2>{{ game.display_name }} facts</h2>{{ e.glance(game) }}</section>
   {{ e.faq(odds_faq(game), game.display_name ~ ' odds FAQ') }}
   {{ e.related(game) }}
   {{ e.data_note(game) }}

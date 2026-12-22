@@ -1,7 +1,26 @@
 """Per-page FAQs answered from each game's own rules and stored draws (shown on the page and as FAQPage data)."""
 from __future__ import annotations
 
+import re
+
 from .content import date_text, join_words, money2, num, one_in, pct, years_text
+
+# Questions whose answer is the same for every game apart from the name. Each page keeps at most one of them;
+# the rest of its FAQ is answered from that game's own rules and draws.
+GENERIC = re.compile(r"ticket sales close|daylight saving|prizes the same in every state|statistics come from|results come from|"
+                     r"How quickly are new|Can I check old|What happens if nobody wins|Where can I buy|How can I check my|"
+                     r"drawn separately|time zone are .* drawing times|Where can I play")
+
+
+def trim(items: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    out, generic = [], 0
+    for q, a in items:
+        if GENERIC.search(q):
+            generic += 1
+            if generic > 1:
+                continue
+        out.append((q, a))
+    return out
 
 
 def numbers_text(game: dict, d: dict) -> str:
@@ -41,7 +60,7 @@ def rules_text(game: dict) -> str:
     return text + "."
 
 
-def game_faq(game: dict) -> list[tuple[str, str]]:
+def _game_faq(game: dict) -> list[tuple[str, str]]:
     name, x, latest = game["display_name"], game["x"], game["latest"]
     out = [(f"What are the latest {name} winning numbers?",
             f"The most recent {name} drawing on file is {latest['drawDate'].strftime('%A, %B %-d, %Y')}: {numbers_text(game, latest)}.")]
@@ -63,6 +82,9 @@ def game_faq(game: dict) -> list[tuple[str, str]]:
         out.append((f"How big is the {name} jackpot?", f"The latest estimated {name} jackpot on file is {game['jackpot']['text']}{cash}."))
     elif game.get("fixed_top_prize"):
         out.append((f"What is the {name} top prize?", f"The top prize listed for {name} is {game['fixed_top_prize']}."))
+    elif any(t.get("isJackpotTier") for t in game["payout"]):
+        out.append((f"What is the {name} top prize?", f"The jackpot, won by matching {x['odds']['top_label'] if x['odds'] else 'every number'}."
+                    + (" It grows from drawing to drawing until someone wins it." if len({d.get('jackpot') for d in game['drawings'] if d.get('jackpot')}) > 2 else "")))
     if game["is_multistate"]:
         out.append((f"Where can I play {name}?", f"{name} is sold in {len(game['states'])} jurisdictions, including "
                     f"{join_words([s['name'] for s in game['states'][:6]])}."))
@@ -93,7 +115,7 @@ def game_faq(game: dict) -> list[tuple[str, str]]:
     return out
 
 
-def history_faq(game: dict) -> list[tuple[str, str]]:
+def _history_faq(game: dict) -> list[tuple[str, str]]:
     name, x, ds = game["display_name"], game["x"], game["drawings"]
     an = x["an"]
     out = [(f"How many past {name} results are listed?",
@@ -140,7 +162,7 @@ def history_faq(game: dict) -> list[tuple[str, str]]:
     return out
 
 
-def time_faq(game: dict) -> list[tuple[str, str]]:
+def _time_faq(game: dict) -> list[tuple[str, str]]:
     from zoneinfo import ZoneInfo
     name, s = game["display_name"], game["x"]["sched"]
     out = [(f"What time is the {name} drawing?", f"{name} is drawn {schedule_text(game)}."),
@@ -172,7 +194,7 @@ def plural_draws(n: int) -> str:
     return f"{n} drawing" + ("s" if n != 1 else "")
 
 
-def odds_faq(game: dict) -> list[tuple[str, str]]:
+def _odds_faq(game: dict) -> list[tuple[str, str]]:
     name, x = game["display_name"], game["x"]
     o = x["odds"]
     out = []
@@ -224,7 +246,7 @@ def odds_faq(game: dict) -> list[tuple[str, str]]:
     return out
 
 
-def stats_faq(game: dict) -> list[tuple[str, str]]:
+def _stats_faq(game: dict) -> list[tuple[str, str]]:
     name, an = game["display_name"], game["x"]["an"]
     if not an:
         return []
@@ -292,7 +314,7 @@ def stats_faq(game: dict) -> list[tuple[str, str]]:
     return out
 
 
-def state_faq(state: dict, games: list[dict]) -> list[tuple[str, str]]:
+def _state_faq(state: dict, games: list[dict]) -> list[tuple[str, str]]:
     name = state["name"]
     own = [g for g in games if not g["is_multistate"]]
     multi = [g for g in games if g["is_multistate"]]
@@ -314,3 +336,116 @@ def state_faq(state: dict, games: list[dict]) -> list[tuple[str, str]]:
     out.append((f"What is the latest {name} lottery result?", f"{latest['name']} on {latest['latest']['drawDate'].strftime('%A, %B %-d, %Y')}: {numbers_text(latest, latest['latest'])}."))
     out.append((f"What time zone are {name} drawing times in?", "Each game's time is shown in the zone where it is drawn (ET, CT, MT or PT); the drawing-time page of each game converts it to every US zone."))
     return out
+
+
+def game_faq(*args):
+    return trim(_game_faq(*args) + _extra_game_faq(*args))
+
+
+def history_faq(*args):
+    return trim(_history_faq(*args) + _extra_history_faq(*args))
+
+
+def time_faq(*args):
+    return trim(_time_faq(*args) + _extra_time_faq(*args))
+
+
+def odds_faq(*args):
+    return trim(_odds_faq(*args) + _extra_odds_faq(*args))
+
+
+def stats_faq(*args):
+    return trim(_stats_faq(*args) + _extra_stats_faq(*args))
+
+
+def state_faq(*args):
+    return trim(_state_faq(*args) + _extra_state_faq(*args))
+
+
+# MARK: - Data-answered questions (added 2026-12-22 in place of the generic ones)
+
+def _extra_game_faq(game):
+    name, x, out = game["display_name"], game["x"], []
+    lh = x.get("latest_hist")
+    if lh:
+        date = lh["date"].strftime("%B %-d, %Y")
+        out.append((f"Did the {date} {name} result come up before?",
+                    f"The same result was also drawn on {', '.join(lh['same'])}." if lh["same"] else
+                    f"Not in the previous {lh['window']} draws." + (f" The same digits in another order came up on {', '.join(lh['same_box'])}." if lh["same_box"] else "")))
+        seen = [r for r in lh["rows"] if r["gap"]]
+        if seen:
+            r = max(seen, key=lambda r: r["gap"])
+            out.append((f"Which number in the {date} {name} draw had not come up for longest?",
+                        f"{r['n']}: before this draw it was last drawn on {r['prev']}, {r['gap']} draws earlier."))
+    if x.get("mult_stats"):
+        ms = x["mult_stats"]
+        out.append((f"What was the {ms['name']} in the latest {name} drawing?", f"{ms['latest']}×. Over the last {ms['total']} drawings it averaged {ms['avg']}×."))
+    if x.get("addon"):
+        ad = x["addon"]
+        out.append((f"What was the latest {name} {ad['name']}?", f"{ad['latest']}, drawn on {game['latest']['drawDate'].strftime('%B %-d, %Y')}."))
+    return out
+
+
+def _extra_history_faq(game):
+    name, out = game["display_name"], []
+    ds = game["drawings"]
+    if len(ds) > 2:
+        out.append((f"What were the {name} numbers on {ds[2]['drawDate'].strftime('%B %-d, %Y')}?", f"{numbers_text(game, ds[2])}."))
+    questions = {"All odd": f"Were there any all-odd {name} draws in this list?", "All even": f"Were there any all-even {name} draws in this list?",
+                 "All digits the same": f"Were there any {name} draws with all digits the same?",
+                 "Same result twice in a row": f"Has the same {name} result come up twice in a row?"}
+    for r in game["x"].get("notable") or []:
+        if r["label"] in questions:
+            out.append((questions[r["label"]], f"Yes: {r['value']}, most recently on {r['date']} ({r['numbers']})."))
+    return out[:4]
+
+
+def _extra_time_faq(game):
+    name, sc, out = game["display_name"], game["x"]["sched"], []
+    if sc["rows"]:
+        out.append((f"How many {name} drawings are there in the next 4 weeks?", f"{len(sc['rows'])}, from {sc['rows'][0]['date']} to {sc['rows'][-1]['date']}."))
+    zones = {}
+    for r in sc["state_rows"]:
+        zones.setdefault(r["zone"], r)
+    for z, r in list(zones.items())[:2]:
+        out.append((f"What time is the {name} drawing in {r['state']['name']}?", f"{r['time']} {r['zone']} for the next drawing."))
+    return out
+
+
+def _extra_odds_faq(game):
+    name, x, out = game["display_name"], game["x"], []
+    if not x.get("odds"):
+        for r in game["payout_rows"][:5]:
+            out.append((f"How much does {r['label']} pay in {name}?",
+                        f"{r['prize']}" + (f", odds {r['odds']}" if r.get("odds") else "") + ", according to the prize table."))
+    ms = x.get("mult_stats")
+    if ms:
+        top = ms["rows"][-1]
+        out.append((f"How often is the {ms['name']} {top['x']}×?", f"{top['count']} of the last {ms['total']} drawings ({top['share']})."))
+    ad, o = x.get("addon"), x.get("odds")
+    if ad and o and o["kind"] == "digits":
+        out.append((f"What are the {name} straight odds with the {ad['name']}?",
+                    f"{one_in((1 + 0.9 * o['n']) / o['space'])}, against 1 in {o['space']:,} without it."))
+    wn = x.get("winners")
+    if wn:
+        r = max(wn["rows"], key=lambda r: r["winners"])
+        out.append((f"How many {name} winners have there been recently?",
+                    f"{sum(t['winners'] for t in wn['rows']):,} winning tickets in {wn['draws']} drawings ({wn['first']} – {wn['last']}); most in the {r['tier']} tier ({r['winners']:,})."))
+    return out
+
+
+def _extra_stats_faq(game):
+    name, x, out = game["display_name"], game["x"], []
+    for c in (x.get("companions") or [])[:2]:
+        if c["top"]:
+            out.append((f"Which numbers are drawn most often with {c['n']} in {name}?",
+                        ", ".join(f"{m} ({k} times)" for m, k in c["top"][:3]) + f", out of the {c['draws']} draws that included {c['n']}."))
+    ad = x.get("addon")
+    if ad:
+        top = max(ad["rows"], key=lambda r: r["count"])
+        out.append((f"Which {ad['name']} number comes up most in {name}?", f"{top['d']} ({top['count']} of {ad['total']} draws); each digit averages {ad['expected']}."))
+    return out
+
+
+def _extra_state_faq(state, games):
+    return []
