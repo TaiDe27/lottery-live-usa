@@ -158,6 +158,8 @@ class Site:
             "power_play": raw.get("powerPlay"), "multiplier_label": raw.get("multiplierLabel"),
             "tz": tz, "tz_abbr": TZ_ABBR.get(tz, ""),
             "drawings": drawings, "latest": drawings[0],
+            # Yearly archives next to latest.json (Lotto-Live-Data scripts/archive_draws.py): read for the year pages.
+            "archive_dir": source.parent / "archive", "live_rule": rule,
             "special_first": raw["id"] in SPECIAL_POOL_PRINTED_FIRST,
             "special_color": self._special_color(raw),
             # Needs a payout table to decide wins; digit games without a positional rule can't be checked.

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% set x = game.x %}{% set an = yp.an %}{% set ds = yp.drawings %}
+{% block title %}{{ game.display_name }} Results {{ yp.year }} – All {{ ds|length }} Winning Numbers{% endblock %}
+{% block description %}Every {{ game.display_name }} winning number drawn in {{ yp.year }} ({{ ds|length }} drawings, {{ yp.first.strftime('%b %-d') }} – {{ yp.last.strftime('%b %-d') }}), with monthly summaries and how often each number came up.{% endblock %}
+{% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path), (yp.year|string, game.path ~ yp.year ~ '/')]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path), (yp.year|string, game.path ~ yp.year ~ '/')]) }}{% endif %}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>{{ game.display_name }} Results {{ yp.year }}</h1>
+  <p class="lede">All {{ ds|length }} {{ game.name }} drawings of {{ yp.year }}, from {{ yp.first.strftime('%B %-d') }} to {{ yp.last.strftime('%B %-d') }}, newest first.</p>
+</div></section>
+<div class="wrap">
+  {{ m.game_tabs(game, 'history') }}
+  <nav class="chips" aria-label="Years">{% for y in x.years %}<a href="{{ url(game.path ~ y.year ~ '/') }}"{% if y.year == yp.year %} aria-current="page"{% endif %}>{{ y.year }}</a>{% endfor %}</nav>
+
+  <section class="block">
+    <h2>{{ game.name }} in {{ yp.year }} at a glance</h2>
+    <table class="results-table kv"><tbody>
+      <tr><th>Drawings</th><td>{{ ds|length }} ({{ yp.first.strftime('%b %-d') }} – {{ yp.last.strftime('%b %-d, %Y') }})</td></tr>
+      <tr><th>First draw of the year</th><td>{{ yp.first.strftime('%A, %B %-d') }}: {{ ds[-1].mainNumbers|join(' ') }}{% if ds[-1].specialNumbers %} + {{ ds[-1].specialNumbers|join(' ') }}{% endif %}</td></tr>
+      <tr><th>Latest draw of the year</th><td>{{ yp.last.strftime('%A, %B %-d') }}: {{ ds[0].mainNumbers|join(' ') }}{% if ds[0].specialNumbers %} + {{ ds[0].specialNumbers|join(' ') }}{% endif %}</td></tr>
+      {% if an and an.cls in ('lotto', 'keno') %}
+      <tr><th>Most drawn</th><td>{% for r in an.hot %}{{ r.n }} ({{ r.count }}×){{ ', ' if not loop.last }}{% endfor %}</td></tr>
+      <tr><th>Least drawn</th><td>{% for r in an.cold %}{{ r.n }} ({{ r.count }}×){{ ', ' if not loop.last }}{% endfor %}</td></tr>
+      <tr><th>Average sum</th><td>{{ an.avg_sum }} (range {{ an.min_sum }}–{{ an.max_sum }}; all combinations average {{ an.sum_mean_theory }})</td></tr>
+      {% if an.special %}<tr><th>Most drawn {{ an.special.name }}</th><td>{% for r in an.special.top %}{{ r.n }} ({{ r.count }}×){{ ', ' if not loop.last }}{% endfor %}</td></tr>{% endif %}
+      {% elif an and an.cls == 'digits' %}
+      <tr><th>Most drawn digits</th><td>{{ an.hot|join(', ') }}</td></tr>
+      <tr><th>Least drawn digits</th><td>{{ an.cold|join(', ') }}</td></tr>
+      <tr><th>Average digit sum</th><td>{{ an.avg_sum }} (all results average {{ an.sum_theory }})</td></tr>
+      {% endif %}
+    </tbody></table>
+  </section>
+
+  <section class="block">
+    <h2>{{ game.name }} {{ yp.year }} by month</h2>
+    <table class="results-table">
+      <thead><tr><th>Month</th><th>Draws</th><th>Most drawn</th>{% if x.cls in ('lotto', 'keno', 'digits') %}<th>Average sum</th>{% endif %}</tr></thead>
+      <tbody>{% for r in yp.months %}<tr><td>{{ r.month }}</td><td>{{ r.draws }}</td><td>{{ r.leaders }}</td>{% if x.cls in ('lotto', 'keno', 'digits') %}<td>{{ r.avg_sum }}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table>
+  </section>
+
+  {% if an and an.cls in ('lotto', 'keno') %}
+  <section class="block">
+    <h2>Every number in {{ yp.year }}</h2>
+    <p>Each number was expected {{ an.total }} × {{ an.drawn }} ÷ {{ an.n_pool }} = {{ an.expected_text }} times in {{ an.total }} draws. Click a heading to sort.</p>
+    <table class="results-table sortable">
+      <thead><tr><th>Number</th><th>Times drawn</th><th>% of draws</th><th>Expected</th><th>Difference</th><th>Average gap</th><th>Longest gap</th><th>Last drawn in {{ yp.year }}</th></tr></thead>
+      <tbody>{% for r in an.table %}<tr><td>{{ r.n }}</td><td>{{ r.count }}</td><td>{{ r.share }}</td><td>{{ r.expected }}</td><td>{{ r.diff }}</td><td>{{ r.avg_gap }}</td><td>{{ r.max_gap }}</td><td data-sort="{{ r.ago if r.ago is not none else 9999 }}">{{ r.last }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% if an.special %}
+    <h3>{{ an.special.name }} in {{ yp.year }}</h3>
+    <table class="results-table sortable"><thead><tr><th>{{ an.special.name }}</th><th>Times drawn</th><th>% of draws</th><th>Last drawn</th></tr></thead>
+      <tbody>{% for r in an.special.rows %}<tr><td>{{ r.n }}</td><td>{{ r.count }}</td><td>{{ r.share }}</td><td data-sort="{{ r.ago if r.ago is not none else 9999 }}">{{ r.last }}</td></tr>{% endfor %}</tbody></table>
+    {% endif %}
+  </section>
+  <section class="block">
+    <h2>Odd/even and low/high in {{ yp.year }}</h2>
+    <table class="results-table"><thead><tr><th>Split</th><th>Share of combinations</th><th>Expected</th><th>Drawn</th></tr></thead>
+      <tbody>{% for r in an.odd_even %}<tr><td>{{ r.label }}</td><td>{{ r.p }}</td><td>{{ r.expected }}</td><td>{{ r.observed }}</td></tr>{% endfor %}
+      {% for r in an.low_high %}<tr><td>{{ r.label }}</td><td>{{ r.p }}</td><td>{{ r.expected }}</td><td>{{ r.observed }}</td></tr>{% endfor %}</tbody></table>
+    {% if an.top_pairs %}<p>Pairs drawn together most often: {% for p in an.top_pairs[:6] %}{{ p.pair }} ({{ p.count }}×){{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  </section>
+  {% elif an and an.cls == 'digits' %}
+  <section class="block">
+    <h2>Digits by position in {{ yp.year }}</h2>
+    <p>Expected per cell: {{ an.expected_pos }}.</p>
+    <table class="results-table"><thead><tr><th>Digit</th>{% for p in an.positions %}<th>{{ p }} digit</th>{% endfor %}<th>All positions</th></tr></thead>
+      <tbody>{% for r in an.pos_table %}<tr><td>{{ r.digit }}</td>{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}<td>{{ r.total }}</td></tr>{% endfor %}</tbody></table>
+    <table class="results-table"><thead><tr><th>Result type</th><th>Box ways</th><th>Share of all results</th><th>Expected</th><th>Drawn</th></tr></thead>
+      <tbody>{% for r in an.pattern_rows %}<tr><td>{{ r.name }}</td><td>{{ r.ways }}</td><td>{{ r.p }}</td><td>{{ r.expected }}</td><td>{{ r.observed }}</td></tr>{% endfor %}</tbody></table>
+    {% if yp.dpairs %}<p>Most drawn box numbers: {% for b, c in yp.dpairs.boxes %}{{ b }} ({{ c }}×){{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="block">
+    <h2>All {{ game.name }} results in {{ yp.year }}</h2>
+    <table class="results-table">
+      <thead><tr><th>Date</th><th>Winning numbers</th>{% for c in x.hist_cols[:3] %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for d in ds %}{% set f = yp.rows[loop.index0] %}<tr><td>{{ d.drawDate.strftime('%a, %b %-d') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if x.hist_cols %}<td>{{ f.a }}</td><td>{{ f.b }}</td>{% if x.hist_cols|length > 2 %}<td>{{ f.c }}</td>{% endif %}{% endif %}</tr>{% endfor %}</tbody>
+    </table>
+  </section>
+
+  {{ e.faq(year_faq(game, yp), game.display_name ~ ' ' ~ yp.year ~ ' FAQ') }}
+  {{ e.related(game) }}
+  <p class="fine">Data: official {{ game.display_name }} results for {{ yp.year }}. Past years come from the lottery's official historical data downloads.</p>
+</div>
+{% endblock %}

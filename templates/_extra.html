@@ -22,6 +22,10 @@
     {% if game.stats %}<li><a href="{{ url(game.path ~ 'statistics/') }}">{{ game.name }} hot &amp; cold numbers</a></li>{% endif %}
     {% if game.home_state and not game.is_multistate %}<li><a href="{{ url('/' ~ game.home_state.slug ~ '/') }}">All {{ game.home_state.name }} lottery results</a></li>{% endif %}
   </ul>
+  {% if game.x.years %}
+  <h3>{{ game.name }} results by year</h3>
+  <div class="chips">{% for y in game.x.years %}<a href="{{ url(game.path ~ y.year ~ '/') }}">{{ y.year }}</a>{% endfor %}</div>
+  {% endif %}
   {% if r.state_games %}
   <h3>Other {{ game.home_state.name }} games</h3>
   <ul class="link-cols">{% for g in r.state_games %}<li><a href="{{ url(g.path) }}">{{ g.name }}</a> — {{ g.draw_days|join(', ') }} {{ g.draw_time_local }} {{ g.tz_abbr }}</li>{% endfor %}</ul>

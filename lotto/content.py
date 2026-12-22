@@ -756,6 +756,7 @@ def enrich(site) -> None:
         else:
             peers = [h for h in site.multistate_games()]
         x["peers"] = peers
+        x["years"] = archive_years(g)
         if x["odds"] and x["price"]:
             x["cover_cost"] = money2(x["odds"]["combos"] * x["price"])
         latest = g["latest"]
@@ -826,4 +827,108 @@ def hub_faq(hub: dict) -> list[tuple[str, str]]:
         out.append((f"How much does {name} cost?", f"{money2(hub['price'])} per number, per session."))
     out.append((f"Is every {name} session drawn separately?",
                 "Yes. Each session has its own drawing and its own winning number; a ticket only counts for the sessions it was bought for."))
+    return out
+
+
+# MARK: - Year archive pages
+
+from datetime import date as _date  # noqa: E402
+
+# Matrix changes the range check can't catch on its own (the old draws fit the new field).
+RULES_SINCE = {"powerball": _date(2015, 10, 7), "mega-millions": _date(2025, 4, 8)}
+FIRST_YEAR = 2016
+MIN_YEAR_DRAWS = 50
+
+
+def _valid(game: dict, d: dict, drawn: int) -> bool:
+    p = game["pick"] or {}
+    nums = d["mainNumbers"]
+    if len(nums) != drawn or any(n < p["mainRangeLower"] or n > p["mainRangeUpper"] for n in nums):
+        return False
+    if p.get("specialCount") and p.get("specialRangeLower") is not None:
+        sp = d["specialNumbers"]
+        if len(sp) != p["specialCount"] or any(n < p["specialRangeLower"] or n > p["specialRangeUpper"] for n in sp):
+            return False
+    return True
+
+
+def archive_years(game: dict) -> list[dict]:
+    """Past draws by year from the game's archive, limited to draws played under today's rules. Only games whose
+    archive reaches well past the current history page get year pages (otherwise a year page would repeat it)."""
+    import json as _json
+    from .interpreter import make_drawings
+    folder = game.get("archive_dir")
+    if game.get("cls") is None or not folder or not folder.exists() or not game["pick"] or game["pick"].get("mainCount") is None:
+        return []
+    entries = []
+    for f in sorted(folder.glob("*.json"), reverse=True):
+        try:
+            entries += _json.loads(f.read_text())
+        except ValueError:
+            continue
+    draws = make_drawings(entries, game["live_rule"])
+    drawn = drawn_count(game)
+    seen, clean = set(), []
+    for d in draws:
+        key = (d["drawDate"].isoformat(), tuple(d["mainNumbers"]))
+        if key not in seen:
+            seen.add(key)
+            clean.append(d)
+    invalid = [d["drawDate"].date() for d in clean if not _valid(game, d, drawn)]
+    since = max([RULES_SINCE.get(game["id"], _date(1900, 1, 1))] + [x + timedelta(days=1) for x in invalid])
+    clean = [d for d in clean if d["drawDate"].date() >= since and _valid(game, d, drawn)]
+    if len(clean) < len(game["drawings"]) + 100:
+        return []
+    years: dict[int, list] = {}
+    for d in clean:
+        years.setdefault(d["drawDate"].year, []).append(d)
+    return [{"year": y, "drawings": ds} for y, ds in sorted(years.items(), reverse=True)
+            if y >= FIRST_YEAR and len(ds) >= MIN_YEAR_DRAWS]
+
+
+def year_page(game: dict, entry: dict) -> dict:
+    """Everything a /<game>/<year>/ page shows, computed only from that year's draws."""
+    cls = game["cls"]
+    ds = entry["drawings"]
+    view = dict(game, drawings=ds)
+    an = analysis_for(view, cls)
+    rows = [draw_row_facts(view, cls, d, ds[i + 1] if i + 1 < len(ds) else None) for i, d in enumerate(ds)]
+    return {"year": entry["year"], "drawings": ds, "an": an, "rows": rows, "months": monthly_summary(view, cls),
+            "weekdays": weekday_breakdown(view, cls), "dpairs": digit_pairs(view) if cls == "digits" else None,
+            "first": ds[-1]["drawDate"], "last": ds[0]["drawDate"]}
+
+
+def year_faq(game: dict, yp: dict) -> list[tuple[str, str]]:
+    from .faq import numbers_text
+    name, y, ds, an = game["display_name"], yp["year"], yp["drawings"], yp["an"]
+    out = [(f"How many {name} drawings were there in {y}?",
+            f"{len(ds)} drawings on file, from {ds[-1]['drawDate'].strftime('%B %-d')} to {ds[0]['drawDate'].strftime('%B %-d, %Y')}."),
+           (f"What were the first {name} numbers of {y}?", f"{ds[-1]['drawDate'].strftime('%A, %B %-d, %Y')}: {numbers_text(game, ds[-1])}."),
+           (f"What were the last {name} numbers of {y}?", f"{ds[0]['drawDate'].strftime('%A, %B %-d, %Y')}: {numbers_text(game, ds[0])}.")]
+    if an and an["cls"] in ("lotto", "keno"):
+        out.append((f"Which {name} numbers were drawn most in {y}?", ", ".join(f"{r['n']} ({r['count']} times)" for r in an["hot"]) + "."))
+        out.append((f"Which {name} numbers were drawn least in {y}?", ", ".join(f"{r['n']} ({r['count']} times)" for r in an["cold"]) + "."))
+        out.append((f"What was the average sum of the {name} numbers in {y}?",
+                    f"{an['avg_sum']} (lowest {an['min_sum']}, highest {an['max_sum']}); the average over all combinations is {an['sum_mean_theory']}."))
+        if an["special"]:
+            sp = an["special"]
+            out.append((f"Which {sp['name']} ball numbers came up most in {y}?", ", ".join(f"{r['n']} ({r['count']} times)" for r in sp["top"]) + "."))
+        if an["never"]:
+            out.append((f"Were any {name} numbers not drawn at all in {y}?", f"Yes: {', '.join(map(str, an['never']))}."))
+        else:
+            out.append((f"Were any {name} numbers not drawn at all in {y}?", f"No. Every number from {an['lo']} to {an['hi']} came up at least once."))
+    elif an and an["cls"] == "digits":
+        top = sorted(an["digit_rows"], key=lambda r: -r["count"])
+        out.append((f"Which digits came up most in {name} in {y}?", ", ".join(f"{r['digit']} ({r['count']} times)" for r in top[:3]) + "."))
+        out.append((f"Which digits came up least in {name} in {y}?", ", ".join(f"{r['digit']} ({r['count']} times)" for r in top[::-1][:3]) + "."))
+        if an["repeat_straights"]:
+            out.append((f"Which {name} results repeated in {y}?", "; ".join(f"{s} ({c} times)" for s, c in an["repeat_straights"]) + "."))
+        common = max(an["pattern_rows"], key=lambda r: r["observed"])
+        out.append((f"What type of {name} result was most common in {y}?", f"{common['name']}: {common['observed']} of {an['total']} draws."))
+    best = max(yp["months"], key=lambda m: m["draws"]) if yp["months"] else None
+    if best:
+        out.append((f"Which month of {y} had the most {name} drawings?", f"{best['month']}, with {best['draws']}."))
+    out.append((f"Where do these {name} {y} results come from?",
+                "From official results: the lottery's own published numbers, collected after each drawing, and for past years the "
+                "lottery's official historical data downloads."))
     return out
