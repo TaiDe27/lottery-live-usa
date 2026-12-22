@@ -1321,13 +1321,16 @@ def prize_history(game: dict) -> dict | None:
         return None
     labels = {str(t.get("tierKey")): t.get("label") or t.get("tierKey") for t in game["payout"]}
     pm = {str(t.get("tierKey")) for t in game["payout"] if t.get("pariMutuel")}
-    latest = next((d for d in game["drawings"] if d.get("prizes")), None)
+    dp = game["draw_prizes"]
+    last_date = max(dp)
+    from datetime import datetime as _dt
+    latest = {"drawDate": _dt.strptime(last_date, "%Y-%m-%d"), "prizes": dp[last_date]}
     rows = []
     for t in game["payout"]:
         key = str(t.get("tierKey"))
         r = Site._recent_prize(game, key)
         if r and not t.get("isJackpotTier") and (key in pm or t.get("basePrize") is None):
-            winners = [d["prizes"][key].get("winners") for d in game["drawings"] if d.get("prizes") and key in d["prizes"]][:10]
+            winners = [dp[d][key].get("winners") for d in sorted(dp, reverse=True) if key in dp[d]][:10]
             winners = [w for w in winners if w is not None]
             rows.append({"label": labels[key], "latest": money2(round(r["latest"], 2)), "avg": money2(round(r["avg"], 2)),
                          "min": money2(round(r["min"], 2)), "max": money2(round(r["max"], 2)), "n": r["n"],

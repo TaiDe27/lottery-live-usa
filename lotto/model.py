@@ -281,10 +281,15 @@ class Site:
 
     @staticmethod
     def _recent_prize(game: dict, key: str, n: int = 10) -> dict | None:
-        def paid(d):  # an amount was paid in this draw: skip tiers nobody won (0 winners)
-            v = (d.get("prizes") or {}).get(key) or {}
-            return v.get("prize") is not None and v.get("winners") != 0
-        vals = [d["prizes"][key]["prize"] for d in game["drawings"] if paid(d)][:n]
+        """Latest / average / low / high actual prize of one tier over the newest n draws that paid it,
+        read from the per-draw prize data itself (it can be newer than the draws the site has)."""
+        vals = []
+        for date in sorted(game.get("draw_prizes") or {}, reverse=True):
+            v = game["draw_prizes"][date].get(key) or {}
+            if v.get("prize") is not None and v.get("winners") != 0:  # skip draws nobody won this tier
+                vals.append(v["prize"])
+            if len(vals) == n:
+                break
         if not vals:
             return None
         return {"latest": vals[0], "avg": sum(vals) / len(vals), "min": min(vals), "max": max(vals), "n": len(vals)}
