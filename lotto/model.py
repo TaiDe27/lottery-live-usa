@@ -333,8 +333,14 @@ class Site:
                 prize = f"Varies (last draw {format_money(Decimal(str(round(recent['latest'], 2))))})" if recent else "Varies"
             if t.get("cashOption"):  # prizes paid "a year for life" also list their lump-sum cash option
                 prize = f"{prize} a year for life, or {format_money(Decimal(str(t['cashOption'])))} cash"
+            if t.get("isJackpotTier"):
+                kind = "Jackpot"
+            elif t.get("basePrize") is None or t.get("pariMutuel"):
+                kind = "Changes every draw"
+            else:
+                kind = "Fixed"
             rows.append({"label": t.get("label") or t.get("tierKey"), "prize": prize, "odds": format_odds(t.get("odds")),
-                         "jackpot": bool(t.get("isJackpotTier"))})
+                         "jackpot": bool(t.get("isJackpotTier")), "kind": kind, "shared_when": t.get("sharedWhen")})
         return rows
 
     @staticmethod

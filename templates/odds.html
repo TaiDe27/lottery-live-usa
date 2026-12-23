@@ -14,10 +14,14 @@
   {% if game.hub %}<div class="note">{{ game.name }} is one of {{ game.hub.sessions|length }} daily sessions. See <a href="{{ url(game.hub.path) }}">all {{ game.hub.name }} results, draw times and number frequency on one page</a>.</div>{% endif %}
   <section class="block">
     {% set has_odds = game.payout_rows|selectattr('odds')|list|length > 0 %}
+    {% set conds = [] %}{% for r in game.payout_rows if r.shared_when and r.shared_when not in conds %}{% set _ = conds.append(r.shared_when) %}{% endfor %}
     <table class="results-table">
-      <thead><tr><th>Match</th><th>Prize</th>{% if has_odds %}<th>Odds</th>{% endif %}</tr></thead>
-      <tbody>{% for r in game.payout_rows %}<tr class="{{ 'jp' if r.jackpot }}"><td>{{ r.label }}</td><td>{{ r.prize }}</td>{% if has_odds %}<td>{{ r.odds or '—' }}</td>{% endif %}</tr>{% endfor %}</tbody>
+      <thead><tr><th>Match</th><th>Prize</th><th>Prize type</th>{% if has_odds %}<th>Odds</th>{% endif %}</tr></thead>
+      <tbody>{% for r in game.payout_rows %}<tr class="{{ 'jp' if r.jackpot }}"><td>{{ r.label }}</td><td>{{ r.prize }}</td><td>{{ r.kind }}{% if r.shared_when %}<sup>{{ '*' * (conds.index(r.shared_when) + 1) }}</sup>{% endif %}</td>{% if has_odds %}<td>{{ r.odds or '—' }}</td>{% endif %}</tr>{% endfor %}</tbody>
     </table>
+    {% set kinds = game.payout_rows|map(attribute='kind')|list %}
+    <p class="fine">{% if 'Fixed' in kinds %}<strong>Fixed:</strong> the same amount every drawing{% if game.x.state_prizes %} (except {% for sp in game.x.state_prizes %}{{ sp.name }}{{ ', ' if not loop.last }}{% endfor %}, see below){% endif %}. {% endif %}{% if 'Changes every draw' in kinds %}<strong>Changes every draw:</strong> a prize pool shared among that drawing's winners, so the amount is set after the draw.{% endif %}</p>
+    {% for c in conds %}<p class="fine"><sup>{{ '*' * loop.index }}</sup> Fixed except: {{ c }}</p>{% endfor %}
     {% if game.power_play %}<div class="note"><strong>{{ game.power_play.name }}:</strong> {{ game.power_play.description }}</div>{% endif %}
     {% if game.jackpot_description %}<p>{{ game.jackpot_description }}</p>{% endif %}
     <p class="fine">Prize amounts are for reference only and may differ by state, add-on options or pari-mutuel payouts. Confirm with the official lottery before claiming.</p>
