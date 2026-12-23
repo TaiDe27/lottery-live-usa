@@ -748,6 +748,7 @@ def enrich(site) -> None:
         x["jackpot"] = jackpot_story(g)
         x["rel"] = related(g, site, cls)
         x["prizes"] = prize_history(g)
+        x["state_prizes"] = state_prize_tables(g, site)
         if x["prizes"] and x["odds"] and x["odds"]["kind"] in ("lotto", "keno"):
             avg = {r["key"]: r["value"] for r in x["prizes"]["rows"]}
             for r in x["odds"]["rows"]:
@@ -1400,4 +1401,35 @@ def time_hub_faq(hub: dict) -> list[tuple[str, str]]:
     out.append((f"What were the latest {name} numbers?", latest + "."))
     out.append((f"Does a {name} ticket cover every session?",
                 "No. A ticket is for the session(s) you choose when you buy it; each session is drawn and paid separately."))
+    return out
+
+
+# MARK: - A state that pays a shared game differently (California: Powerball / Mega Millions pari-mutuel)
+
+def _state_cell(v: dict) -> str:
+    if v.get("prize") is None:
+        return "—"
+    if not v["prize"] and v.get("winners") == 0:
+        return "No winner"
+    return money2(round(v["prize"], 2))
+
+
+def state_prize_tables(game: dict, site) -> list[dict]:
+    out = []
+    national = {str(t.get("tierKey")): t.get("basePrize") for t in game["payout"]}
+    for v in game.get("state_prizes") or []:
+        ph = prize_history({"payout": v["payout"], "draw_prizes": v["draw_prizes"]})
+        if not ph:
+            continue
+        dp = v["draw_prizes"]
+        keys = [str(t.get("tierKey")) for t in v["payout"] if not t.get("isJackpotTier")]
+        labels = {str(t.get("tierKey")): t.get("label") or t.get("tierKey") for t in v["payout"]}
+        dates = sorted(dp, reverse=True)[:8]
+        from datetime import datetime as _dt
+        grid = [{"label": labels[k], "national": money2(national[k]) if national.get(k) is not None else "—",
+                 "cells": [_state_cell(dp[d].get(k) or {}) for d in dates]}
+                for k in keys]
+        st = site.state_by_code.get(v["state_code"])
+        out.append({"state": st, "name": st["name"] if st else v["state_code"], "note": v["note"], "ph": ph, "grid": grid,
+                    "dates": [_dt.strptime(d, "%Y-%m-%d").strftime("%b %-d") for d in dates]})
     return out

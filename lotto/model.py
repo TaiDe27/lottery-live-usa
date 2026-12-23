@@ -85,6 +85,9 @@ class Site:
                 state_prices.setdefault(g["id"], {})[cfg["stateCode"]] = (pick.get("price"), pick.get("priceIncludes"))
         slug_by_code = {cfg["stateCode"]: slug for slug, cfg in configs}
 
+        # A state whose config points a shared game at its own per-draw prize file (California pays
+        # Powerball and Mega Millions pari-mutuel) is kept as that state's variant, never the national definition.
+        variants: dict[str, list] = {}
         for slug, cfg in configs:
             code = cfg["stateCode"]
             meta = state_meta.get(code, {})
@@ -94,11 +97,30 @@ class Site:
             for raw in cfg["games"]:
                 gid = raw["id"]
                 state["game_ids"].append(gid)
+                own = raw.get("drawPrizesPath")
+                if own and not own.rstrip("/").endswith("/" + gid):
+                    variants.setdefault(gid, []).append((code, raw))
+                    continue
                 if gid in self.games:
                     continue
                 game = self._build_game(raw, game_states[gid], slug_by_code, history_limit)
                 if game:
                     self.games[gid] = game
+        for gid, items in variants.items():
+            if gid not in self.games:  # only state variants exist: build it from the first one
+                game = self._build_game(items[0][1], game_states[gid], slug_by_code, history_limit)
+                if game:
+                    self.games[gid] = game
+            game = self.games.get(gid)
+            if not game:
+                continue
+            game["state_prizes"] = []
+            for code, raw in items:
+                dp = self._read_prizes(self.data_dir / raw["drawPrizesPath"])
+                if dp:
+                    game["state_prizes"].append({"state_code": code, "payout": raw.get("payoutTable") or [],
+                                                 "note": raw.get("payoutNote"), "draw_prizes": dp})
+        for state in self.states:
             state["game_ids"] = [g for g in state["game_ids"] if g in self.games]
             state["game_ids"].sort(key=lambda g: (TYPE_ORDER.get(self.games[g]["type"], 9), self.games[g]["name"]))
         self.states.sort(key=lambda s: s["name"])
@@ -266,7 +288,13 @@ class Site:
         """Actual prize per tier for each draw, from Lotto-Live-Data data/prizes/<gameId>/<year>.json
         (scripts/update_prizes.py: official per-draw data for games whose prizes change every draw).
         Returns {"YYYY-MM-DD": {tierKey: {"prize": float|None, "winners": int|None}}}."""
-        folder = self.data_dir / "data" / "prizes" / game_id
+        out = self._read_prizes(self.data_dir / "data" / "prizes" / game_id)
+        for d in drawings:
+            d["prizes"] = out.get(d["drawDate"].strftime("%Y-%m-%d"))
+        return out
+
+    @staticmethod
+    def _read_prizes(folder: Path) -> dict:
         out: dict = {}
         if folder.exists():
             for f in sorted(folder.glob("*.json")):
@@ -275,8 +303,6 @@ class Site:
                         out[row["date"]] = row.get("tiers") or {}
                 except (json.JSONDecodeError, KeyError, TypeError):
                     continue
-        for d in drawings:
-            d["prizes"] = out.get(d["drawDate"].strftime("%Y-%m-%d"))
         return out
 
     @staticmethod

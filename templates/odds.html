@@ -137,6 +137,15 @@
       <tbody>{% for r in pz.rows %}<tr><td>{{ r.label }}</td><td>{{ r.latest }}</td><td>{{ r.avg }}</td><td>{{ r.min }}</td><td>{{ r.max }}</td><td>{{ r.winners }}</td></tr>{% endfor %}</tbody></table>
   </section>
   {% endif %}
+  {% for sp in x.state_prizes %}
+  <section class="block">
+    <h2>{{ game.name }} prizes in {{ sp.name }}</h2>
+    <p>{{ sp.note }} The national fixed prizes above apply in every other state. {{ sp.name }} amounts per winning play in the last {{ sp.dates|length }} drawings, from the {{ sp.name }} Lottery's official results:</p>
+    <table class="results-table"><thead><tr><th>Tier</th><th>Other states</th>{% for d in sp.dates %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in sp.grid %}<tr><td>{{ r.label }}</td><td>{{ r.national }}</td>{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+    {% if sp.ph.rows %}<p class="fine">{{ sp.name }} average over the last {{ sp.ph.rows[0].n }} drawings each tier was won: {% for r in sp.ph.rows %}{{ r.label }} {{ r.avg }}{{ '; ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  </section>
+  {% endfor %}
   {% if x.mult %}{% set mt = x.mult %}
   <section class="block">
     <h2>{{ mt.name }} prize table</h2>
