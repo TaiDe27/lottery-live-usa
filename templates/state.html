@@ -23,14 +23,14 @@
   <section class="block">
     <h2>Next {{ state.name }} drawings</h2>
     <table class="results-table"><thead><tr><th>When</th><th>Game</th><th>Jackpot / top prize</th></tr></thead>
-      <tbody>{% for r in nd %}<tr><td>{{ (r.when|in_zone(r.game.tz)).strftime('%a, %b %-d · %-I:%M %p') }} {{ r.game.tz_abbr }}</td><td><a href="{{ url(r.game.path ~ 'drawing-time/') }}">{{ r.game.name }}</a></td><td>{{ r.game.jackpot.text if r.game.jackpot else (r.game.fixed_top_prize or '—') }}</td></tr>{% endfor %}</tbody></table>
+      <tbody>{% for r in nd %}<tr><td>{{ (r.when|in_zone(r.game.tz)).strftime('%a, %b %-d · %-I:%M %p') }} {{ r.game.tz_abbr }}</td><td><a href="{{ url(time_url(r.game)) }}">{{ r.game.name }}</a></td><td>{{ r.game.jackpot.text if r.game.jackpot else (r.game.fixed_top_prize or '—') }}</td></tr>{% endfor %}</tbody></table>
   </section>
   {% endif %}
   <section class="block">
     <h2>{{ state.name }} drawing schedule</h2>
     <table class="results-table">
       <thead><tr><th>Game</th><th>Draw days</th><th>Time</th></tr></thead>
-      <tbody>{% for g in games %}<tr><td><a href="{{ url(g.path ~ 'drawing-time/') }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for g in games %}<tr><td><a href="{{ url(time_url(g)) }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}</tbody>
     </table>
   </section>
   <section class="block">
@@ -60,7 +60,7 @@
   <section class="block">
     <h2>{{ state.name }} drawings per week</h2>
     <table class="results-table sortable"><thead><tr><th>Game</th><th>Drawings a week</th><th>About a year</th><th>Draws on file</th><th>Since</th></tr></thead>
-      <tbody>{% for g in games %}<tr><td><a href="{{ url(g.path ~ 'drawing-time/') }}">{{ g.name }}</a></td><td>{{ g.x.sched.per_week }}</td><td>{{ g.x.per_year }}</td><td>{{ g.drawings|length }}</td><td>{{ g.drawings[-1].drawDate.strftime('%b %-d, %Y') }}</td></tr>{% endfor %}</tbody></table>
+      <tbody>{% for g in games %}<tr><td><a href="{{ url(time_url(g)) }}">{{ g.name }}</a></td><td>{{ g.x.sched.per_week }}</td><td>{{ g.x.per_year }}</td><td>{{ g.drawings|length }}</td><td>{{ g.drawings[-1].drawDate.strftime('%b %-d, %Y') }}</td></tr>{% endfor %}</tbody></table>
   </section>
   <section class="block">
     <h2>How to play {{ state.name }} lottery games</h2>

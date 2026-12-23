@@ -1345,3 +1345,59 @@ def prize_history(game: dict) -> dict | None:
                 latest_rows.append({"label": labels[key], "prize": "No winner" if no_winner else (money2(round(v["prize"], 2)) if v.get("prize") is not None else "—"),
                                     "winners": f"{v['winners']:,}" if v.get("winners") is not None else "—", "varies": key in pm})
     return {"rows": rows, "latest": latest, "latest_rows": latest_rows, "draws": len(game["draw_prizes"])} if (rows or latest_rows) else None
+
+
+# MARK: - One drawing-time page per multi-session game
+
+def time_hubs(site) -> list[dict]:
+    """A state game drawn in several daily sessions (Midday / Evening ...) is several games in the data, and each had its
+    own, nearly identical drawing-time page. One page per game now lists every session; the session pages stay up but
+    point their canonical URL here and leave the sitemap. Cash Pop sessions already share a hub and are skipped."""
+    groups: dict[tuple, list] = {}
+    for g in site.games.values():
+        if g["is_multistate"] or not g["home_state"] or g.get("hub") or not SESSION_WORDS.search(g["name"]) or not g["upcoming"]:
+            continue
+        base = SESSION_WORDS.sub("", g["name"]).strip()
+        groups.setdefault((g["home_state"]["code"], base, str(g["pick"])), []).append(g)
+    taken = {g["path"] for g in site.games.values()}
+    hubs = []
+    for (_, base, _), sessions in sorted(groups.items()):
+        if len(sessions) < 2:
+            continue
+        state = sessions[0]["home_state"]
+        slug = re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")
+        if f"/{state['slug']}/{slug}/" in taken:
+            continue
+        tz = sessions[0]["tz"]
+        sessions.sort(key=lambda g: (g["upcoming"][0].astimezone(ZoneInfo(g["tz"])).time(), g["name"]))
+        upcoming = sorted(((d, g) for g in sessions for d in g["upcoming"][:10]), key=lambda r: r[0])
+        recent = sorted(((d, g) for g in sessions for d in g["drawings"][:20]), key=lambda r: r[0]["drawDate"], reverse=True)[:30]
+        hub = {"path": f"/{state['slug']}/{slug}/drawing-time/", "name": base, "display_name": f"{state['name']} {base}",
+               "state": state, "sessions": sessions, "tz": tz, "tz_abbr": sessions[0]["tz_abbr"],
+               "clock": {"tz": tz, "tz_abbr": sessions[0]["tz_abbr"], "upcoming": [d for d, _ in upcoming]},
+               "upcoming": upcoming[:12], "recent": recent,
+               "per_week": sum(g["x"]["sched"]["per_week"] for g in sessions),
+               "last": max(g["latest"]["drawDate"] for g in sessions)}
+        for g in sessions:
+            g["time_hub"] = hub
+        hubs.append(hub)
+    return hubs
+
+
+def time_hub_faq(hub: dict) -> list[tuple[str, str]]:
+    name, s, tz = hub["display_name"], hub["sessions"], hub["tz_abbr"]
+    times = "; ".join(f"{g['name']} at {g['draw_time_local']} {tz}" for g in s)
+    nxt, ng = hub["upcoming"][0] if hub["upcoming"] else (None, None)
+    out = [(f"How many {name} drawings are there each day?", f"{len(s)} drawings: {times}."),
+           (f"What time is the {name} drawing?", f"{times}. Each session is a separate drawing with its own winning numbers.")]
+    if nxt:
+        out.append((f"When is the next {name} drawing?",
+                    f"The {ng['name']} drawing on {nxt.astimezone(ZoneInfo(ng['tz'])).strftime('%A, %B %-d at %-I:%M %p')} {tz}."))
+    out.append((f"Which days is {name} drawn?",
+                "; ".join(f"{g['name']}: {', '.join(g['draw_days'])}" for g in s) + "."))
+    out.append((f"How many {name} drawings are there in a week?", f"{hub['per_week']} across all sessions."))
+    latest = "; ".join(f"{g['name']} ({g['latest']['drawDate'].astimezone(ZoneInfo(g['tz'])).strftime('%b %-d')}): {nums_text(g, g['latest'])}" for g in s)
+    out.append((f"What were the latest {name} numbers?", latest + "."))
+    out.append((f"Does a {name} ticket cover every session?",
+                "No. A ticket is for the session(s) you choose when you buy it; each session is drawn and paid separately."))
+    return out

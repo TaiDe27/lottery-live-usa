@@ -53,7 +53,7 @@
 <nav class="tabs">
   <a href="{{ url(game.path) }}" class="{{ 'on' if active == 'results' }}">Results</a>
   <a href="{{ url(game.path ~ 'history/') }}" class="{{ 'on' if active == 'history' }}">Past 100 Draws</a>
-  <a href="{{ url(game.path ~ 'drawing-time/') }}" class="{{ 'on' if active == 'time' }}">Drawing Time</a>
+  <a href="{{ url(time_url(game)) }}" class="{{ 'on' if active == 'time' }}">Drawing Time</a>
   {% if game.payout_rows %}<a href="{{ url(game.path ~ 'odds/') }}" class="{{ 'on' if active == 'odds' }}">Prizes &amp; Odds</a>{% endif %}
   {% if game.stats %}<a href="{{ url(game.path ~ 'statistics/') }}" class="{{ 'on' if active == 'stats' }}">Hot &amp; Cold</a>{% endif %}
 </nav>

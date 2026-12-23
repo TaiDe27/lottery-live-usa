@@ -17,7 +17,7 @@
   <ul class="link-cols">
     <li><a href="{{ url(game.path) }}">{{ game.name }} latest results &amp; number checker</a></li>
     <li><a href="{{ url(game.path ~ 'history/') }}">{{ game.name }} past {{ game.drawings|length }} draws</a></li>
-    <li><a href="{{ url(game.path ~ 'drawing-time/') }}">{{ game.name }} drawing time &amp; schedule</a></li>
+    <li><a href="{{ url(time_url(game)) }}">{{ game.name }} drawing time &amp; schedule</a></li>
     {% if game.payout_rows %}<li><a href="{{ url(game.path ~ 'odds/') }}">{{ game.name }} prizes &amp; odds</a></li>{% endif %}
     {% if game.stats %}<li><a href="{{ url(game.path ~ 'statistics/') }}">{{ game.name }} hot &amp; cold numbers</a></li>{% endif %}
     {% if game.home_state and not game.is_multistate %}<li><a href="{{ url('/' ~ game.home_state.slug ~ '/') }}">All {{ game.home_state.name }} lottery results</a></li>{% endif %}

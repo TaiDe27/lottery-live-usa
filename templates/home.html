@@ -54,7 +54,7 @@
   <section class="block">
     <h2>Next drawings</h2>
     <table class="results-table"><thead><tr><th>When (ET)</th><th>Game</th><th>Where</th></tr></thead>
-      <tbody>{% for r in upcoming %}<tr><td>{{ (r.when|in_zone('America/New_York')).strftime('%a, %b %-d · %-I:%M %p') }}</td><td><a href="{{ url(r.game.path ~ 'drawing-time/') }}">{{ r.game.display_name }}</a></td><td>{% if r.game.is_multistate %}{{ r.game.states|length }} jurisdictions{% elif r.game.home_state %}{{ r.game.home_state.name }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+      <tbody>{% for r in upcoming %}<tr><td>{{ (r.when|in_zone('America/New_York')).strftime('%a, %b %-d · %-I:%M %p') }}</td><td><a href="{{ url(time_url(r.game)) }}">{{ r.game.display_name }}</a></td><td>{% if r.game.is_multistate %}{{ r.game.states|length }} jurisdictions{% elif r.game.home_state %}{{ r.game.home_state.name }}{% endif %}</td></tr>{% endfor %}</tbody></table>
     <p><a class="more" href="{{ url('/draw-times/') }}">Every game's drawing time →</a></p>
   </section>
 

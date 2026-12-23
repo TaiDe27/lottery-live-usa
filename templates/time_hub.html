@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% set s = th.sessions %}
+{% block title %}{{ th.display_name }} Drawing Times: All {{ s|length }} Daily Drawings &amp; Countdown{% endblock %}
+{% block description %}{{ th.display_name }} is drawn {{ s|length }} times a day: {% for g in s %}{{ g.name }} at {{ g.draw_time_local }}{{ ', ' if not loop.last }}{% endfor %} {{ th.tz_abbr }}. Times in every US time zone, the next drawings and a live countdown.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (th.state.name, '/' ~ th.state.slug ~ '/'), (th.name ~ ' drawing times', th.path)]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>What time is the {{ th.display_name }} drawing?</h1>
+  <p class="lede">{{ th.display_name }} has <strong>{{ s|length }} drawings a day</strong>: {% for g in s %}<strong>{{ g.name }}</strong> at {{ g.draw_time_local }}{{ ', ' if not loop.last }}{% endfor %} {{ th.tz_abbr }}.</p>
+</div></section>
+<div class="wrap">
+  <div class="result-card single">{{ m.countdown(th.clock) }}</div>
+  <section class="block">
+    <h2>{{ th.name }} drawing times by session</h2>
+    <table class="results-table">
+      <thead><tr><th>Session</th><th>Days</th><th>Time ({{ th.tz_abbr }})</th><th>Results</th></tr></thead>
+      <tbody>{% for g in s %}<tr><td>{{ g.name }}</td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }}</td><td><a href="{{ url(g.path) }}">Latest</a> · <a href="{{ url(g.path ~ 'history/') }}">History</a>{% if g.stats %} · <a href="{{ url(g.path ~ 'statistics/') }}">Statistics</a>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+    <h2>Every session in every US time zone</h2>
+    <table class="results-table">
+      <thead><tr><th>Time zone</th>{% for g in s %}<th>{{ g.name }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for label, tz in us_zones %}<tr><td>{{ label }}</td>{% for g in s %}{% set ref = g.upcoming[0] %}<td>{{ (ref|in_zone(tz)).strftime('%-I:%M %p') }}{% if (ref|in_zone(tz)).date() != (ref|in_zone(g.tz)).date() %} ({{ (ref|in_zone(tz)).strftime('%a') }}){% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+    <p class="fine">Times shown for each session's next drawing; daylight saving time changes are handled automatically.</p>
+    <div class="note"><strong>Ticket cutoff:</strong> sales for each session usually close a few minutes to two hours before its drawing. Check the official {{ th.state.name }} lottery for the exact cutoff.</div>
+  </section>
+  <section class="block">
+    <h2>Next {{ th.name }} drawings</h2>
+    <table class="results-table"><thead><tr><th>Date</th><th>Time ({{ th.tz_abbr }})</th><th>Session</th></tr></thead>
+      <tbody>{% for d, g in th.upcoming %}<tr><td>{{ (d|in_zone(g.tz)).strftime('%A, %B %-d, %Y') }}</td><td>{{ (d|in_zone(g.tz)).strftime('%-I:%M %p') }}</td><td>{{ g.name }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <section class="block">
+    <h2>Latest result of each session</h2>
+    {% for g in s %}<div class="result-card single"><div class="rc-main"><div class="rc-label">{{ g.name }} · {{ (g.latest.drawDate|in_zone(g.tz)).strftime('%A, %B %-d, %Y') }}</div>{{ m.balls(g, g.latest, 'lg') }}</div></div>{% endfor %}
+  </section>
+  <section class="block">
+    <h2>Schedule facts</h2>
+    <ul class="facts">
+      <li>{{ th.per_week }} {{ th.name }} drawings a week across all {{ s|length }} sessions.</li>
+      {% for g in s %}<li>{{ g.name }}: {{ g.x.sched.per_week }} a week{% if g.draw_schedule %} (official schedule: {{ g.draw_schedule }}){% endif %}; stored draws by weekday: {% for r in g.x.sched.by_day %}{{ r.day }} {{ r.count }}{{ ', ' if not loop.last }}{% endfor %}.</li>{% endfor %}
+      <li>How the times are worked out: the weekdays and local clock time of each session's most recent draws, converted to each zone for that exact date.</li>
+    </ul>
+  </section>
+  <section class="block">
+    <h2>Recent {{ th.name }} drawings, all sessions</h2>
+    <table class="results-table"><thead><tr><th>Date</th><th>Time ({{ th.tz_abbr }})</th><th>Session</th><th>Winning numbers</th></tr></thead>
+      <tbody>{% for d, g in th.recent %}<tr><td>{{ (d.drawDate|in_zone(g.tz)).strftime('%a, %b %-d, %Y') }}</td><td>{{ (d.drawDate|in_zone(g.tz)).strftime('%-I:%M %p') }}</td><td><a href="{{ url(g.path) }}">{{ g.name }}</a></td><td>{{ m.balls(g, d, 'sm') }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {{ e.faq(time_hub_faq(th), th.display_name ~ ' drawing time FAQ') }}
+  <section class="block">
+    <h2>More {{ th.state.name }} lottery</h2>
+    <ul class="link-cols">
+      <li><a href="{{ url('/' ~ th.state.slug ~ '/') }}">All {{ th.state.name }} lottery results</a></li>
+      <li><a href="{{ url('/draw-times/') }}">Drawing times of every US lottery game</a></li>
+      {% for g in s %}<li><a href="{{ url(g.path) }}">{{ g.name }} results</a></li>{% if g.payout_rows %}<li><a href="{{ url(g.path ~ 'odds/') }}">{{ g.name }} odds &amp; prizes</a></li>{% endif %}{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

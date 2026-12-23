@@ -13,6 +13,7 @@
 <div class="wrap">
   <div class="result-card single">{{ m.countdown(game) }}</div>
   {{ m.game_tabs(game, 'time') }}
+  {% if game.time_hub and not game.hub %}<div class="note">{{ game.name }} is one of {{ game.time_hub.sessions|length }} daily {{ game.time_hub.name }} drawings. See <a href="{{ url(game.time_hub.path) }}">all {{ game.time_hub.display_name }} drawing times on one page</a>.</div>{% endif %}
   {% if game.hub %}<div class="note">{{ game.name }} is one of {{ game.hub.sessions|length }} daily sessions. See <a href="{{ url(game.hub.path) }}">all {{ game.hub.name }} results, draw times and number frequency on one page</a>.</div>{% endif %}
   <section class="block">
     <h2>{{ game.name }} drawing time by time zone</h2>
@@ -66,7 +67,7 @@
   <section class="block">
     <h2>{% if game.is_multistate %}Other multi-state drawings{% else %}Other {{ game.home_state.name }} drawings{% endif %}</h2>
     <table class="results-table"><thead><tr><th>Game</th><th>Days</th><th>Time</th></tr></thead>
-      <tbody>{% for g in sc.others %}<tr><td><a href="{{ url(g.path ~ 'drawing-time/') }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}</tbody></table>
+      <tbody>{% for g in sc.others %}<tr><td><a href="{{ url(time_url(g)) }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}</tbody></table>
   </section>
   {% endif %}
   {{ e.faq(time_faq(game), game.display_name ~ ' drawing time FAQ') }}

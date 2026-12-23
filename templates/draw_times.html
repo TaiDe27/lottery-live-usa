@@ -9,14 +9,14 @@
   <section class="block">
     <h2>Multi-state games</h2>
     <table class="results-table"><thead><tr><th>Game</th><th>Draw days</th><th>Time</th></tr></thead><tbody>
-    {% for g in site.multistate_games() %}<tr><td><a href="{{ url(g.path ~ 'drawing-time/') }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}
+    {% for g in site.multistate_games() %}<tr><td><a href="{{ url(time_url(g)) }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}
     </tbody></table>
   </section>
   {% for s in site.states %}
   <section class="block" id="{{ s.slug }}">
     <h2><a href="{{ url('/' ~ s.slug ~ '/') }}">{{ s.name }}</a></h2>
     <table class="results-table"><thead><tr><th>Game</th><th>Draw days</th><th>Time</th></tr></thead><tbody>
-    {% for g in site.state_games(s) if not g.is_multistate %}<tr><td><a href="{{ url(g.path ~ 'drawing-time/') }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}
+    {% for g in site.state_games(s) if not g.is_multistate %}<tr><td><a href="{{ url(time_url(g)) }}">{{ g.name }}</a></td><td>{{ g.draw_days|join(', ') }}</td><td>{{ g.draw_time_local }} {{ g.tz_abbr }}</td></tr>{% endfor %}
     </tbody></table>
   </section>
   {% endfor %}
