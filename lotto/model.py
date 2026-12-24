@@ -206,7 +206,10 @@ class Site:
             "quickpick_supported": bool(pick) and kind not in {"cardMatch", "dateFieldsMatch", "caribbeanNumbersMatch"},
         }
         game["upcoming"] = self._upcoming_draws(game)
-        game["draw_time_local"] = drawings[0]["drawDate"].strftime("%-I:%M %p")
+        # A game holding several sessions (Michigan Daily 3: midday + evening) lists every time it is drawn.
+        recent_times = sorted({d["drawDate"].astimezone(ZoneInfo(tz)).time() for d in drawings[:14]})
+        game["draw_time_local"] = " and ".join(t.strftime("%-I:%M %p") for t in recent_times) if len(recent_times) in (2, 3) \
+            else drawings[0]["drawDate"].strftime("%-I:%M %p")
         game["draw_days"] = self._draw_days(drawings)
         game["jackpot"] = self._current_jackpot(game)
         game["fixed_top_prize"] = self._fixed_top_prize(game)
