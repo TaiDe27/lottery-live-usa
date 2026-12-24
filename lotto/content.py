@@ -908,7 +908,10 @@ def year_page(game: dict, entry: dict) -> dict:
     rows = [draw_row_facts(view, cls, d, ds[i + 1] if i + 1 < len(ds) else None) for i, d in enumerate(ds)]
     return {"year": entry["year"], "drawings": ds, "an": an, "rows": rows, "months": monthly_summary(view, cls),
             "weekdays": weekday_breakdown(view, cls), "dpairs": digit_pairs(view) if cls == "digits" else None,
-            "first": ds[-1]["drawDate"], "last": ds[0]["drawDate"]}
+            "first": ds[-1]["drawDate"], "last": ds[0]["drawDate"],
+            "prizes": [({"rows": draw_prize_rows(game, k), "winners": draw_winners_total(game, k)}
+                        if (game.get("draw_prizes") or {}).get(k) else None)
+                       for k in (d["drawDate"].strftime("%Y-%m-%d") for d in ds)]}
 
 
 def year_faq(game: dict, yp: dict) -> list[tuple[str, str]]:

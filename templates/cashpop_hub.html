@@ -11,6 +11,7 @@
   <p class="lede">All {{ hub.sessions|length }} daily {{ hub.name }} drawings on one page: latest numbers, draw times, odds and how often each number has come up in {{ an.total }} drawings.</p>
 </div></section>
 <div class="wrap">
+  {{ e.last_night_sessions(hub.name, hub.sessions) }}
   <section class="block">
     <h2>Latest {{ hub.name }} numbers by session</h2>
     <table class="results-table">

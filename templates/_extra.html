@@ -91,3 +91,18 @@
 </section>
 {% endif %}
 {%- endmacro %}
+
+{# Last night's / yesterday's draws for every session of a multi-session hub (the hub is the page Google indexes). #}
+{% macro last_night_sessions(name, sessions) -%}
+{% set rows = [] %}{% for g in sessions %}{% for r in g.x.last_night %}{% set _ = rows.append({'g': g, 'r': r}) %}{% endfor %}{% endfor %}
+{% if rows %}
+{% set rows = rows|sort(attribute='r.draw.drawDate', reverse=True) %}
+<section class="block" id="last-night">
+  <h2>{{ rows[0].r.label }} {{ name }} numbers</h2>
+  <p>Every {{ name }} drawing from yesterday and today, newest first.</p>
+  <table class="results-table"><thead><tr><th>Drawing</th><th>Session</th><th>Winning numbers</th>{% if rows|selectattr('r.prizes')|list %}<th>Prizes paid</th>{% endif %}</tr></thead>
+    <tbody>{% for i in rows %}<tr><td>{{ i.r.label|replace("'s", "") }} · {{ i.r.draw.drawDate.strftime('%a, %b %-d, %-I:%M %p') }} {{ i.g.tz_abbr }}</td><td><a href="{{ url(i.g.path) }}">{{ i.g.name }}</a></td><td>{{ i.r.numbers }}</td>{% if rows|selectattr('r.prizes')|list %}<td>{{ prize_cell({'rows': i.r.prizes, 'winners': i.r.winners} if i.r.prizes else none) }}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+  <p class="fine">"Last night" and "yesterday" are counted in local time ({{ sessions[0].tz_abbr }}) when this page was built.</p>
+</section>
+{% endif %}
+{%- endmacro %}

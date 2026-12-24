@@ -76,9 +76,9 @@
 
   <section class="block">
     <h2>All {{ game.name }} results in {{ yp.year }}</h2>
-    <table class="results-table">
-      <thead><tr><th>Date</th><th>Winning numbers</th>{% for c in x.hist_cols[:3] %}<th>{{ c }}</th>{% endfor %}</tr></thead>
-      <tbody>{% for d in ds %}{% set f = yp.rows[loop.index0] %}<tr><td>{{ d.drawDate.strftime('%a, %b %-d') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if x.hist_cols %}<td>{{ f.a }}</td><td>{{ f.b }}</td>{% if x.hist_cols|length > 2 %}<td>{{ f.c }}</td>{% endif %}{% endif %}</tr>{% endfor %}</tbody>
+    {% set has_pz = yp.prizes|select|list|length > 0 %}<table class="results-table">
+      <thead><tr><th>Date</th><th>Winning numbers</th>{% for c in x.hist_cols[:3] %}<th>{{ c }}</th>{% endfor %}{% if has_pz %}<th>Prizes paid</th>{% endif %}</tr></thead>
+      <tbody>{% for d in ds %}{% set f = yp.rows[loop.index0] %}<tr><td>{{ d.drawDate.strftime('%a, %b %-d') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if x.hist_cols %}<td>{{ f.a }}</td><td>{{ f.b }}</td>{% if x.hist_cols|length > 2 %}<td>{{ f.c }}</td>{% endif %}{% endif %}{% if has_pz %}<td>{{ e.prize_cell(yp.prizes[loop.index0]) }}</td>{% endif %}</tr>{% endfor %}</tbody>
     </table>
   </section>
 
