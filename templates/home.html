@@ -44,6 +44,12 @@
     <div class="state-grid">{% for s in site.states %}<a href="{{ url('/' ~ s.slug ~ '/') }}"><b>{{ s.code }}</b>{{ s.name }}</a>{% endfor %}</div>
   </section>
 
+  {% if type_hub_list %}
+  <section class="block">
+    <h2>Results by game, all states</h2>
+    <div class="chips">{% for o in type_hub_list %}<a href="{{ url(o.path) }}">{{ o.name }} ({{ o.states|length }} states)</a>{% endfor %}</div>
+  </section>
+  {% endif %}
   <section class="block">
     <h2>Latest results in every state</h2>
     <p>The most recent drawing of each state's own games (multi-state games where a state has none).</p>

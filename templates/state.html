@@ -79,6 +79,9 @@
   <section class="block">
     <h2>{{ state.name }} lottery pages</h2>
     <ul class="link-cols">{% for h in games|selectattr('hub')|map(attribute='hub')|unique(attribute='path') %}<li><a href="{{ url(h.path) }}">{{ h.name }}: all {{ h.sessions|length }} drawings</a></li>{% endfor %}{% for g in games %}{% if g.payout_rows %}<li><a href="{{ url(g.path ~ 'odds/') }}">{{ g.name }} prizes &amp; odds</a></li>{% endif %}{% if g.stats %}<li><a href="{{ url(g.path ~ 'statistics/') }}">{{ g.name }} hot &amp; cold numbers</a></li>{% endif %}<li><a href="{{ url(g.path ~ 'history/') }}">{{ g.name }} past results</a></li>{% endfor %}</ul>
+    {% set ths = games|selectattr('type_hub')|map(attribute='type_hub')|unique(attribute='path')|list %}
+    {% if ths %}<h3>Compare with other states</h3>
+    <ul class="link-cols">{% for t in ths %}<li><a href="{{ url(t.path) }}">{{ t.name }} results in all {{ t.states }} states</a></li>{% endfor %}</ul>{% endif %}
     <h3>Tools</h3>
     <ul class="link-cols"><li><a href="{{ url('/check-numbers/') }}">Lottery number checker</a></li><li><a href="{{ url('/quick-picks/') }}">Quick pick generator</a></li><li><a href="{{ url('/lottery-wheels/') }}">Lottery wheels</a></li><li><a href="{{ url('/pick-3-pick-4-wheels/') }}">Pick 3 &amp; Pick 4 wheels</a></li><li><a href="{{ url('/jackpots/') }}">Current jackpots</a></li><li><a href="{{ url('/draw-times/') }}">All drawing times</a></li></ul>
   </section>

@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from lotto import faq as faqs
-from lotto.content import CLAIM_DATA, claim_for, claim_rows, box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
+from lotto.content import type_hubs, type_hub_faq, CLAIM_DATA, claim_for, claim_rows, box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
 from lotto.model import US_ZONES, Site, format_money
 
 ROOT = Path(__file__).parent
@@ -260,7 +260,7 @@ class Builder:
             legal_name=os.environ.get("LEGAL_NAME", "").strip(), prices=PRICES,
             one_in=one_in, money2=money2, pct=pct, num=num, years=years_text, rules_text=faqs.rules_text,
             game_faq=faqs.game_faq, history_faq=faqs.history_faq, time_faq=faqs.time_faq, odds_faq=faqs.odds_faq,
-            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq, claim_for=claim_for,
+            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq, claim_for=claim_for, type_hub_faq=type_hub_faq,
             home_faq=lambda: faqs.home_faq(site), box_hub_faq=box_hub_faq, time_hub_faq=time_hub_faq,
             time_url=lambda g: g['time_hub']['path'] if g.get('time_hub') else g['path'] + 'drawing-time/',
             faq_ld=lambda items: [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items],
@@ -293,6 +293,8 @@ class Builder:
         # Grouped first, so every page's drawing-time links already point at the combined pages.
         pop_hubs = cashpop_hubs(site)
         session_time_hubs = time_hubs(site)
+        game_type_hubs = type_hubs(site)
+        self.env.globals["type_hub_list"] = game_type_hubs
         self.render("home.html", "/", lastmod=newest, multistate=site.multistate_games(), jackpots=site.jackpot_ranking()[:8],
                     by_state=latest_by_state(site), upcoming=next_draws(list(site.games.values()), 15))
         for state in site.states:
@@ -304,6 +306,8 @@ class Builder:
                 box_paths[n] = (h["path"], h["combos"])
                 self.render("box_combinations.html", h["path"], lastmod=h["newest"], h=h)
         self.env.globals["box_paths"] = box_paths
+        for th_ in game_type_hubs:
+            self.render("type_hub.html", th_["path"], lastmod=th_["last"], h=th_)
         for hub in pop_hubs:
             self.render("cashpop_hub.html", hub["path"], lastmod=hub["last"], hub=hub, state=hub["state"])
         for th in session_time_hubs:

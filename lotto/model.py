@@ -161,7 +161,14 @@ class Site:
         drawings = self._with_archive(source.parent / "archive", rule, drawings)[:history_limit]
         if not drawings:
             return None
-        drawings = with_schedule_time(drawings, raw.get("drawSchedule"), rule["drawDate"]["timeZoneIdentifier"])
+        # One game holding several sessions (e.g. Michigan Daily 3: midday + evening in one feed, told apart by
+        # anchorHourBySession) has several draw times; one schedule time would move every session onto it.
+        tzid, sched = rule["drawDate"]["timeZoneIdentifier"], raw.get("drawSchedule")
+        if schedule_time(sched) and not (rule["drawDate"].get("anchorHourBySession") and not rule.get("sessionFilter")):
+            drawings = with_schedule_time(drawings, sched, tzid)
+        else:
+            # Several times named (e.g. "Daily 12:27 PM / 7:56 PM ET" on each session's game): snap to the nearest.
+            drawings = snap_to_schedule(drawings, sched, tzid)
         scale = MONEY_SCALE.get(raw["id"])
         if scale:
             for d in drawings:
@@ -413,6 +420,38 @@ def schedule_time(text: str | None) -> tuple[int, int, str | None] | None:
     zones = {SCHEDULE_ZONES[z.upper()] for z in re.findall(r"\b(ET|CT|MT|PT|Eastern|Central|Mountain|Pacific)\b", text, re.I)}
     (h, m), = times
     return h, m, (zones.pop() if len(zones) == 1 else None)
+
+
+def schedule_times(text: str | None) -> tuple[list[tuple[int, int]], str | None]:
+    """Every time named in a drawSchedule text, and its zone if exactly one is named."""
+    if not text:
+        return [], None
+    times = {(int(h) % 12 + (12 if ap.upper() == "P" else 0), int(m or 0))
+             for h, m, ap in re.findall(r"(\d{1,2})(?::(\d\d))?\s*([AP])\.?M\b", text, re.I)}
+    times |= {(int(h), int(m)) for h, m in re.findall(r"\b([01]?\d|2[0-3]):(\d\d)\b(?!\s*[AP]\.?M)", text, re.I)}
+    zones = {SCHEDULE_ZONES[z.upper()] for z in re.findall(r"\b(ET|CT|MT|PT|Eastern|Central|Mountain|Pacific)\b", text, re.I)}
+    return sorted(times), (zones.pop() if len(zones) == 1 else None)
+
+
+def snap_to_schedule(drawings: list[dict], schedule: str | None, tz_name: str, within_min: int = 120) -> list[dict]:
+    """For one game that holds several sessions (its draws carry per-session anchor hours), move each draw to the
+    nearest time the schedule names, if one is within two hours: 13:00 -> 12:59, 19:00 -> 7:29 PM for Michigan."""
+    times, zone = schedule_times(schedule)
+    if not times:
+        return drawings
+    tz = ZoneInfo(tz_name)
+    for d in drawings:
+        local = d["drawDate"].astimezone(tz)
+        day = local.date()
+        best = None
+        for h, m in times:
+            t = datetime(day.year, day.month, day.day, h, m, tzinfo=ZoneInfo(zone) if zone else tz).astimezone(tz)
+            gap = abs((t - local).total_seconds()) / 60
+            if t.date() == day and gap <= within_min and (best is None or gap < best[0]):
+                best = (gap, t)
+        if best:
+            d["drawDate"] = best[1]
+    return drawings
 
 
 def with_schedule_time(drawings: list[dict], schedule: str | None, tz_name: str) -> list[dict]:

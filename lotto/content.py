@@ -1518,3 +1518,85 @@ def claim_rows(states: list[dict]) -> list[dict]:
                      "summary": "; ".join((f"{p['text']} ({p['label']})" if p["label"] else p["text"]) for p in periods)})
     return rows
 
+
+# MARK: - Cross-state game-type hubs (/pick-3/, /pick-4/ ...)
+# Searches like "pick 3" or "pick 3 past winning numbers" name no state; Google sent them to one state's page
+# (2026-12-24: ~4,600 impressions a month, almost no clicks). One page per game type lists every state's draws.
+
+TYPE_HUBS = [
+    {"slug": "pick-3", "name": "Pick 3", "aka": "Pick 3, Daily 3, Cash 3, Play 3, Numbers and DC-3",
+     "match": lambda g: g["cls"] == "digits" and (g["pick"] or {}).get("mainCount") == 3},
+    {"slug": "pick-4", "name": "Pick 4", "aka": "Pick 4, Daily 4, Cash 4, Play 4, Win 4 and DC-4",
+     "match": lambda g: g["cls"] == "digits" and (g["pick"] or {}).get("mainCount") == 4},
+    {"slug": "pick-5", "name": "Pick 5", "aka": "Pick 5, Play 5, Georgia Five and DC-5",
+     "match": lambda g: g["cls"] == "digits" and (g["pick"] or {}).get("mainCount") == 5},
+    {"slug": "cash-5", "name": "Cash 5", "aka": "Cash 5, Cash Five, CA$H 5, Jersey Cash 5, Palmetto Cash 5, Rolling Cash 5 and Mass Cash",
+     "match": lambda g: g["cls"] == "lotto" and not g["is_multistate"]
+     and re.search(r"cash ?5|cash five|ca\$h 5|mass cash", g["name"], re.I) is not None},
+    {"slug": "fantasy-5", "name": "Fantasy 5", "aka": "Fantasy 5",
+     "match": lambda g: g["cls"] == "lotto" and not g["is_multistate"] and "fantasy 5" in g["name"].lower()},
+    {"slug": "cash-pop", "name": "Cash Pop", "aka": "Cash Pop",
+     "match": lambda g: g["cls"] == "pop" and not g["is_multistate"]},
+]
+
+
+def _et_time(d: datetime) -> str:
+    return d.astimezone(ZoneInfo("America/New_York")).strftime("%-I:%M %p")
+
+
+def type_hubs(site) -> list[dict]:
+    taken = {g["path"] for g in site.games.values()}
+    hubs = []
+    for spec in TYPE_HUBS:
+        games = [g for g in site.games.values() if g.get("home_state") and spec["match"](g)]
+        path = f"/{spec['slug']}/"
+        if len(games) < 3 or path in taken:
+            continue
+        games.sort(key=lambda g: (g["home_state"]["name"], g["latest"]["drawDate"].astimezone(ZoneInfo(g["tz"])).time(), g["name"]))
+        by_state: dict[str, list] = {}
+        for g in games:
+            by_state.setdefault(g["home_state"]["code"], []).append(g)
+        states = [{"state": gs[0]["home_state"], "games": gs} for gs in by_state.values()]
+        recent = sorted(({"g": g, "r": r} for g in games for r in g["x"]["last_night"]),
+                        key=lambda i: i["r"]["draw"]["drawDate"], reverse=True)
+        times = sorted(({"g": g, "et": _et_time(g["upcoming"][0] if g["upcoming"] else g["latest"]["drawDate"]),
+                         "sort": (g["upcoming"][0] if g["upcoming"] else g["latest"]["drawDate"]).astimezone(ZoneInfo("America/New_York")).time()}
+                        for g in games), key=lambda t: (t["sort"], t["g"]["home_state"]["name"]))
+        prices = sorted({g["x"]["price"] for g in games if g["x"].get("price")})
+        addons = sorted({a.get("name") for g in games for a in ((g["pick"] or {}).get("addOns") or []) if a.get("name")})
+        per_day = sum(g["x"]["sched"]["per_week"] for g in games) / 7
+        hubs.append({**{k: v for k, v in spec.items() if k != "match"}, "path": path, "games": games, "states": states,
+                     "recent": recent, "times": times, "prices": prices, "addons": addons,
+                     "per_day": round(per_day), "last": max(g["latest"]["drawDate"] for g in games),
+                     "odds": next((g["x"]["odds"] for g in games if g["x"].get("odds")), None),
+                     "first_time": times[0] if times else None, "last_time": times[-1] if times else None})
+        for g in games:
+            g["type_hub"] = {"path": path, "name": spec["name"], "states": len(states)}
+    return hubs
+
+
+def type_hub_faq(h: dict) -> list[tuple[str, str]]:
+    name, out = h["name"], []
+    if h["recent"]:
+        rows = h["recent"][:6]
+        out.append((f"What were last night's {name} numbers?",
+                    "; ".join(f"{i['g']['home_state']['name']} {i['g']['name']}: {i['r']['numbers']}" for i in rows)
+                    + f". Every state's draws from yesterday and today are listed at the top of this page."))
+    out.append((f"Which states have {name}?",
+                f"{len(h['states'])} lotteries run a {name}" + (f"-style game ({h['aka']}): " if h["aka"] != name else " game: ")
+                + join_words([s["state"]["name"] for s in h["states"]]) + "."))
+    if h["first_time"] and h["last_time"]:
+        out.append((f"What time is the {name} drawing?",
+                    f"It depends on the state and session. The earliest drawing is {h['first_time']['g']['home_state']['name']} "
+                    f"{h['first_time']['g']['name']} at {h['first_time']['et']} ET and the latest is "
+                    f"{h['last_time']['g']['home_state']['name']} {h['last_time']['g']['name']} at {h['last_time']['et']} ET. "
+                    f"About {h['per_day']} {name} drawings take place across the US each day."))
+    if h["prices"]:
+        lo, hi = h["prices"][0], h["prices"][-1]
+        out.append((f"How much does a {name} ticket cost?",
+                    f"{money2(lo)} per play" + ("" if lo == hi else f" in some states and up to {money2(hi)} in others") + ", before add-ons."))
+    out.append((f"Where can I see past {name} winning numbers?",
+                f"Each state's {name} game has its own history page with the last 100 drawings, linked in the table on this page, "
+                "and most also have yearly archives."))
+    return out
+

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% block title %}{{ h.name }} Results Today – Winning Numbers in All States ({{ h.states|length }} Lotteries){% endblock %}
+{% block description %}{{ h.name }} winning numbers from every state: last night's and today's drawings, the latest {{ h.name }} result from {{ h.states|length }} lotteries, drawing times and past winning numbers.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (h.name, h.path)]) }}{% endblock %}
+{% block content %}
+{% set x0 = h.games[0].x %}
+<section class="hero"><div class="wrap">
+  <h1>{{ h.name }} Results Today – All States</h1>
+  <p class="lede">{{ h.games|length }} {{ h.name }}{% if h.aka != h.name %}-style{% endif %} drawings run by {{ h.states|length }} lotteries{% if h.aka != h.name %} ({{ h.aka }}){% endif %}, about {{ h.per_day }} drawings a day. Pick your state below for full results, history and prizes.</p>
+</div></section>
+<div class="wrap">
+  {% if h.recent %}
+  <section class="block" id="last-night">
+    <h2>Last night's and today's {{ h.name }} numbers</h2>
+    <p>Every {{ h.name }} drawing in every state from yesterday and today, newest first. Times are local to each state.</p>
+    <table class="results-table"><thead><tr><th>State</th><th>Drawing</th><th>When</th><th>Winning numbers</th></tr></thead>
+      <tbody>{% for i in h.recent %}<tr><td><a href="{{ url('/' ~ i.g.home_state.slug ~ '/') }}">{{ i.g.home_state.name }}</a></td><td><a href="{{ url(i.g.hub.path if i.g.hub else i.g.path) }}">{{ i.g.name }}</a></td><td>{{ i.r.label|replace("'s", "") }} · {{ i.r.draw.drawDate.strftime('%a %b %-d, %-I:%M %p') }} {{ i.g.tz_abbr }}</td><td>{{ i.r.numbers }}</td></tr>{% endfor %}</tbody></table>
+    <p class="fine">"Last night" and "yesterday" are counted in each state's own time zone when this page was built. Results are unofficial; confirm with your state lottery.</p>
+  </section>
+  {% endif %}
+
+  <section class="block">
+    <h2>Latest {{ h.name }} numbers by state</h2>
+    <table class="results-table">
+      <thead><tr><th>State</th><th>Game</th><th>Latest drawing</th><th>Numbers</th><th>Past numbers</th></tr></thead>
+      <tbody>{% for st in h.states %}{% for g in st.games %}<tr>{% if loop.first %}<td rowspan="{{ st.games|length }}"><a href="{{ url('/' ~ st.state.slug ~ '/') }}">{{ st.state.name }}</a></td>{% endif %}<td><a href="{{ url(g.hub.path if g.hub else g.path) }}">{{ g.name }}</a></td><td>{{ g.latest.drawDate.strftime('%a, %b %-d') }}</td><td>{{ m.balls(g, g.latest, 'sm') }}</td><td><a href="{{ url(g.path ~ 'history/') }}">Last {{ g.drawings|length }}</a></td></tr>{% endfor %}{% endfor %}</tbody>
+    </table>
+  </section>
+
+  <section class="block">
+    <h2>{{ h.name }} drawing times by state</h2>
+    <p>All times converted to Eastern Time so you can compare them; each state's page shows its local time and a countdown.</p>
+    <table class="results-table"><thead><tr><th>Time (ET)</th><th>State</th><th>Drawing</th><th>Local time</th></tr></thead>
+      <tbody>{% for t in h.times %}<tr><td>{{ t.et }}</td><td>{{ t.g.home_state.name }}</td><td><a href="{{ url(time_url(t.g)) }}">{{ t.g.name }}</a></td><td>{{ t.g.draw_time_local }} {{ t.g.tz_abbr }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+
+  <section class="block">
+    <h2>How {{ h.name }} works</h2>
+    {% if h.slug in ('pick-3', 'pick-4', 'pick-5') %}{% set n = h.games[0].pick.mainCount %}
+    <p>You pick {{ n }} digits from 0 to 9 (repeats allowed) and choose how to play them. A <strong>Straight</strong> play wins only if the digits come up in the exact order; a <strong>Box</strong> play wins in any order and pays less. Most states also sell Straight/Box and Combo plays.{% if h.prices %} A play costs {{ money2(h.prices[0]) }}{% if h.prices|length > 1 %} to {{ money2(h.prices[-1]) }}{% endif %}, depending on the state and wager.{% endif %}</p>
+    {% if x0.odds and x0.odds.rows %}
+    <table class="results-table"><thead><tr><th>Play</th><th>Odds of winning</th></tr></thead>
+      <tbody>{% for r in x0.odds.rows[:6] %}<tr><td>{{ r.label }}</td><td>{{ r.odds }}</td></tr>{% endfor %}</tbody></table>
+    <p class="fine">The odds are the same in every state because every {{ h.name }} game draws {{ n }} digits from 0–9. Prize amounts differ by state; see each state's prize chart.</p>
+    {% endif %}
+    {% if h.addons %}<p>Add-ons sold in some states: {{ h.addons|join(', ') }}.</p>{% endif %}
+    {% if h.slug in ('pick-3', 'pick-4') %}<p>See also: <a href="{{ url('/' ~ h.slug ~ '-box-combinations/') }}">{{ h.name }} box combinations</a> · <a href="{{ url('/pick-3-pick-4-wheels/') }}">Pick 3 &amp; Pick 4 wheels</a>.</p>{% endif %}
+    {% else %}
+    <table class="results-table sortable"><thead><tr><th>State</th><th>Game</th><th>How to play</th><th>Top prize</th><th>Top prize odds</th></tr></thead>
+      <tbody>{% for g in h.games %}<tr><td>{{ g.home_state.name }}</td><td><a href="{{ url(g.path) }}">{{ g.name }}</a></td><td>{{ rules_text(g) }}</td><td>{{ g.jackpot.text if g.jackpot else (g.fixed_top_prize or '—') }}</td><td data-sort="{{ (1 / g.x.odds.p_top)|round(0) if g.x.odds and g.x.odds.p_top else 999999999 }}">{{ one_in(g.x.odds.p_top) if g.x.odds and g.x.odds.p_top else '—' }}</td></tr>{% endfor %}</tbody></table>
+    <p class="fine">Each state runs its own {{ h.name }} game with its own number field and prizes, so the odds differ. Click a heading to sort.</p>
+    {% endif %}
+  </section>
+
+  {{ e.faq(type_hub_faq(h), h.name ~ ' FAQ') }}
+  <section class="block">
+    <h2>More</h2>
+    <ul class="link-cols"><li><a href="{{ url('/draw-times/') }}">All drawing times</a></li><li><a href="{{ url('/check-numbers/') }}">Lottery number checker</a></li><li><a href="{{ url('/how-to-check-lottery-tickets/') }}">How to check a ticket</a></li><li><a href="{{ url('/how-to-claim-lottery-prizes/') }}">Claim deadlines by state</a></li>{% for o in type_hub_list if o.path != h.path %}<li><a href="{{ url(o.path) }}">{{ o.name }} results in all states</a></li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

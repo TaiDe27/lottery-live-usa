@@ -6,7 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from lotto.content import CLAIM_DATA, claim_rows, draw_prize_rows, draw_winners_total, last_night, when_label
-from lotto.model import schedule_time, with_schedule_time
+from lotto.model import schedule_time, snap_to_schedule, with_schedule_time
 
 ET = ZoneInfo("America/New_York")
 PT = ZoneInfo("America/Los_Angeles")
@@ -39,6 +39,18 @@ class ScheduleTimeTests(unittest.TestCase):
         with_schedule_time([d], "Daily 13:58 ET", "America/New_York")
         self.assertEqual((d["drawDate"].hour, d["drawDate"].minute), (13, 58))
         self.assertEqual(d["drawDate"].date().isoformat(), "2026-12-23")
+
+
+class SnapTests(unittest.TestCase):
+    def test_multi_session_game_snaps_each_draw(self):
+        ds = [{"drawDate": datetime(2026, 12, 23, 13, 0, tzinfo=ET)}, {"drawDate": datetime(2026, 12, 23, 19, 0, tzinfo=ET)}]
+        snap_to_schedule(ds, "Daily 12:59 PM (Midday) / 7:29 PM (Evening) ET", "America/New_York")
+        self.assertEqual([(d["drawDate"].hour, d["drawDate"].minute) for d in ds], [(12, 59), (19, 29)])
+
+    def test_far_times_are_left_alone(self):
+        ds = [{"drawDate": datetime(2026, 12, 23, 9, 0, tzinfo=ET)}]
+        snap_to_schedule(ds, "Daily 7:29 PM ET", "America/New_York")
+        self.assertEqual(ds[0]["drawDate"].hour, 9)
 
 
 class WhenLabelTests(unittest.TestCase):
