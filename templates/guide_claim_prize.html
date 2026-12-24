@@ -14,7 +14,7 @@
 <div class="wrap prose">
   <section class="block">
     <h2>How long do you have to claim a lottery prize?</h2>
-    <p>It depends on the state where you bought the ticket. For draw games such as Powerball, Mega Millions, Pick 3 and Cash 5 the clock starts on the drawing date. {{ n180 }} of the {{ claims|length }} lotteries below give 180 days and {{ n1y }} give one year. The others: Maryland 182 days, Montana six months, New Mexico 90 days, and Iowa 90 days for its own games (180 days for multi-state games). Once the deadline passes the prize is forfeited and the money goes back to the state or into future prizes.</p>
+    <p>It depends on the state where you bought the ticket. For draw games such as Powerball, Mega Millions, Pick 3 and Cash 5 the clock starts on the drawing date. {{ n180 }} of the {{ claims|length }} lotteries below give 180 days and {{ n1y }} give one year. The others: Maryland 182 days, Montana six months, New Mexico 90 days, Iowa 90 days for its own games (180 days for multi-state games) and the Virgin Islands six months for its own games (180 days for Powerball and Mega Millions). Once the deadline passes the prize is forfeited and the money goes back to the state or into future prizes.</p>
     <div class="tool" id="deadline-calc">
       <h3>Claim deadline calculator</h3>
       <p><label>State <select id="dc-state">{% for r in claims %}<option value="{{ r.state.code }}">{{ r.state.name }}</option>{% endfor %}</select></label>
@@ -27,10 +27,10 @@
   <section class="block">
     <h2>Draw-game claim deadlines by state</h2>
     <table class="results-table">
-      <thead><tr><th>State</th><th>Time to claim from the drawing</th><th>Notes</th></tr></thead>
-      <tbody>{% for r in claims %}<tr><td><a href="{{ url('/' ~ r.state.slug ~ '/') }}">{{ r.state.name }}</a></td><td>{% for p in r.periods %}{{ p.text }}{% if p.label %} — {{ p.label }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td><td>{{ r.note or '' }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th>State</th><th>Time to claim from the drawing</th><th>Notes</th><th>Source</th></tr></thead>
+      <tbody>{% for r in claims %}<tr><td><a href="{{ url('/' ~ r.state.slug ~ '/') }}">{{ r.state.name }}</a></td><td>{% for p in r.periods %}{{ p.text }}{% if p.label %} — {{ p.label }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td><td>{{ r.note or '' }}</td><td>{% if r.source %}<a href="{{ r.source }}" rel="nofollow noopener" target="_blank">Rules</a>{% endif %}</td></tr>{% endfor %}</tbody>
     </table>
-    <p class="fine">Checked against each lottery's published rules and state law on {{ checked.strftime('%B %-d, %Y') }}. Scratch-off and Fast Play deadlines are counted differently (usually from the game's end date). Rules can change: confirm the last day for your ticket with your state lottery.</p>
+    <p class="fine">Checked against each lottery's published rules and state law (linked where available) on {{ checked.strftime('%B %-d, %Y') }}. Scratch-off and Fast Play deadlines are counted differently (usually from the game's end date). Rules can change: confirm the last day for your ticket with your state lottery.</p>
   </section>
 
   <section class="block">

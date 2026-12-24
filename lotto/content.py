@@ -1514,7 +1514,7 @@ def claim_rows(states: list[dict]) -> list[dict]:
             continue
         periods = [{"text": _period_text(p), "label": p.get("label"), **{k: p[k] for k in ("days", "months", "years") if k in p}}
                    for p in c["periods"]]
-        rows.append({"state": st, "periods": periods, "note": c.get("note"),
+        rows.append({"state": st, "periods": periods, "note": c.get("note"), "source": c.get("source"),
                      "summary": "; ".join((f"{p['text']} ({p['label']})" if p["label"] else p["text"]) for p in periods)})
     return rows
 

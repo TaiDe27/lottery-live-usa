@@ -6,14 +6,16 @@
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://www.arizonalottery.com/frequently-asked-questions/"
     },
     "AR": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://law.justia.com/codes/arkansas/2017/title-23/subtitle-4/chapter-115/subchapter-4/section-23-115-403"
     },
     "CA": {
       "periods": [
@@ -21,21 +23,24 @@
           "days": 180
         }
       ],
-      "note": "Powerball and Mega Millions jackpots: one year."
+      "note": "Powerball and Mega Millions jackpots: one year.",
+      "source": "https://www.calottery.com/claims"
     },
     "CO": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://www.coloradolottery.com/en/winners/claiming-prizes/"
     },
     "CT": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://ctlottery.org/claimprize"
     },
     "DE": {
       "periods": [
@@ -49,7 +54,8 @@
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://lottery.dc.gov/page/claiming-dc-lottery-prize"
     },
     "FL": {
       "periods": [
@@ -57,7 +63,8 @@
           "days": 180
         }
       ],
-      "note": "Jackpot winners who want the one-time cash payment must claim within 60 days of the draw."
+      "note": "Jackpot winners who want the one-time cash payment must claim within 60 days of the draw.",
+      "source": "https://floridalottery.com/winning/guide"
     },
     "GA": {
       "periods": [
@@ -71,21 +78,25 @@
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://legislature.idaho.gov/statutesrules/idstat/Title67/T67CH74/SECT67-7438"
     },
     "IL": {
       "periods": [
         {
           "years": 1
         }
-      ]
+      ],
+      "source": "https://www.illinoislottery.com/help-center/faqs/winning",
+      "note": "Jackpot winners who want the lump sum must claim within 60 days of the drawing."
     },
     "IN": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://hoosierlottery.com/winners/how-to-claim-your-prize/"
     },
     "IA": {
       "periods": [
@@ -98,49 +109,55 @@
           "label": "Multi-state games such as Powerball"
         }
       ],
-      "note": "Iowa shortened its multi-state claim period from one year to 180 days; tickets bought before the change keep one year."
+      "source": "https://ialottery.com/pages/faqs/FAQ-ClaimingPrizes.aspx"
     },
     "KS": {
       "periods": [
         {
           "years": 1
         }
-      ]
+      ],
+      "source": "https://kslottery.gov/news/large-prizes-still-unclaimed"
     },
     "KY": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://law.justia.com/codes/kentucky/chapter-154a/section-154a-110/"
     },
     "LA": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://legis.la.gov/legis/Law.aspx?d=102674"
     },
     "ME": {
       "periods": [
         {
           "years": 1
         }
-      ]
+      ],
+      "source": "https://legislature.maine.gov/statutes/8/title8sec382.html"
     },
     "MD": {
       "periods": [
         {
           "days": 182
         }
-      ]
+      ],
+      "source": "https://www.law.cornell.edu/regulations/maryland/COMAR-36-02-04-02"
     },
     "MA": {
       "periods": [
         {
           "years": 1
         }
-      ]
+      ],
+      "source": "https://www.masslottery.com/games/mass-cash"
     },
     "MI": {
       "periods": [
@@ -154,7 +171,8 @@
         {
           "years": 1
         }
-      ]
+      ],
+      "source": "https://www.revisor.mn.gov/statutes/cite/349A.08"
     },
     "MS": {
       "periods": [
@@ -162,49 +180,56 @@
           "days": 180
         }
       ],
-      "note": "The claim must reach the Lottery by the deadline; a postmark is not enough."
+      "note": "The claim must reach the Lottery by the deadline; a postmark is not enough.",
+      "source": "https://www.mslotteryhome.com/players/how-to-claim-your-prize-winnings/"
     },
     "MO": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://www.sos.mo.gov/cmsimages/adrules/csr/current/12csr/12c40-50.pdf"
     },
     "MT": {
       "periods": [
         {
           "months": 6
         }
-      ]
+      ],
+      "source": "https://mca.legmt.gov/bills/2013/mca/23/7/23-7-311.htm"
     },
     "NE": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://www.law.cornell.edu/regulations/nebraska/370-Neb-Admin-Code-ch-600-SS-602"
     },
     "NH": {
       "periods": [
         {
           "years": 1
         }
-      ]
+      ],
+      "source": "https://gc.nh.gov/rules/state_agencies/lot600.html"
     },
     "NJ": {
       "periods": [
         {
           "years": 1
         }
-      ]
+      ],
+      "source": "https://regulations.justia.com/states/new-jersey/title-17/chapter-20/subchapter-7/section-17-20-7-12"
     },
     "NM": {
       "periods": [
         {
           "days": 90
         }
-      ]
+      ],
+      "source": "https://www.nmlottery.com/claim-a-prize/"
     },
     "NY": {
       "periods": [
@@ -225,28 +250,32 @@
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://www.lottery.nd.gov/faqs"
     },
     "OH": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://codes.ohio.gov/ohio-administrative-code/rule-3770:1-8-02"
     },
     "OK": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://regulations.justia.com/states/oklahoma/title-429/chapter-15/section-429-15-1-8"
     },
     "OR": {
       "periods": [
         {
           "years": 1
         }
-      ]
+      ],
+      "source": "https://oregon.public.law/rules/oar_177-070-0025"
     },
     "PA": {
       "periods": [
@@ -254,14 +283,16 @@
           "years": 1
         }
       ],
-      "note": "After 180 days, draw-game prizes over $100 can no longer be cashed at a retailer and must be claimed with the Lottery."
+      "note": "After 180 days, draw-game prizes over $100 can no longer be cashed at a retailer and must be claimed with the Lottery.",
+      "source": "https://www.palottery.state.pa.us/Games/How-to-Claim-Your-Prize-Games.aspx"
     },
     "PR": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://hacienda.pr.gov/sobre-hacienda/sala-de-prensa-virtual/comunicados-de-prensa/se-llevan-en-humacao-boleto-ganador-por-10-millones-250-mil-de-la-loto-plus"
     },
     "RI": {
       "periods": [
@@ -275,33 +306,42 @@
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://law.justia.com/codes/south-carolina/title-59/chapter-150/section-59-150-230/"
     },
     "SD": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://lottery.sd.gov/claim-your-prize"
     },
     "TN": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://law.justia.com/codes/tennessee/2018/title-4/chapter-51/part-1/section-4-51-123/"
     },
     "TX": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://www.texaslottery.com/export/sites/lottery/FAQ/index.html"
     },
     "VI": {
       "periods": [
         {
-          "days": 180
+          "months": 6,
+          "label": "Virgin Islands Lottery's own games"
+        },
+        {
+          "days": 180,
+          "label": "Powerball and Mega Millions"
         }
       ]
     },
@@ -310,42 +350,48 @@
         {
           "years": 1
         }
-      ]
+      ],
+      "source": "https://legislature.vermont.gov/statutes/section/31/014/00660"
     },
     "VA": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://www.valottery.com/claimprize"
     },
     "WA": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://walottery.com/ClaimYourPrize/"
     },
     "WV": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://code.wvlegislature.gov/29-22-16/"
     },
     "WI": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://docs.legis.wisconsin.gov/statutes/statutes/565/30"
     },
     "WY": {
       "periods": [
         {
           "days": 180
         }
-      ]
+      ],
+      "source": "https://law.justia.com/codes/wyoming/2021/title-9/chapter-17/section-9-17-119/"
     }
   }
 }
