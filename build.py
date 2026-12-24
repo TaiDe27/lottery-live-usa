@@ -20,13 +20,14 @@ from zoneinfo import ZoneInfo
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from lotto import faq as faqs
-from lotto.content import type_hubs, type_hub_faq, CLAIM_DATA, claim_for, claim_rows, box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
+from lotto.content import title_numbers, type_hubs, type_hub_faq, CLAIM_DATA, claim_for, claim_rows, box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
 from lotto.model import US_ZONES, Site, format_money
 
 ROOT = Path(__file__).parent
 APP_STORE_URL = "https://apps.apple.com/us/app/lotto-results-and-scanner/id6827471850"
 PRIVACY_URL = "https://taide27.github.io/Lotto-Privacy/"
 TERMS_URL = "https://taide27.github.io/Lotto-Terms/"
+SHOW_TYPE_HUBS = False
 DEFAULT_SITE_URL = "https://taide27.github.io/lottery-live-usa"
 DEFAULT_API_URL = "https://0q5fratrp6.execute-api.ap-southeast-2.amazonaws.com"
 SUPPORT_EMAIL = "tktksupport@gmail.com"
@@ -260,7 +261,7 @@ class Builder:
             legal_name=os.environ.get("LEGAL_NAME", "").strip(), prices=PRICES,
             one_in=one_in, money2=money2, pct=pct, num=num, years=years_text, rules_text=faqs.rules_text,
             game_faq=faqs.game_faq, history_faq=faqs.history_faq, time_faq=faqs.time_faq, odds_faq=faqs.odds_faq,
-            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq, claim_for=claim_for, type_hub_faq=type_hub_faq,
+            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq, claim_for=claim_for, title_numbers=title_numbers, type_hub_faq=type_hub_faq,
             home_faq=lambda: faqs.home_faq(site), box_hub_faq=box_hub_faq, time_hub_faq=time_hub_faq,
             time_url=lambda g: g['time_hub']['path'] if g.get('time_hub') else g['path'] + 'drawing-time/',
             faq_ld=lambda items: [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items],
@@ -293,7 +294,10 @@ class Builder:
         # Grouped first, so every page's drawing-time links already point at the combined pages.
         pop_hubs = cashpop_hubs(site)
         session_time_hubs = time_hubs(site)
-        game_type_hubs = type_hubs(site)
+        # Cross-state game hubs (/pick-3/ ...): built 2026-12-24, switched off the same day at the user's request
+        # (Google already shows each searcher their own state's page). Set True to publish them again; with False
+        # no page, sitemap entry or link is produced.
+        game_type_hubs = type_hubs(site) if SHOW_TYPE_HUBS else []
         self.env.globals["type_hub_list"] = game_type_hubs
         self.render("home.html", "/", lastmod=newest, multistate=site.multistate_games(), jackpots=site.jackpot_ranking()[:8],
                     by_state=latest_by_state(site), upcoming=next_draws(list(site.games.values()), 15))

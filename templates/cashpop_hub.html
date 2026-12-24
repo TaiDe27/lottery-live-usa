@@ -2,8 +2,9 @@
 {% import "macros.html" as m %}
 {% import "_extra.html" as e %}
 {% set an = hub.an %}{% set o = hub.odds %}{% set latest = hub.draws[0] %}
-{% block title %}{{ hub.name }} Results Today – All {{ hub.sessions|length }} Drawings &amp; Winning Numbers{% endblock %}
-{% block description %}{{ hub.name }} winning numbers for every session ({{ hub.sessions|map(attribute='draw_time_local')|join(', ') }}). Latest: {{ latest.mainNumbers[0] }} ({{ latest.session.name }}, {{ latest.drawDate.strftime('%b %-d, %Y') }}). Draw times, odds and number frequency.{% endblock %}
+{% set today_pops = hub.sessions|selectattr('latest.drawDate')|list %}{% set day_nums = [] %}{% for g in hub.sessions|reverse %}{% if g.latest.drawDate.date() == latest.drawDate.date() %}{% set _ = day_nums.append(g.latest.mainNumbers[0]|string) %}{% endif %}{% endfor %}
+{% block title %}{{ hub.name }} Winning Numbers {{ latest.drawDate.strftime('%b %-d') }}: {% if day_nums|length > 6 %}{{ day_nums|length }} drawings, latest {{ day_nums[0] }}{% else %}{{ day_nums|join(', ') }}{% endif %}{% endblock %}
+{% block description %}{{ hub.name }} winning numbers for {{ latest.drawDate.strftime('%A, %B %-d, %Y') }}, all {{ hub.sessions|length }} drawings: {% for g in hub.sessions %}{{ g.name|replace('Cash Pop ', '')|replace('Cash POP ', '') }} {{ g.latest.mainNumbers[0] }}{{ ', ' if not loop.last }}{% endfor %}. Draw times, odds and how often each number comes up.{% endblock %}
 {% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), ('Cash Pop', hub.path)]) }}{% endblock %}
 {% block content %}
 <section class="hero"><div class="wrap">

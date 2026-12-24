@@ -1204,6 +1204,29 @@ def nums_text(game: dict, d: dict) -> str:
     return t
 
 
+SPECIAL_SHORT = {"Powerball": "PB", "Mega Ball": "MB", "Megaball": "MB", "Mega": "MB", "Cash Ball": "Cash Ball",
+                 "Millionaire Ball": "MB", "Star Ball": "Star Ball", "Bonus Ball": "Bonus", "Bonus Number": "Bonus",
+                 "Bonus": "Bonus", "Plus": "Plus", "Red Ball": "Red Ball", "Extra Shot": "Extra Shot",
+                 "Extra Ball": "Extra", "Super Ball": "Super Ball"}
+ADDON_NAMES = {"fireball": "Fireball", "wild_ball": "Wild Ball", "superball": "Superball"}
+
+
+def title_numbers(game: dict, d: dict) -> str:
+    """Winning numbers written for a page title or search snippet: "4-1-3, Fireball 2", "31-41-46-55-64 PB 19"."""
+    if game["shape"] in ("teamPick", "cardDraw", "horseRace"):
+        return nums_text(game, d)
+    if len(d["mainNumbers"]) > 8:  # Keno / Quick Draw / Pick 10: the list would fill the title
+        return f"{len(d['mainNumbers'])} numbers drawn"
+    t = "-".join(map(str, d["mainNumbers"]))
+    if d["specialNumbers"]:
+        name = (game.get("pick") or {}).get("specialName") or "Bonus"
+        t += f" {SPECIAL_SHORT.get(name, name)} {'-'.join(map(str, d['specialNumbers']))}"
+    if d.get("addOnDigit") is not None:
+        field = (game.get("live_rule") or {}).get("addOnDigitField")
+        t += f", {ADDON_NAMES.get(field, 'add-on')} {d['addOnDigit']}"
+    return t
+
+
 def recent_results(games: list[dict], days: int = 7) -> dict:
     """Every draw of these games in the last `days` days before the newest one, newest first. days=0 picks 7, 14 or
     30 days: the shortest window with at least 25 draws, so states with few games still show a useful list."""

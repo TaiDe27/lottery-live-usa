@@ -3,8 +3,9 @@
 {% import "_extra.html" as e %}
 {% set latest = game.latest %}
 {% set nums_text %}{% if game.shape == 'teamPick' %}{{ latest.winningTeams|join(', ') }}{% elif game.shape == 'cardDraw' %}{{ latest.pokerCards|join(', ') }}{% elif game.shape == 'horseRace' %}{{ latest.derbyPositions|join('-') }}{% else %}{{ latest.mainNumbers|join('-') }}{% if latest.specialNumbers %} {{ (game.pick or {}).get('specialName') or 'Bonus' }} {{ latest.specialNumbers|join(', ') }}{% endif %}{% endif %}{% endset %}
-{% block title %}{{ game.display_name }} Results &amp; Winning Numbers – {{ latest.drawDate.strftime('%b %-d, %Y') }}{% endblock %}
-{% block description %}Latest {{ game.display_name }} winning numbers for {{ latest.drawDate.strftime('%A, %B %-d, %Y') }}: {{ nums_text|trim }}.{% if game.jackpot %} Next jackpot {{ game.jackpot.text }}.{% endif %} Next drawing countdown, past results, prizes and odds.{% endblock %}
+{% set ln0 = game.x.last_night[0] if game.x.last_night and game.x.last_night[0].draw is sameas latest else none %}
+{% block title %}{{ game.display_name }} Winning Numbers {{ latest.drawDate.strftime('%b %-d') }}: {{ title_numbers(game, latest) }}{% endblock %}
+{% block description %}{{ ln0.label if ln0 else 'Latest' }} {{ game.display_name }} winning numbers ({{ latest.drawDate.strftime('%A, %B %-d, %Y') }}{% if game.draw_time_local %}, {{ latest.drawDate.strftime('%-I:%M %p') }} {{ game.tz_abbr }}{% endif %}): {{ nums_text|trim if latest.mainNumbers|length > 8 else title_numbers(game, latest) }}.{% if game.jackpot %} Next jackpot {{ game.jackpot.text }}.{% endif %}{% if game.draw_prizes and latest.drawDate.strftime('%Y-%m-%d') in game.draw_prizes %} Prizes paid and winners for this drawing, next drawing countdown, past results and odds.{% else %} Next drawing countdown, past results, prizes and odds.{% endif %}{% endblock %}
 
 {% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path)]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path)]) }}{% endif %}{% endblock %}
 {% block content %}
