@@ -11,6 +11,15 @@
 </div></section>
 <div class="wrap">
   <div class="card-grid">{% for g in games %}{{ m.game_card(g, state) }}{% endfor %}</div>
+  {% set ln = [] %}{% for g in games %}{% for r in g.x.last_night %}{% set _ = ln.append({'g': g, 'r': r}) %}{% endfor %}{% endfor %}
+  {% if ln %}
+  <section class="block" id="last-night">
+    <h2>{{ state.name }} lottery numbers from last night and today</h2>
+    <p>Every {{ state.name }} drawing from yesterday and today ({{ ln|length }} draws), newest first. Times are local to each game.</p>
+    <table class="results-table"><thead><tr><th>When</th><th>Game</th><th>Winning numbers</th></tr></thead>
+      <tbody>{% for i in ln|sort(attribute='r.draw.drawDate', reverse=True) %}<tr><td>{{ i.r.label|replace("'s", "") }} · {{ i.r.draw.drawDate.strftime('%a, %b %-d, %-I:%M %p') }} {{ i.g.tz_abbr }}</td><td><a href="{{ url(i.g.path) }}#last-night">{{ i.g.name }}</a></td><td>{{ i.r.numbers }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
   {% set rr = recent_results(games, 0) %}
   <section class="block">
     <h2>{{ state.name }} lottery results: last {{ rr.days }} days</h2>
@@ -73,6 +82,13 @@
     <h3>Tools</h3>
     <ul class="link-cols"><li><a href="{{ url('/check-numbers/') }}">Lottery number checker</a></li><li><a href="{{ url('/quick-picks/') }}">Quick pick generator</a></li><li><a href="{{ url('/lottery-wheels/') }}">Lottery wheels</a></li><li><a href="{{ url('/pick-3-pick-4-wheels/') }}">Pick 3 &amp; Pick 4 wheels</a></li><li><a href="{{ url('/jackpots/') }}">Current jackpots</a></li><li><a href="{{ url('/draw-times/') }}">All drawing times</a></li></ul>
   </section>
+  {% set c = claim_for(state) %}
+  {% if c %}
+  <section class="block">
+    <h2>Claiming a {{ state.name }} lottery prize</h2>
+    <p>Draw-game prizes in {{ state.name }} must be claimed within {{ c.summary }} of the drawing.{% if c.note %} {{ c.note }}{% endif %} See <a href="{{ url('/how-to-claim-lottery-prizes/') }}">how to claim a lottery prize</a> for where to take a ticket, what to bring and the deadline calculator.</p>
+  </section>
+  {% endif %}
   {{ e.faq(state_extra_faq(state, games) + state_faq(state, games), state.name ~ ' lottery FAQ') }}
 </div>
 {% endblock %}

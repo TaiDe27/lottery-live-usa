@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% block title %}How to Check Your Lottery Ticket: Step-by-Step Guide{% endblock %}
+{% block description %}How to check a lottery ticket: read what's printed on it, find the right drawing, match your numbers for lotto and Pick games, add-ons, and how to confirm a win before you claim.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('How to check a lottery ticket', '/how-to-check-lottery-tickets/')]) }}{% endblock %}
+{% block content %}
+{% set prize_games = site.games.values()|selectattr('draw_prizes')|list %}
+<section class="hero"><div class="wrap">
+  <h1>How to check your lottery ticket</h1>
+  <p class="lede">A step-by-step guide to reading a draw-game ticket, finding the right results and working out whether it won.</p>
+</div></section>
+<div class="wrap prose">
+  <section class="block">
+    <h2>1. Read what is printed on the ticket</h2>
+    <p>Every draw-game ticket carries the same few pieces of information. You need all of them to check it correctly:</p>
+    <ul class="facts">
+      <li><strong>Game name</strong> — for example Powerball, Mega Millions, Pick 3 or Cash 5. Many states sell games with similar names, so also note the state where you bought it.</li>
+      <li><strong>Draw date</strong> — the drawing your numbers are entered in. Games drawn more than once a day also print the session (Midday, Evening, Night or similar).</li>
+      <li><strong>Number of draws</strong> — a multi-draw ticket is entered in several drawings in a row. It prints the first and last draw date; check every drawing in between.</li>
+      <li><strong>Your plays</strong> — each line (often labelled A, B, C…) is a separate set of numbers. For lotto games a bonus ball such as the Powerball or Mega Ball is printed after the main numbers.</li>
+      <li><strong>Play type and add-ons</strong> — for Pick games, whether each line is Straight, Box, Straight/Box or Combo; for lotto games, add-ons such as Power Play or Double Play; for Pick games, extra-digit add-ons such as Fireball or Wild Ball.</li>
+    </ul>
+  </section>
+
+  <section class="block">
+    <h2>2. Find the results for the right drawing</h2>
+    <p>Open the results page for your state and game and find the draw date printed on the ticket. Every game page on this site shows the latest drawing at the top (labelled last night's or yesterday's when it is), the most recent 20 drawings, and a full history of the last 100 draws with yearly archives.</p>
+    <p>Pick the session carefully: a Pick 3 Evening ticket is checked against the evening drawing only, even if the midday drawing came up with your numbers.</p>
+    <h3>Results by state</h3>
+    <div class="chips">{% for s in site.states if s.game_ids %}<a href="{{ url('/' ~ s.slug ~ '/') }}">{{ s.name }}</a>{% endfor %}</div>
+    <p>Multi-state games: {% for g in site.multistate_games() %}<a href="{{ url(g.path) }}">{{ g.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</p>
+  </section>
+
+  <section class="block">
+    <h2>3. Match your numbers</h2>
+    <h3>Lotto games (Powerball, Mega Millions, Cash 5 and similar)</h3>
+    <ul class="facts">
+      <li>The main numbers can match in any order. 07-14-22-35-41 on your ticket matches a drawing of 41-35-22-14-07.</li>
+      <li>The bonus ball is checked separately. A Powerball number only counts if it matches the drawn Powerball, not one of the white balls.</li>
+      <li>Your prize depends on how many main numbers match and whether the bonus ball matches. Each game page links to its full prize chart and odds.</li>
+    </ul>
+    <h3>Pick 3, Pick 4 and other digit games</h3>
+    <ul class="facts">
+      <li><strong>Straight</strong> wins only when the digits match in the exact order drawn.</li>
+      <li><strong>Box</strong> wins when the same digits come up in any order. A box ticket on 1-2-3 wins on 3-2-1 or 2-1-3.</li>
+      <li><strong>Straight/Box</strong> splits the ticket between both; <strong>Combo</strong> buys every order of your digits as separate straight plays.</li>
+    </ul>
+    <h3>Add-ons</h3>
+    <p>Add-ons change the prize, not the numbers you match. A multiplier such as Power Play multiplies non-jackpot prizes; Fireball and similar extra digits can replace one of the drawn digits. Check the add-on result for the same drawing — it is shown on the game page next to the winning numbers.</p>
+  </section>
+
+  <section class="block">
+    <h2>4. Let a checker do it</h2>
+    <p>The <a href="{{ url('/check-numbers/') }}">lottery number checker</a> compares your numbers with every stored drawing of a game using that game's prize rules, and tells you which tier each play won. Nothing you type leaves your browser. In the Lottery Live app you can scan the ticket instead of typing it.</p>
+  </section>
+
+  <section class="block">
+    <h2>5. Prizes that change every drawing</h2>
+    <p>Most lower-tier prizes are fixed amounts printed on the prize chart. Some are not: they are a share of a prize pool divided among everyone who won that tier in that drawing (pari-mutuel prizes), so the amount is only known after the drawing.{% if prize_games %} For {{ prize_games|length }} games, the lottery publishes the actual amount and the number of winners for each drawing — this site shows them as “Prizes paid” on the game page and in its history.{% endif %}</p>
+  </section>
+
+  <section class="block">
+    <h2>6. Confirm the win before you do anything else</h2>
+    <p>Results on this site, and on any site other than your state lottery's, are unofficial. Before you throw a ticket away or travel to claim a prize, confirm it:</p>
+    <ul class="facts">
+      <li>Scan it at a lottery retailer's ticket checker, or in your state lottery's official app.</li>
+      <li>Compare with the winning numbers on your state lottery's website.</li>
+      <li>Never throw away a ticket because the store terminal was busy or you were unsure about the add-on — check again.</li>
+    </ul>
+  </section>
+
+  <section class="block">
+    <h2>7. Protect a winning ticket</h2>
+    <ul class="facts">
+      <li>Sign the back. In most states an unsigned ticket belongs to whoever holds it.</li>
+      <li>Take photos of both sides and keep the ticket somewhere safe and dry. A torn, washed or faded ticket may not be payable.</li>
+      <li>Do not post the barcode or serial number online.</li>
+      <li>Lotteries never ask for a fee to release a prize. Calls or messages asking you to pay to collect a winning are scams.</li>
+    </ul>
+    <p>Then see <a href="{{ url('/how-to-claim-lottery-prizes/') }}">how to claim a lottery prize and the claim deadline in every state</a>. Prizes expire — 90 days after the drawing in some states.</p>
+  </section>
+
+  {{ e.faq([
+    ("How do I check if my lottery ticket is a winner?", "Find the game, the state and the draw date printed on the ticket, open that drawing's results, and compare each play line. For lotto games the main numbers can match in any order and the bonus ball is checked separately; for Pick games a Straight play must match in order and a Box play in any order. Confirm any win with a retailer's ticket checker or your state lottery's app."),
+    ("Do lottery numbers have to be in order?", "For lotto games such as Powerball, Mega Millions and Cash 5, no: the main numbers match in any order. For Pick 3, Pick 4 and other digit games it depends on the play type: Straight needs the exact order, Box wins in any order."),
+    ("How do I check a multi-draw ticket?", "A multi-draw ticket is entered in several consecutive drawings. It prints the first and last draw date; check each drawing in that range. Each drawing is a separate chance to win."),
+    ("Can I check my lottery ticket online?", "Yes. Use the number checker on this site or the official results on your state lottery's website. A retailer's ticket checker or your state lottery's app gives the official answer."),
+    ("What if I lost my lottery ticket?", "A lottery ticket is generally payable only to whoever presents the original. Lotteries usually cannot pay a prize without the ticket, even with a photo or receipt, which is why signing it and keeping it safe matters."),
+    ("Can I claim a prize in a different state?", "No. Prizes are paid by the lottery of the state where the ticket was bought, under that state's rules and deadline, even for multi-state games such as Powerball."),
+  ], 'Checking lottery tickets: FAQ') }}
+</div>
+{% endblock %}

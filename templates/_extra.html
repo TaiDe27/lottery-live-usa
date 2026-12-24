@@ -65,3 +65,29 @@
   </tbody>
 </table>
 {%- endmacro %}
+
+{# One drawing's prizes, folded into a results-table cell (games whose official results list prizes per draw). #}
+{% macro prize_cell(p) -%}
+{% if p %}<details class="draw-prizes"><summary>{% if p.winners is not none %}{{ '{:,}'.format(p.winners) }} winners{% else %}Prizes{% endif %}</summary>
+<table class="results-table"><thead><tr><th>Tier</th><th>Prize</th><th>Winners</th></tr></thead>
+<tbody>{% for r in p.rows %}<tr><td>{{ r.label }}</td><td>{{ r.prize }}</td><td>{{ r.winners }}</td></tr>{% endfor %}</tbody></table></details>{% else %}—{% endif %}
+{%- endmacro %}
+
+{# "Last night's" / "Yesterday's" draws, labelled at build time in the game's own time zone. #}
+{% macro last_night(game) -%}
+{% set ln = game.x.last_night %}
+{% if ln %}
+<section class="block" id="last-night">
+  <h2>{{ ln[0].label }} {{ game.name }} numbers</h2>
+  {% for r in ln %}
+  <h3>{{ r.label }} draw · {{ r.draw.drawDate.strftime('%A, %B %-d, %Y') }} at {{ r.draw.drawDate.strftime('%-I:%M %p') }} {{ game.tz_abbr }}</h3>
+  <p>{{ r.label }} winning {{ game.name }} numbers: <strong>{{ r.numbers }}</strong>.{% if r.winners is not none %} The lottery reported {{ '{:,}'.format(r.winners) }} winning plays in this drawing.{% endif %}</p>
+  {% if r.prizes %}
+  <table class="results-table"><thead><tr><th>Tier</th><th>Prize per winning play</th><th>Winners</th></tr></thead>
+    <tbody>{% for p in r.prizes %}<tr><td>{{ p.label }}{% if p.varies %} <span class="fine">varies</span>{% endif %}</td><td>{{ p.prize }}</td><td>{{ p.winners }}</td></tr>{% endfor %}</tbody></table>
+  {% endif %}
+  {% endfor %}
+  <p class="fine">"Last night" and "yesterday" are counted in the game's local time ({{ game.tz_abbr or 'local' }}) when this page was built; the date is shown with every draw.</p>
+</section>
+{% endif %}
+{%- endmacro %}

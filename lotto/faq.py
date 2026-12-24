@@ -366,6 +366,12 @@ def state_faq(*args):
 
 def _extra_game_faq(game):
     name, x, out = game["display_name"], game["x"], []
+    for r in x.get("last_night") or []:
+        when = r["draw"]["drawDate"].strftime("%A, %B %-d, %Y")
+        out.append((f"What were {r['label'].lower()} {name} winning numbers?",
+                    f"The {name} numbers drawn on {when} were {r['numbers']}."
+                    + (f" The lottery reported {r['winners']:,} winning plays in that drawing." if r.get("winners") is not None else "")))
+        break
     lh = x.get("latest_hist")
     if lh:
         date = lh["date"].strftime("%B %-d, %Y")

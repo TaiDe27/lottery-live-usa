@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% block title %}How to Claim a Lottery Prize &amp; Claim Deadlines by State{% endblock %}
+{% block description %}How long do you have to claim a lottery prize? Draw-game claim deadlines for all {{ claims|length }} US lotteries, a deadline calculator, where to claim by prize size, what to bring and tax withholding.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('How to claim a lottery prize', '/how-to-claim-lottery-prizes/')]) }}{% endblock %}
+{% block content %}
+{% set n180 = claims|selectattr('summary', 'equalto', '180 days')|list|length %}
+{% set n1y = claims|selectattr('summary', 'equalto', '1 year')|list|length %}
+<section class="hero"><div class="wrap">
+  <h1>How to claim a lottery prize</h1>
+  <p class="lede">Claim deadlines for every US lottery, where to take your ticket, and what to bring.</p>
+</div></section>
+<div class="wrap prose">
+  <section class="block">
+    <h2>How long do you have to claim a lottery prize?</h2>
+    <p>It depends on the state where you bought the ticket. For draw games such as Powerball, Mega Millions, Pick 3 and Cash 5 the clock starts on the drawing date. {{ n180 }} of the {{ claims|length }} lotteries below give 180 days and {{ n1y }} give one year. The others: Maryland 182 days, Montana six months, New Mexico 90 days, and Iowa 90 days for its own games (180 days for multi-state games). Once the deadline passes the prize is forfeited and the money goes back to the state or into future prizes.</p>
+    <div class="tool" id="deadline-calc">
+      <h3>Claim deadline calculator</h3>
+      <p><label>State <select id="dc-state">{% for r in claims %}<option value="{{ r.state.code }}">{{ r.state.name }}</option>{% endfor %}</select></label>
+         <label>Draw date <input type="date" id="dc-date"></label></p>
+      <p id="dc-out" aria-live="polite"></p>
+      <p class="fine">Counted in calendar days from the drawing. Some lotteries end the period at a set time (often 5 PM) or on the last business day before a weekend or holiday, so don't wait for the last day.</p>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Draw-game claim deadlines by state</h2>
+    <table class="results-table">
+      <thead><tr><th>State</th><th>Time to claim from the drawing</th><th>Notes</th></tr></thead>
+      <tbody>{% for r in claims %}<tr><td><a href="{{ url('/' ~ r.state.slug ~ '/') }}">{{ r.state.name }}</a></td><td>{% for p in r.periods %}{{ p.text }}{% if p.label %} — {{ p.label }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td><td>{{ r.note or '' }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="fine">Checked against each lottery's published rules and state law on {{ checked.strftime('%B %-d, %Y') }}. Scratch-off and Fast Play deadlines are counted differently (usually from the game's end date). Rules can change: confirm the last day for your ticket with your state lottery.</p>
+  </section>
+
+  <section class="block">
+    <h2>Step by step: claiming your prize</h2>
+    <ol class="facts">
+      <li><strong>Confirm the win.</strong> Scan the ticket at a retailer or in your state lottery's app. See <a href="{{ url('/how-to-check-lottery-tickets/') }}">how to check a lottery ticket</a>.</li>
+      <li><strong>Sign the back of the ticket</strong> and take photos of both sides. Keep the original — lotteries pay against the paper ticket.</li>
+      <li><strong>Find where to claim.</strong> It depends on the amount (see below) and the state where you bought the ticket. Prizes are always paid by that state's lottery.</li>
+      <li><strong>Fill in a claim form</strong> for anything a retailer can't pay. Forms are on your state lottery's website and at claim centers.</li>
+      <li><strong>Bring identification:</strong> the signed original ticket, a government-issued photo ID, and your Social Security number.</li>
+      <li><strong>Claim before the deadline.</strong> If you mail a claim, use a trackable service and check whether your state counts the postmark or the date it arrives — Mississippi, for example, needs the claim to arrive in time.</li>
+    </ol>
+  </section>
+
+  <section class="block">
+    <h2>Where to claim, by prize size</h2>
+    <ul class="facts">
+      <li><strong>Small prizes</strong> — most states let any lottery retailer pay prizes up to about $600 (often “$599 or less”). Some set the line lower: South Carolina and Nebraska retailers pay up to $500, and in Pennsylvania draw-game prizes over $100 can no longer be cashed at a store once 180 days have passed.</li>
+      <li><strong>Mid-size prizes</strong> — paid at a lottery claim center or district office, or by mail with a claim form.</li>
+      <li><strong>Large prizes</strong> — usually claimed in person at the lottery's headquarters, often by appointment. The line differs by state: $100,000 or more in states such as Washington, Mississippi and Michigan; $200,000 or more in Wisconsin.</li>
+    </ul>
+  </section>
+
+  <section class="block">
+    <h2>Taxes on lottery winnings</h2>
+    <p>Lottery prizes are taxable income. For prizes over $5,000 the lottery withholds federal income tax (24%) before paying you, and most states that tax income also withhold state tax. Smaller prizes are paid in full but are still taxable. Tax on a large prize is often higher than the amount withheld, so speak to a tax professional before spending a big win.</p>
+  </section>
+
+  <section class="block">
+    <h2>Jackpots: cash or annuity</h2>
+    <p>Powerball, Mega Millions and some state jackpots can be taken as a one-time cash payment or as an annuity paid over many years. Some states give jackpot winners a shorter window to choose the cash option than to claim the prize itself — in Florida, the cash option must be claimed within 60 days of the drawing. Ask your state lottery about its rules before you file.</p>
+  </section>
+
+  {% set faq_items = [
+    ("How long do you have to claim a lottery ticket?", "It depends on the state where you bought it: usually 180 days or one year from the drawing for draw games. New Mexico allows 90 days, Maryland 182 days and Montana six months. See the table on this page for every state."),
+    ("What happens if I miss the claim deadline?", "The prize is forfeited. Lotteries do not pay expired tickets; the money goes to the state or back into future prizes, depending on the state."),
+    ("Which states give one year to claim a lottery prize?", ((claims|selectattr('summary', 'equalto', '1 year')|map(attribute='state.name')|list)|join(', ')) ~ "."),
+    ("Do I have to claim a lottery prize in person?", "Only for larger prizes. Small prizes can be cashed at any lottery retailer, mid-size prizes can usually be claimed by mail or at a claim center, and the largest prizes are claimed in person at the lottery's headquarters."),
+    ("Can I claim a Powerball prize in another state?", "No. Every prize, including multi-state games such as Powerball and Mega Millions, is paid by the lottery of the state where the ticket was bought, under that state's claim deadline."),
+  ] %}
+  {{ e.faq(faq_items, 'Claiming lottery prizes: FAQ') }}
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="application/json" id="dc-data">{{ {'states': claims|map(attribute='state.code')|list, 'periods': claims|map(attribute='periods')|list}|tojson }}</script>
+<script>
+(function () {
+  var d = JSON.parse(document.getElementById('dc-data').textContent), map = {};
+  d.states.forEach(function (c, i) { map[c] = d.periods[i]; });
+  var st = document.getElementById('dc-state'), dt = document.getElementById('dc-date'), out = document.getElementById('dc-out');
+  var today = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var todayKey = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate()); dt.value = todayKey;
+  function addTo(base, p) {
+    var t = new Date(base.getTime());
+    if (p.years) t.setUTCFullYear(t.getUTCFullYear() + p.years);
+    else if (p.months) t.setUTCMonth(t.getUTCMonth() + p.months);
+    else t.setUTCDate(t.getUTCDate() + p.days);
+    return t;
+  }
+  function fmt(t) { return t.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }); }
+  function run() {
+    if (!dt.value) { out.textContent = ''; return; }
+    var base = new Date(dt.value + 'T00:00:00Z'), now = new Date(todayKey + 'T00:00:00Z');
+    out.innerHTML = '';
+    map[st.value].forEach(function (p) {
+      var end = addTo(base, p), left = Math.round((end - now) / 86400000), line = document.createElement('div');
+      line.textContent = (p.label ? p.label + ': ' : '') + p.text + ' → about ' + fmt(end) +
+        (left < 0 ? ' (expired ' + (-left) + ' days ago)' : left === 0 ? ' (today)' : ' (' + left + ' days left)');
+      out.appendChild(line);
+    });
+  }
+  st.addEventListener('change', run); dt.addEventListener('input', run); run();
+})();
+</script>
+{% endblock %}

@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from lotto import faq as faqs
-from lotto.content import box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
+from lotto.content import CLAIM_DATA, claim_for, claim_rows, box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
 from lotto.model import US_ZONES, Site, format_money
 
 ROOT = Path(__file__).parent
@@ -260,7 +260,7 @@ class Builder:
             legal_name=os.environ.get("LEGAL_NAME", "").strip(), prices=PRICES,
             one_in=one_in, money2=money2, pct=pct, num=num, years=years_text, rules_text=faqs.rules_text,
             game_faq=faqs.game_faq, history_faq=faqs.history_faq, time_faq=faqs.time_faq, odds_faq=faqs.odds_faq,
-            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq,
+            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq, claim_for=claim_for,
             home_faq=lambda: faqs.home_faq(site), box_hub_faq=box_hub_faq, time_hub_faq=time_hub_faq,
             time_url=lambda g: g['time_hub']['path'] if g.get('time_hub') else g['path'] + 'drawing-time/',
             faq_ld=lambda items: [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items],
@@ -336,6 +336,10 @@ class Builder:
         self.render("draw_times.html", "/draw-times/", lastmod=newest)
         self.render("where_to_play.html", "/where-to-play/", lastmod=newest, multistate=site.multistate_games())
         self.render("about.html", "/about/")
+        guides_date = datetime.strptime(CLAIM_DATA["checked"], "%Y-%m-%d")
+        self.render("guide_check_ticket.html", "/how-to-check-lottery-tickets/", lastmod=guides_date)
+        self.render("guide_claim_prize.html", "/how-to-claim-lottery-prizes/", lastmod=guides_date,
+                    claims=claim_rows(site.states), checked=guides_date)
         wg = wheel_games(site)
         self.render("wheels.html", "/lottery-wheels/", wheel_games=wg["lotto"])
         self.render("pick_wheels.html", "/pick-3-pick-4-wheels/", wheel_games=wg["digits"])

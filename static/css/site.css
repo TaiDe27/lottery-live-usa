@@ -418,3 +418,13 @@ body.fc-open{overflow:hidden}
 .hist-search input{width:220px}
 @media(max-width:700px){.block{overflow-x:auto}}
 .combo-list{font-variant-numeric:tabular-nums;line-height:1.9;word-spacing:2px}
+
+/* Last night's draws and per-draw prizes (2026-12-23) */
+#last-night h3 { margin: 18px 0 4px; font-size: 1.02rem; }
+#last-night h3:first-of-type { margin-top: 6px; }
+#last-night p { margin: 0 0 10px; }
+.draw-prizes summary { cursor: pointer; white-space: nowrap; }
+.draw-prizes[open] { min-width: 260px; }
+.draw-prizes .results-table { margin-top: 8px; font-size: .9rem; }
+#deadline-calc label { margin-right: 14px; display: inline-block; }
+#dc-out { font-weight: 600; }

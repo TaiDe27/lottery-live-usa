@@ -161,6 +161,7 @@ class Site:
         drawings = self._with_archive(source.parent / "archive", rule, drawings)[:history_limit]
         if not drawings:
             return None
+        drawings = with_schedule_time(drawings, raw.get("drawSchedule"), rule["drawDate"]["timeZoneIdentifier"])
         scale = MONEY_SCALE.get(raw["id"])
         if scale:
             for d in drawings:
@@ -389,3 +390,43 @@ class Site:
     def last_updated(self) -> datetime | None:
         dates = [g["latest"]["drawDate"] for g in self.games.values()]
         return max(dates) if dates else None
+
+
+# MARK: - Draw time from the published schedule
+
+SCHEDULE_ZONES = {"ET": "America/New_York", "EASTERN": "America/New_York", "CT": "America/Chicago", "CENTRAL": "America/Chicago",
+                  "MT": "America/Denver", "MOUNTAIN": "America/Denver", "PT": "America/Los_Angeles", "PACIFIC": "America/Los_Angeles"}
+
+
+def schedule_time(text: str | None) -> tuple[int, int, str | None] | None:
+    """The one draw time in a config's drawSchedule text ("Daily 13:58 ET", "Daily ~9:50 PM ET"), with its zone if
+    named. None when the text names no time or several different times (multi-session or multi-zone wording)."""
+    if not text:
+        return None
+    times = set()
+    for h, m, ap in re.findall(r"(\d{1,2})(?::(\d\d))?\s*([AP])\.?M\b", text, re.I):
+        times.add((int(h) % 12 + (12 if ap.upper() == "P" else 0), int(m or 0)))
+    for h, m in re.findall(r"\b([01]?\d|2[0-3]):(\d\d)\b(?!\s*[AP]\.?M)", text, re.I):
+        times.add((int(h), int(m)))
+    if len(times) != 1:
+        return None
+    zones = {SCHEDULE_ZONES[z.upper()] for z in re.findall(r"\b(ET|CT|MT|PT|Eastern|Central|Mountain|Pacific)\b", text, re.I)}
+    (h, m), = times
+    return h, m, (zones.pop() if len(zones) == 1 else None)
+
+
+def with_schedule_time(drawings: list[dict], schedule: str | None, tz_name: str) -> list[dict]:
+    """The scrapers' drawDate carries an anchor hour that only fixes the calendar date (often 12:00 or 19:00); the
+    real draw time is the one in the game's published schedule. Keep each draw's date, use the schedule's time."""
+    st = schedule_time(schedule)
+    if not st:
+        return drawings
+    h, m, zone = st
+    tz = ZoneInfo(tz_name)
+    for d in drawings:
+        day = d["drawDate"].astimezone(tz).date()
+        t = datetime(day.year, day.month, day.day, h, m, tzinfo=ZoneInfo(zone) if zone else tz).astimezone(tz)
+        if t.date() == day:
+            d["drawDate"] = t
+    return drawings
+

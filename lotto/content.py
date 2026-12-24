@@ -749,6 +749,10 @@ def enrich(site) -> None:
         x["rel"] = related(g, site, cls)
         x["prizes"] = prize_history(g)
         x["state_prizes"] = state_prize_tables(g, site)
+        x["last_night"] = last_night(g, site.now)
+        x["draw_prizes"] = [({"rows": draw_prize_rows(g, k), "winners": draw_winners_total(g, k)}
+                             if (g.get("draw_prizes") or {}).get(k) else None)
+                            for k in (d["drawDate"].strftime("%Y-%m-%d") for d in ds)]
         if x["prizes"] and x["odds"] and x["odds"]["kind"] in ("lotto", "keno"):
             avg = {r["key"]: r["value"] for r in x["prizes"]["rows"]}
             for r in x["odds"]["rows"]:
@@ -1251,6 +1255,11 @@ def state_extra_faq(state: dict, games: list[dict]) -> list[tuple[str, str]]:
         out.append((f"Which {name} lottery games are drawn on {day.strftime('%A, %B %-d')}?", join_words(same_day) + "."))
     per_week = sum(g["x"]["sched"]["per_week"] for g in games)
     out.append((f"How many {name} lottery drawings are there each week?", f"About {per_week}, across {len(games)} draw games."))
+    c = claim_for(state)
+    if c:
+        out.append((f"How long do I have to claim a {name} lottery prize?",
+                    f"Draw-game prizes in {name}: {c['summary']} from the drawing date." + (f" {c['note']}" if c["note"] else "")
+                    + " Confirm the exact last day with the lottery before the deadline."))
     return out
 
 
@@ -1315,6 +1324,55 @@ def box_hub_faq(h: dict) -> list[tuple[str, str]]:
 
 # MARK: - Actual per-draw prizes (games whose prizes change every draw)
 
+def draw_prize_rows(game: dict, date_key: str) -> list[dict]:
+    """One drawing's actual prize per winning play and winner count, tier by tier, in prize-chart order."""
+    prizes = (game.get("draw_prizes") or {}).get(date_key)
+    if not prizes:
+        return []
+    pm = {str(t.get("tierKey")) for t in game["payout"] if t.get("pariMutuel")}
+    out = []
+    for t in game["payout"]:
+        key = str(t.get("tierKey"))
+        v = prizes.get(key)
+        if v:
+            no_winner = (t.get("isJackpotTier") or key in pm) and v.get("winners") == 0 and not v.get("prize")
+            out.append({"label": t.get("label") or key,
+                        "prize": "No winner" if no_winner else (money2(round(v["prize"], 2)) if v.get("prize") is not None else "—"),
+                        "winners": f"{v['winners']:,}" if v.get("winners") is not None else "—", "varies": key in pm})
+    return out
+
+
+def draw_winners_total(game: dict, date_key: str) -> int | None:
+    prizes = (game.get("draw_prizes") or {}).get(date_key) or {}
+    w = [v.get("winners") for v in prizes.values() if v.get("winners") is not None]
+    return sum(w) if w else None
+
+
+def when_label(d: datetime, now: datetime) -> str | None:
+    """"Tonight's" / "Today's" / "Last night's" / "Yesterday's" for a draw, judged in the draw's own time zone at build
+    time (the site rebuilds every 30 minutes). Draws at 5 PM or later are night draws. None for anything older."""
+    local_now = now.astimezone(d.tzinfo) if d.tzinfo else now
+    days = (local_now.date() - d.date()).days
+    night = d.hour >= 17
+    if days == 0:
+        return "Tonight's" if night else "Today's"
+    if days == 1:
+        return "Last night's" if night else "Yesterday's"
+    return None
+
+
+def last_night(game: dict, now: datetime) -> list[dict]:
+    """The game's draws from today and yesterday (local time), newest first, with labels and that draw's prizes."""
+    out = []
+    for d in game["drawings"][:4]:
+        label = when_label(d["drawDate"], now)
+        if not label:
+            break
+        key = d["drawDate"].strftime("%Y-%m-%d")
+        out.append({"label": label, "draw": d, "numbers": nums_text(game, d),
+                    "prizes": draw_prize_rows(game, key), "winners": draw_winners_total(game, key)})
+    return out
+
 def prize_history(game: dict) -> dict | None:
     """Latest draw's actual prizes and, per tier, the last 10 draws' latest / average / low / high."""
     from .model import Site
@@ -1336,15 +1394,7 @@ def prize_history(game: dict) -> dict | None:
             rows.append({"label": labels[key], "latest": money2(round(r["latest"], 2)), "avg": money2(round(r["avg"], 2)),
                          "min": money2(round(r["min"], 2)), "max": money2(round(r["max"], 2)), "n": r["n"],
                          "winners": num(sum(winners) / len(winners), 1) if winners else "—", "key": key, "value": r["avg"]})
-    latest_rows = []
-    if latest:
-        for t in game["payout"]:
-            key = str(t.get("tierKey"))
-            v = latest["prizes"].get(key)
-            if v:
-                no_winner = t.get("isJackpotTier") and v.get("winners") == 0
-                latest_rows.append({"label": labels[key], "prize": "No winner" if no_winner else (money2(round(v["prize"], 2)) if v.get("prize") is not None else "—"),
-                                    "winners": f"{v['winners']:,}" if v.get("winners") is not None else "—", "varies": key in pm})
+    latest_rows = draw_prize_rows(game, last_date)
     return {"rows": rows, "latest": latest, "latest_rows": latest_rows, "draws": len(game["draw_prizes"])} if (rows or latest_rows) else None
 
 
@@ -1433,3 +1483,35 @@ def state_prize_tables(game: dict, site) -> list[dict]:
         out.append({"state": st, "name": st["name"] if st else v["state_code"], "note": v["note"], "ph": ph, "grid": grid,
                     "dates": [_dt.strptime(d, "%Y-%m-%d").strftime("%b %-d") for d in dates]})
     return out
+
+
+# MARK: - Prize claim deadlines (data/claim_deadlines.json, checked against each lottery's rules)
+
+def _period_text(p: dict) -> str:
+    if p.get("years"):
+        return "1 year" if p["years"] == 1 else f"{p['years']} years"
+    if p.get("months"):
+        return f"{p['months']} months"
+    return f"{p['days']} days"
+
+
+CLAIM_DATA = __import__("json").loads((__import__("pathlib").Path(__file__).resolve().parent.parent / "data" / "claim_deadlines.json").read_text())
+
+
+def claim_for(state: dict) -> dict | None:
+    rows = claim_rows([state])
+    return rows[0] if rows else None
+
+
+def claim_rows(states: list[dict]) -> list[dict]:
+    rows = []
+    for st in states:
+        c = CLAIM_DATA["states"].get(st["code"])
+        if not c:
+            continue
+        periods = [{"text": _period_text(p), "label": p.get("label"), **{k: p[k] for k in ("days", "months", "years") if k in p}}
+                   for p in c["periods"]]
+        rows.append({"state": st, "periods": periods, "note": c.get("note"),
+                     "summary": "; ".join((f"{p['text']} ({p['label']})" if p["label"] else p["text"]) for p in periods)})
+    return rows
+

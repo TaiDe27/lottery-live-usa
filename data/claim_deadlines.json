@@ -1,0 +1,351 @@
+{
+  "checked": "2026-12-23",
+  "states": {
+    "AZ": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "AR": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "CA": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ],
+      "note": "Powerball and Mega Millions jackpots: one year."
+    },
+    "CO": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "CT": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "DE": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "DC": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "FL": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ],
+      "note": "Jackpot winners who want the one-time cash payment must claim within 60 days of the draw."
+    },
+    "GA": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "ID": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "IL": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "IN": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "IA": {
+      "periods": [
+        {
+          "days": 90,
+          "label": "Iowa-only games (Pick 3, Pick 4 and others)"
+        },
+        {
+          "days": 180,
+          "label": "Multi-state games such as Powerball"
+        }
+      ],
+      "note": "Iowa shortened its multi-state claim period from one year to 180 days; tickets bought before the change keep one year."
+    },
+    "KS": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "KY": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "LA": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "ME": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "MD": {
+      "periods": [
+        {
+          "days": 182
+        }
+      ]
+    },
+    "MA": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "MI": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "MN": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "MS": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ],
+      "note": "The claim must reach the Lottery by the deadline; a postmark is not enough."
+    },
+    "MO": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "MT": {
+      "periods": [
+        {
+          "months": 6
+        }
+      ]
+    },
+    "NE": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "NH": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "NJ": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "NM": {
+      "periods": [
+        {
+          "days": 90
+        }
+      ]
+    },
+    "NY": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "NC": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "ND": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "OH": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "OK": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "OR": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "PA": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ],
+      "note": "After 180 days, draw-game prizes over $100 can no longer be cashed at a retailer and must be claimed with the Lottery."
+    },
+    "PR": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "RI": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "SC": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "SD": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "TN": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "TX": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "VI": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "VT": {
+      "periods": [
+        {
+          "years": 1
+        }
+      ]
+    },
+    "VA": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "WA": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "WV": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "WI": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    },
+    "WY": {
+      "periods": [
+        {
+          "days": 180
+        }
+      ]
+    }
+  }
+}

@@ -23,14 +23,15 @@
   </div>
   {{ m.game_tabs(game, 'results') }}
   {% if game.hub %}<div class="note">{{ game.name }} is one of {{ game.hub.sessions|length }} daily sessions. See <a href="{{ url(game.hub.path) }}">all {{ game.hub.name }} results, draw times and number frequency on one page</a>.</div>{% endif %}
+  {{ e.last_night(game) }}
 
   <section class="block">
     <h2>Recent {{ game.name }} results</h2>
     <table class="results-table">
-      <thead><tr><th>Date</th><th>Winning numbers</th>{% for c in game.x.hist_cols[:2] %}<th>{{ c }}</th>{% endfor %}{% if game.jackpot %}<th>Jackpot</th>{% endif %}</tr></thead>
+      <thead><tr><th>Date</th><th>Winning numbers</th>{% for c in game.x.hist_cols[:2] %}<th>{{ c }}</th>{% endfor %}{% if game.jackpot %}<th>Jackpot</th>{% endif %}{% if game.draw_prizes %}<th>Prizes paid</th>{% endif %}</tr></thead>
       <tbody>
       {% for d in game.drawings[:20] %}{% set f = game.x.rows[loop.index0] %}
-        <tr><td>{{ d.drawDate.strftime('%a, %b %-d, %Y') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if game.x.hist_cols %}<td>{{ f.a }}</td><td>{{ f.b }}</td>{% endif %}{% if game.jackpot %}<td>{{ money(d.jackpot) or '—' }}</td>{% endif %}</tr>
+        <tr><td>{{ d.drawDate.strftime('%a, %b %-d, %Y') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if game.x.hist_cols %}<td>{{ f.a }}</td><td>{{ f.b }}</td>{% endif %}{% if game.jackpot %}<td>{{ money(d.jackpot) or '—' }}</td>{% endif %}{% if game.draw_prizes %}<td>{{ e.prize_cell(game.x.draw_prizes[loop.index0]) }}</td>{% endif %}</tr>
       {% endfor %}
       </tbody>
     </table>
@@ -43,6 +44,7 @@
     <p>Enter the numbers on your ticket. We compare them against every one of the last {{ game.drawings|length }} draws.</p>
     <div class="checker" data-game="game-data"></div>
     <p class="fine">How it works: your numbers are compared with each of the {{ game.drawings|length }} stored {{ game.name }} draws ({{ game.drawings[-1].drawDate.strftime('%b %-d, %Y') }} – {{ game.latest.drawDate.strftime('%b %-d, %Y') }}) using the game's prize rules{% if game.power_play %}, with {{ game.power_play.name }} applied when you tick it{% endif %}. Nothing you type leaves your browser.</p>
+    <p class="fine">Won? See <a href="{{ url('/how-to-check-lottery-tickets/') }}">how to confirm a winning ticket</a> and <a href="{{ url('/how-to-claim-lottery-prizes/') }}">{% set c = claim_for(game.home_state) if game.home_state and not game.is_multistate else none %}{% if c %}how to claim it — {{ game.home_state.name }} prizes must be claimed within {{ c.periods[0].text }} of the drawing{% else %}how to claim a prize and each state's deadline{% endif %}</a>.</p>
     {% else %}
     <p>Online checking isn't available for this game yet. Use the <a href="{{ app_store_url }}" rel="noopener">Lottery Live app</a> to scan or save your ticket and check it automatically.</p>
     {% endif %}
@@ -82,7 +84,7 @@
   {% endif %}
 
   {% set pz = x.prizes %}
-  {% if pz and pz.latest_rows %}
+  {% if pz and pz.latest_rows and not (x.last_night and x.last_night[0].prizes) %}
   <section class="block">
     <h2>Prizes paid in the {{ pz.latest.drawDate.strftime('%B %-d, %Y') }} drawing</h2>
     <p>Actual prize per winning play and number of winners, from the lottery's official results.{% if pz.rows %} Tiers marked "varies" are shared among that draw's winners, so they change every draw.{% endif %}</p>

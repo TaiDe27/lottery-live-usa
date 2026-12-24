@@ -23,10 +23,10 @@
   {% endif %}
   <section class="block">
     <table class="results-table" id="hist-table">
-      <thead><tr><th>Date</th><th>Winning numbers</th>{% for c in x.hist_cols %}<th>{{ c }}</th>{% endfor %}{% if game.jackpot %}<th>Jackpot</th>{% endif %}</tr></thead>
+      <thead><tr><th>Date</th><th>Winning numbers</th>{% for c in x.hist_cols %}<th>{{ c }}</th>{% endfor %}{% if game.jackpot %}<th>Jackpot</th>{% endif %}{% if game.draw_prizes %}<th>Prizes paid</th>{% endif %}</tr></thead>
       <tbody>
       {% for d in game.drawings %}{% set f = x.rows[loop.index0] %}
-        <tr data-n="{{ d.mainNumbers|join(' ') }}"><td>{{ d.drawDate.strftime('%a, %b %-d, %Y') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if x.hist_cols %}<td>{{ f.a }}</td><td>{{ f.b }}</td>{% if x.hist_cols|length > 2 %}<td>{{ f.c }}</td><td>{{ f.d }}</td><td>{{ f.e }}</td>{% endif %}{% endif %}{% if game.jackpot %}<td>{{ money(d.jackpot) or '—' }}</td>{% endif %}</tr>
+        <tr data-n="{{ d.mainNumbers|join(' ') }}"><td>{{ d.drawDate.strftime('%a, %b %-d, %Y') }}</td><td>{{ m.balls(game, d, 'sm') }}</td>{% if x.hist_cols %}<td>{{ f.a }}</td><td>{{ f.b }}</td>{% if x.hist_cols|length > 2 %}<td>{{ f.c }}</td><td>{{ f.d }}</td><td>{{ f.e }}</td>{% endif %}{% endif %}{% if game.jackpot %}<td>{{ money(d.jackpot) or '—' }}</td>{% endif %}{% if game.draw_prizes %}<td>{{ e.prize_cell(x.draw_prizes[loop.index0]) }}</td>{% endif %}</tr>
       {% endfor %}
       </tbody>
     </table>
