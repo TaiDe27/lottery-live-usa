@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from lotto import faq as faqs
-from lotto.content import title_numbers, type_hubs, type_hub_faq, CLAIM_DATA, claim_for, claim_rows, box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
+from lotto.content import bet_type_canonicals, title_numbers, type_hubs, type_hub_faq, CLAIM_DATA, claim_for, claim_rows, box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
 from lotto.model import US_ZONES, Site, format_money
 
 ROOT = Path(__file__).parent
@@ -294,6 +294,7 @@ class Builder:
         # Grouped first, so every page's drawing-time links already point at the combined pages.
         pop_hubs = cashpop_hubs(site)
         session_time_hubs = time_hubs(site)
+        bet_type_canonicals(site)
         # Cross-state game hubs (/pick-3/ ...): built 2026-12-24, switched off the same day at the user's request
         # (Google already shows each searcher their own state's page). Set True to publish them again; with False
         # no page, sitemap entry or link is produced.
@@ -322,21 +323,31 @@ class Builder:
             hub = game.get("hub")
             if hub:
                 ctx["canonical"] = hub["path"]
-            listed = not hub
+            # Caribbean Numbers Pale / Tripleta: same drawings as Quiniela, so each page points at the Quiniela page.
+            bm = game.get("bet_main")
+            listed = not hub and not bm
             ctx["lastmod"] = game["latest"]["drawDate"]
-            self.render("game.html", game["path"], sitemap=listed, **ctx)
-            self.render("history.html", game["path"] + "history/", sitemap=listed, **ctx)
+            bc = (lambda sub: {**ctx, "canonical": bm["path"] + sub}) if bm else (lambda sub: ctx)
+            self.render("game.html", game["path"], sitemap=listed, **bc(""))
+            self.render("history.html", game["path"] + "history/", sitemap=listed, **bc("history/"))
             # Session drawing-time pages of one game: kept for visitors, canonical to the game's combined page, not in the sitemap.
             th = game.get("time_hub")
-            tctx = {**ctx, "canonical": th["path"]} if th and not hub else ctx
+            tctx = {**ctx, "canonical": th["path"]} if th and not hub else bc("drawing-time/")
             self.render("drawing_time.html", game["path"] + "drawing-time/", sitemap=listed and not th, **tctx)
             if game["payout_rows"]:
-                self.render("odds.html", game["path"] + "odds/", sitemap=listed, **ctx)
+                # Sessions with the same prize table share one indexed odds page (see time_hubs); its own prize table
+                # makes a Pale / Tripleta odds page worth keeping on its own.
+                og = th.get("odds") if th and not hub else None
+                octx = {**ctx, "odds_group": og}
+                if og and og["primary"] is not game:
+                    octx["canonical"] = og["path"]
+                self.render("odds.html", game["path"] + "odds/", sitemap=not hub and not (og and og["primary"] is not game), **octx)
             if game["stats"]:
-                self.render("statistics.html", game["path"] + "statistics/", sitemap=listed, **ctx)
+                self.render("statistics.html", game["path"] + "statistics/", sitemap=listed, **(bc("statistics/") if not bm or bm["stats"] else ctx))
             for entry in game["x"]["years"]:
                 yp = year_page(game, entry)
-                self.render("year.html", f"{game['path']}{entry['year']}/", sitemap=listed, yp=yp, **{**ctx, "lastmod": yp["last"]})
+                ysub = f"{entry['year']}/" if bm and any(e["year"] == entry["year"] for e in bm["x"]["years"]) else ""
+                self.render("year.html", f"{game['path']}{entry['year']}/", sitemap=listed, yp=yp, **{**bc(ysub), "lastmod": yp["last"]})
 
         self.render("jackpots.html", "/jackpots/", lastmod=newest, jackpots=site.jackpot_ranking())
         self.render("tool_hub.html", "/quick-picks/", lastmod=newest, tool="quick-pick")

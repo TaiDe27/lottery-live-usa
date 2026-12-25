@@ -1,16 +1,19 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% import "_extra.html" as e %}
-{% block title %}{{ game.display_name }} Prizes &amp; Odds of Winning{% endblock %}
-{% block description %}{{ game.display_name }} prize chart and odds of winning for every prize tier{% if game.overall_odds %} ({{ game.overall_odds }}){% endif %}.{% endblock %}
+{% set og = odds_group %}{% set shared = og and og.primary is sameas game %}{% set oname = game.time_hub.display_name if shared else game.display_name %}
+{% block title %}{{ oname }} Prizes &amp; Odds of Winning{% endblock %}
+{% block description %}{{ oname }} prize chart and odds of winning for every prize tier{% if game.overall_odds %} ({{ game.overall_odds }}){% endif %}.{% endblock %}
 {% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path), ('Prizes & odds', game.path ~ 'odds/')]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path), ('Prizes & odds', game.path ~ 'odds/')]) }}{% endif %}{% endblock %}
 {% block content %}
 <section class="hero"><div class="wrap">
-  <h1>{{ game.display_name }} Prizes &amp; Odds</h1>
+  <h1>{{ oname }} Prizes &amp; Odds</h1>
   {% if game.overall_odds %}<p class="lede">{{ game.overall_odds }}</p>{% endif %}
 </div></section>
 <div class="wrap">
   {{ m.game_tabs(game, 'odds') }}
+  {% if og %}<div class="note">{% for g in og.sessions %}{% if g is sameas game %}{{ g.name }}{% else %}<a href="{{ url(g.path ~ 'odds/') }}">{{ g.name }}</a>{% endif %}{{ ' and ' if loop.revindex == 2 else (', ' if not loop.last) }}{% endfor %} are separate drawings with the same prizes and odds{% if not shared %}; see <a href="{{ url(og.path) }}">{{ game.time_hub.display_name }} prizes &amp; odds</a>{% endif %}.</div>{% endif %}
+  {% if game.bet_main or game.bet_variants %}{% set bm = game.bet_main or game %}<div class="note">{{ bm.name }}{% for v in bm.bet_variants %}{{ ' and ' if loop.last else ', ' }}{{ v.name }}{% endfor %} are bet types on the same drawing; each has its own prizes: {% for g in [bm] + bm.bet_variants %}{% if g is sameas game %}{{ g.name }}{% else %}<a href="{{ url(g.path ~ 'odds/') }}">{{ g.name }}</a>{% endif %}{{ ', ' if not loop.last }}{% endfor %}.</div>{% endif %}
   {% if game.hub %}<div class="note">{{ game.name }} is one of {{ game.hub.sessions|length }} daily sessions. See <a href="{{ url(game.hub.path) }}">all {{ game.hub.name }} results, draw times and number frequency on one page</a>.</div>{% endif %}
   <section class="block">
     {% set has_odds = game.payout_rows|selectattr('odds')|list|length > 0 %}

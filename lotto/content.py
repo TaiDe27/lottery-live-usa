@@ -1457,8 +1457,31 @@ def time_hubs(site) -> list[dict]:
                "last": max(g["latest"]["drawDate"] for g in sessions)}
         for g in sessions:
             g["time_hub"] = hub
+        # Same prize table in every session (most Pick N games): the odds pages are near-copies, so one session's odds
+        # page (the latest one in the day) is the one Google is asked to index and the others point their canonical
+        # to it. Sessions whose prizes differ (pari-mutuel amounts per drawing) keep their own pages.
+        priced = [g for g in sessions if g["payout_rows"]]
+        sig = lambda g: [(r["label"], r["prize"], r["kind"], r.get("odds")) for r in g["payout_rows"]]
+        if len(priced) > 1 and all(sig(g) == sig(priced[0]) for g in priced):
+            hub["odds"] = {"primary": priced[-1], "sessions": priced, "path": priced[-1]["path"] + "odds/"}
         hubs.append(hub)
     return hubs
+
+
+# U.S. Virgin Islands Caribbean Numbers: one drawing per time slot, sold as three bet types (Quiniela, Pale, Tripleta)
+# that were three games with the same numbers. Quiniela's pages are the canonical ones; Pale and Tripleta keep their own
+# prizes & odds page (different prize tables) and point every other page at the matching Quiniela page.
+CARIBBEAN_BETS = re.compile(r"^(vi-numbers-)(pale|tripleta)(-.+)$")
+
+
+def bet_type_canonicals(site) -> None:
+    by_id = {g["id"]: g for g in site.games.values()}
+    for g in site.games.values():
+        m = CARIBBEAN_BETS.match(g["id"])
+        main = by_id.get(f"{m.group(1)}quiniela{m.group(3)}") if m else None
+        if main:
+            g["bet_main"] = main
+            main.setdefault("bet_variants", []).append(g)
 
 
 def time_hub_faq(hub: dict) -> list[tuple[str, str]]:
