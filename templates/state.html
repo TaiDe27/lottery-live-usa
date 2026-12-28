@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% import "_extra.html" as e %}
-{% block title %}{{ state.name }} Lottery Results &amp; Winning Numbers{% endblock %}
-{% block description %}Latest {{ state.name }} lottery results for {{ games|map(attribute='name')|list|join(', ') }}. Winning numbers, jackpots, past results and drawing times.{% endblock %}
+{% set head = state_head(state, games) %}
+{% block title %}{{ state.name }} Lottery Results {{ head.date }} – Winning Numbers{% endblock %}
+{% block description %}{{ head.description }}{% endblock %}
 {% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/')]) }}{% endblock %}
 {% block content %}
 <section class="hero"><div class="wrap">

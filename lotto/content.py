@@ -1646,3 +1646,29 @@ def type_hub_faq(h: dict) -> list[tuple[str, str]]:
                 "and most also have yearly archives."))
     return out
 
+
+
+def state_head(state: dict, games: list[dict], limit: int = 155) -> dict:
+    """Title date and search snippet for a state page: the newest drawing day, then that day's own-state results
+    (latest first) as far as they fit in `limit` characters, instead of a list of every game's name."""
+    newest = max(g["latest"]["drawDate"] for g in games)
+    day = newest.date()
+    drawn = [g for g in games if g["latest"]["drawDate"].date() == day]
+    drawn.sort(key=lambda g: (g["is_multistate"], -g["latest"]["drawDate"].timestamp()))
+    text = f"{state['name']} lottery results for {newest.strftime('%A, %B %-d, %Y')}:"
+    tail = f" Winning numbers, jackpots and drawing times for all {len(games)} games."
+    parts = []
+    for g in drawn:
+        name = g.get("display_name") or g["name"]
+        if name.startswith(state["name"] + " "):  # "Illinois Pick 3 (Evening)" on the Illinois page: "Pick 3 (Evening)"
+            name = name[len(state["name"]) + 1:]
+        part = f"{name} {title_numbers(g, g['latest'])}"
+        if len(text) + len(" " + "; ".join(parts + [part]) + ".") > limit:
+            break
+        parts.append(part)
+    text += (" " + "; ".join(parts) + ".") if parts else " winning numbers."
+    if len(text + tail) <= limit:
+        text += tail
+    elif len(text + " Jackpots and drawing times.") <= limit:
+        text += " Jackpots and drawing times."
+    return {"date": newest.strftime("%b %-d"), "description": text}

@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from lotto import faq as faqs
-from lotto.content import bet_type_canonicals, title_numbers, type_hubs, type_hub_faq, CLAIM_DATA, claim_for, claim_rows, box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
+from lotto.content import bet_type_canonicals, title_numbers, state_head, type_hubs, type_hub_faq, CLAIM_DATA, claim_for, claim_rows, box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
 from lotto.model import US_ZONES, Site, format_money
 
 ROOT = Path(__file__).parent
@@ -261,7 +261,7 @@ class Builder:
             legal_name=os.environ.get("LEGAL_NAME", "").strip(), prices=PRICES,
             one_in=one_in, money2=money2, pct=pct, num=num, years=years_text, rules_text=faqs.rules_text,
             game_faq=faqs.game_faq, history_faq=faqs.history_faq, time_faq=faqs.time_faq, odds_faq=faqs.odds_faq,
-            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq, claim_for=claim_for, title_numbers=title_numbers, type_hub_faq=type_hub_faq,
+            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq, claim_for=claim_for, title_numbers=title_numbers, state_head=state_head, type_hub_faq=type_hub_faq,
             home_faq=lambda: faqs.home_faq(site), box_hub_faq=box_hub_faq, time_hub_faq=time_hub_faq,
             time_url=lambda g: g['time_hub']['path'] if g.get('time_hub') else g['path'] + 'drawing-time/',
             faq_ld=lambda items: [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items],
@@ -376,8 +376,29 @@ class Builder:
         for name in ("terms", "privacy", "refund-policy", "contact"):
             self.render(f"legal_{name.replace('-', '_')}.html", f"/{name}/")
         self.render("404.html", "/404.html", sitemap=False)
+        self.write_moved_pages()
         self.write_seo_files()
         print(f"Built {len(self.pages)} pages for {len(site.games)} games in {len(site.states)} jurisdictions -> {self.out}")
+
+    def write_moved_pages(self):
+        """Games whose URL changed (slug fix 2026-12-28): every old page sends visitors and Google to the new one.
+        GitHub Pages cannot answer 301, so each old page is an instant refresh with its canonical on the new URL."""
+        for game in self.site.games.values():
+            old = game.get("old_path")
+            if not old:
+                continue
+            new_root = self.out / game["path"].strip("/")
+            for page in new_root.rglob("index.html"):
+                rel = page.parent.relative_to(new_root).as_posix()
+                new_url = self.site_url + game["path"] + ("" if rel == "." else rel + "/")
+                target = self.out / old.strip("/") / ("" if rel == "." else rel) / "index.html"
+                if target.exists():
+                    raise SystemExit(f"moved page {target} would overwrite a real page")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                url = escape(new_url)
+                target.write_text(f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Moved</title>'
+                                  f'<link rel="canonical" href="{url}"><meta http-equiv="refresh" content="0; url={url}">'
+                                  f'</head><body><p>This page moved to <a href="{url}">{url}</a>.</p></body></html>\n')
 
     def write_seo_files(self):
         urls = "\n".join(f"  <url><loc>{escape(self.site_url + p)}</loc>" + (f"<lastmod>{m}</lastmod>" if m else "") + "</url>"

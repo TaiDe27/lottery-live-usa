@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -30,6 +31,13 @@ US_ZONES = [("Eastern (ET)", "America/New_York"), ("Central (CT)", "America/Chic
 
 
 def slugify(text: str) -> str:
+    # "CA$H 5" -> cash-5, "Pega 2 (Día)" -> pega-2-dia: accents are dropped and $ read as s, not cut out.
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", text.lower().replace("&", "").replace("$", "s")).strip("-")
+
+
+def legacy_slugify(text: str) -> str:
+    """The slug rule before 2026-12-28 (it cut out $ and accented letters): its URLs now redirect to the new ones."""
     return re.sub(r"[^a-z0-9]+", "-", text.lower().replace("&", "")).strip("-")
 
 
@@ -181,11 +189,13 @@ class Site:
             home_code = state_codes[0]
         slug = slugify(raw["name"])
         path = f"/{slug}/" if is_multistate else f"/{slug_by_code[home_code]}/{slug}/"
+        old_slug = legacy_slugify(raw["name"])
+        old_path = None if old_slug == slug else (f"/{old_slug}/" if is_multistate else f"/{slug_by_code[home_code]}/{old_slug}/")
         pick = raw.get("pickRule")
         kind = (raw.get("matchRule") or {}).get("kind") or ("teamMatch" if rule["shape"] == "teamPick" else "combinationMatch")
         tz = rule["drawDate"]["timeZoneIdentifier"]
         game = {
-            "id": raw["id"], "name": raw["name"], "slug": slug, "path": path, "type": raw["type"],
+            "id": raw["id"], "name": raw["name"], "slug": slug, "path": path, "old_path": old_path, "type": raw["type"],
             "is_multistate": is_multistate or len(set(state_codes)) > 1,
             "home_state_code": home_code, "state_codes": sorted(set(state_codes)),
             "shape": rule["shape"], "pick": pick, "match_kind": kind, "match_rule": raw.get("matchRule"),

@@ -5,8 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # Rebuild every 30 minutes so new draws from Lotto-Live-Data show up shortly after each drawing.
-    - cron: "*/30 * * * *"
+    # Fallback only: GitHub often skips scheduled runs for hours. New draws trigger a build from Lotto-Live-Data (notify-site.yml).
+    - cron: "7,37 * * * *"
 
 permissions:
   contents: read
