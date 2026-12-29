@@ -248,3 +248,19 @@ def pick3_faq(r: dict) -> list[tuple[str, str]]:
              "No. If the draws are random, every 3-digit result has the same 1 in 1,000 chance in every drawing; past counts cannot predict the next one."),
             ("Can I use this data?",
              f"Yes. Download the CSV files and cite Lottery Live USA with the page address and the data date ({r['last'].strftime('%B %-d, %Y')}).")]
+
+
+def dataset_ld(r: dict, name: str, description: str, abs_url, keywords: list[str], variables: list[str]) -> dict:
+    """schema.org Dataset for Google Dataset Search: what the data is, its time range, licence and CSV downloads."""
+    return {
+        "@context": "https://schema.org", "@type": "Dataset",
+        "name": name, "description": description, "url": abs_url(r["path"]),
+        "keywords": keywords, "variableMeasured": variables,
+        "license": "https://creativecommons.org/licenses/by/4.0/", "isAccessibleForFree": True,
+        "creator": {"@type": "Organization", "name": "Lottery Live USA", "url": abs_url("/")},
+        "publisher": {"@type": "Organization", "name": "Lottery Live USA", "url": abs_url("/")},
+        "temporalCoverage": f"{r['first'].strftime('%Y-%m-%d')}/{r['last'].strftime('%Y-%m-%d')}",
+        "spatialCoverage": {"@type": "Place", "name": "United States"},
+        "dateModified": r["last"].strftime("%Y-%m-%d"), "version": r["data_version"],
+        "distribution": [{"@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": abs_url(href)} for href in r["csv"]],
+    }

@@ -6,6 +6,7 @@
 {% set ptitle = name ~ ' number frequency since ' ~ r.since_text %}
 {% block title %}{{ name }} Number Frequency: All {{ '{:,}'.format(r.draws) }} Draws Since {{ r.first.strftime('%Y') }}{% endblock %}
 {% block description %}Every {{ name }} number's count in all {{ '{:,}'.format(r.draws) }} drawings since {{ r.since_text }} (to {{ r.last.strftime('%b %-d, %Y') }}). Most drawn: {% for x in r.whites.hot[:3] %}{{ x.n }}{{ ', ' if not loop.last }}{% endfor %}. Randomness test, CSV.{% endblock %}
+{% block head %}<script type="application/ld+json">{{ dataset_ld(r, name ~ ' winning numbers and number frequency since ' ~ r.since_text, 'Every ' ~ name ~ ' drawing since ' ~ r.since_text ~ ' (' ~ '{:,}'.format(r.draws) ~ ' drawings, ' ~ r.rules ~ '), with how often each number was drawn, when it was last drawn and a chi-square randomness test.', abs_url, [name, 'lottery', 'winning numbers', 'number frequency', 'United States'], ['draw date', 'white balls', r.special_name, 'times drawn', 'draws since last drawn'])|tojson_compact|replace('</', '<\\/')|safe }}</script>{% endblock %}
 {% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (name, r.game.path), ('Number frequency', r.path)]) }}{% endblock %}
 {% block content %}
 <section class="hero"><div class="wrap">

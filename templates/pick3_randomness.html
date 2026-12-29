@@ -5,6 +5,7 @@
 {% set ptitle = 'Are Pick 3 drawings random? ' ~ '{:,}'.format(r.draws) ~ ' drawings from ' ~ r.games|length ~ ' US games tested' %}
 {% block title %}Are Pick 3 Drawings Random? {{ '{:,}'.format(r.draws) }} Draws from {{ r.games|length }} US Games Tested{% endblock %}
 {% block description %}{{ '{:,}'.format(r.draws) }} Pick 3, Cash 3 and Daily 3 drawings from {{ r.states|length }} lotteries tested for fairness: digits, triples, pairs, sums. Data to {{ r.last.strftime('%b %-d, %Y') }}, CSV.{% endblock %}
+{% block head %}<script type="application/ld+json">{{ dataset_ld(r, 'US Pick 3 lottery drawings and randomness test', '{:,}'.format(r.draws) ~ ' Pick 3-style drawings (Pick 3, Cash 3, Daily 3, Play 3, Numbers) from ' ~ r.games|length ~ ' games in ' ~ r.states|length ~ ' US lotteries, with chi-square tests of digits by position, triples and pairs, and sums, per game and overall.', abs_url, ['Pick 3', 'Daily 3', 'Cash 3', 'lottery', 'randomness test', 'United States'], ['game', 'state', 'draw date', 'digit 1', 'digit 2', 'digit 3'])|tojson_compact|replace('</', '<\\/')|safe }}</script>{% endblock %}
 {% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Pick 3 randomness test', r.path)]) }}{% endblock %}
 {% block content %}
 <section class="hero"><div class="wrap">

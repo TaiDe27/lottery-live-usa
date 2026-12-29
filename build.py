@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from lotto import faq as faqs
-from lotto.flagship import FREQUENCY_PAGES, frequency_faq, frequency_report, pick3_faq, pick3_report
+from lotto.flagship import FREQUENCY_PAGES, dataset_ld, frequency_faq, frequency_report, pick3_faq, pick3_report
 from lotto.content import bet_type_canonicals, title_numbers, state_head, pick_alias, alias_name, desc_name, state_short, fit_title, type_hubs, type_hub_faq, CLAIM_DATA, claim_for, claim_rows, box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
 from lotto.model import US_ZONES, Site, format_money
 
@@ -266,7 +266,7 @@ class Builder:
                  "app": os.environ.get("ADS_LABEL_APP", "").strip()},
             one_in=one_in, money2=money2, pct=pct, num=num, years=years_text, rules_text=faqs.rules_text,
             game_faq=faqs.game_faq, history_faq=faqs.history_faq, time_faq=faqs.time_faq, odds_faq=faqs.odds_faq,
-            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq, claim_for=claim_for, title_numbers=title_numbers, state_head=state_head, pick_alias=pick_alias, alias_name=alias_name, desc_name=desc_name, state_short=state_short, fit_title=fit_title, frequency_faq=frequency_faq, pick3_faq=pick3_faq, flagship_paths={}, type_hub_faq=type_hub_faq,
+            stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq, claim_for=claim_for, title_numbers=title_numbers, state_head=state_head, pick_alias=pick_alias, alias_name=alias_name, desc_name=desc_name, state_short=state_short, fit_title=fit_title, frequency_faq=frequency_faq, dataset_ld=dataset_ld, pick3_faq=pick3_faq, flagship_paths={}, type_hub_faq=type_hub_faq,
             home_faq=lambda: faqs.home_faq(site), box_hub_faq=box_hub_faq, time_hub_faq=time_hub_faq,
             time_url=lambda g: g['time_hub']['path'] if g.get('time_hub') else g['path'] + 'drawing-time/',
             faq_ld=lambda items: [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items],
@@ -431,6 +431,9 @@ class Builder:
             f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n')
         (self.out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {self.site_url}/sitemap.xml\n")
         (self.out / ".nojekyll").write_text("")
+        # IndexNow key file (tools/indexnow.py): proves to Bing & co. that we may submit URLs for this host.
+        from tools.indexnow import KEY as INDEXNOW_KEY
+        (self.out / f"{INDEXNOW_KEY}.txt").write_text(INDEXNOW_KEY)
         host = urlparse(self.site_url).hostname or ""
         if not host.endswith("github.io"):
             (self.out / "CNAME").write_text(host + "\n")

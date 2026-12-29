@@ -44,6 +44,14 @@ jobs:
           ADS_LABEL_PURCHASE: ${{ vars.ADS_LABEL_PURCHASE }}
           ADS_LABEL_APP: ${{ vars.ADS_LABEL_APP }}
         run: python build.py --data .cache/Lotto-Live-Data --out _site
+      # Pages new or changed since the live sitemap, for IndexNow once this build is live (job "indexnow").
+      - name: List changed pages
+        run: python3 tools/indexnow.py diff --site _site --site-url https://lotteryliveusa.com --out indexnow-urls.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: indexnow-urls
+          path: indexnow-urls.txt
+          retention-days: 1
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -57,3 +65,16 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Tell Bing (and DuckDuckGo / Yahoo through it) about new and changed pages, after they are live.
+  indexnow:
+    needs: deploy
+    runs-on: ubuntu-latest
+    if: vars.SITE_URL == 'https://lotteryliveusa.com'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: indexnow-urls
+      - name: Submit to IndexNow
+        run: python3 tools/indexnow.py submit --urls indexnow-urls.txt --site-url https://lotteryliveusa.com
