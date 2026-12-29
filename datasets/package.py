@@ -1,4 +1,4 @@
-"""Builds upload-ready folders for Kaggle / data.world from a site build: the CSVs from _site/downloads plus each
+"""Builds upload-ready folders for Kaggle / Hugging Face from a site build: the CSVs from _site/downloads plus each
 dataset's README and Kaggle metadata.
 
 Usage: python3 datasets/package.py --site _site --out /path/to/folder [--kaggle-user NAME]
