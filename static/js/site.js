@@ -160,6 +160,57 @@
     return inputs.map((i) => (i.value === "" ? NaN : Number(i.value)));
   }
 
+  // MARK: - Shareable checks: "#n=4-12-33-41-60&s=7&x=1&a=1&d=<draw label>" on a game page.
+  // A fragment, so search engines never see one URL per ticket. Every value is checked against the game's own
+  // rules and draw list before use; nothing from the link is ever written into the page as HTML.
+
+  const SHARE_KEYS = ["n", "s", "x", "a", "d"];
+
+  function readShared(g, hash) {
+    const raw = String(hash == null ? location.hash : hash).replace(/^#/, "");
+    if (!/^n=/.test(raw) || raw.length > 400) return null;
+    const q = new URLSearchParams(raw);
+    if ([...q.keys()].some((k) => !SHARE_KEYS.includes(k))) return null;
+    const p = g.pick;
+    const nums = (text, count, lo, hi, exact) => {
+      if (text == null || text === "") return count === 0 ? [] : null;
+      const parts = text.split("-");
+      if (!parts.every((t) => /^\d{1,3}$/.test(t))) return null;
+      const list = parts.map(Number);
+      if (exact ? list.length !== count : list.length < 1 || list.length > count) return null;
+      return list.every((n) => n >= lo && n <= hi) ? list : null;
+    };
+    const membership = g.kind === "membershipPick";
+    const main = nums(q.get("n"), membership ? p.mainRangeUpper - p.mainRangeLower + 1 : p.mainCount, p.mainRangeLower, p.mainRangeUpper, !membership);
+    const specialCount = hasSpecial(g) && g.kind === "combinationMatch" ? p.specialCount : 0;
+    const special = nums(q.get("s"), specialCount, p.specialRangeLower, p.specialRangeUpper, true);
+    if (!main || !special) return null;
+    const drawIndex = q.has("d") ? g.draws.findIndex((d) => d.t === q.get("d")) : -1;
+    return { main, special, multiplier: q.get("x") === "1", addOn: q.get("a") === "1", draw: drawIndex >= 0 ? String(drawIndex) : "all" };
+  }
+
+  function shareLink(entry, opts, drawLabel) {
+    const q = new URLSearchParams();
+    q.set("n", entry.main.join("-"));
+    if (entry.special.length) q.set("s", entry.special.join("-"));
+    if (opts.multiplier) q.set("x", "1");
+    if (opts.addOn) q.set("a", "1");
+    if (drawLabel) q.set("d", drawLabel);
+    return location.origin + location.pathname + "#" + q.toString();
+  }
+
+  function shareButton(url) {
+    const status = el("span", { class: "share-status", role: "status" });
+    const button = el("button", { type: "button", class: "btn btn-light", text: "Share these results", onclick: async () => {
+      if (navigator.share) {
+        try { await navigator.share({ title: document.title, url }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+      }
+      try { await navigator.clipboard.writeText(url); status.textContent = "Link copied."; }
+      catch (e) { window.prompt("Copy this link:", url); }
+    } });
+    return el("div", { class: "share-row" }, [button, status]);
+  }
+
   function initChecker(node) {
     const g = gameData(node);
     if (!g || !g.pick) return;
@@ -240,7 +291,26 @@
         out.append(table);
       }
       out.append(el("p", { class: "fine", text: "Unofficial check. Always confirm with a lottery retailer or your state lottery before claiming or throwing away a ticket." }));
+      if (shareable) {
+        const url = shareLink(entry, opts, drawSelect.value === "all" ? null : g.draws[Number(drawSelect.value)].t);
+        history.replaceState(null, "", url);
+        out.append(shareButton(url));
+      }
     });
+
+    // Only the game page's own checker: the ad landing page already uses the fragment for its game tabs.
+    const shareable = node.dataset.game === "game-data";
+    const shared = shareable ? readShared(g) : null;
+    if (shared) {
+      if (pool) pool.querySelectorAll(".pool-n").forEach((b) => b.classList.toggle("on", shared.main.includes(Number(b.dataset.n))));
+      else shared.main.forEach((n, i) => (mainInputs[i].value = String(n)));
+      shared.special.forEach((n, i) => (specialInputs[i].value = String(n)));
+      if (multiplierBox) multiplierBox.checked = shared.multiplier;
+      if (addOnBox) addOnBox.checked = shared.addOn;
+      drawSelect.value = shared.draw;
+      form.requestSubmit();
+      node.scrollIntoView({ block: "start" });
+    }
   }
 
   // MARK: - Quick pick (port of QuickPickGenerator)
@@ -363,7 +433,7 @@
     run();
   }
 
-  window.LottoLive = { match, quickPick };
+  window.LottoLive = { match, quickPick, readShared };
 
   if (typeof document === "undefined") return;
   document.addEventListener("DOMContentLoaded", () => {

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const ctx = { window: {}, crypto: globalThis.crypto };
+const ctx = { window: {}, crypto: globalThis.crypto, URLSearchParams };
 vm.runInNewContext(readFileSync(new URL("../static/js/site.js", import.meta.url), "utf8"), ctx);
 const { match, quickPick } = ctx.window.LottoLive;
 
@@ -76,4 +76,24 @@ test("quick picks follow pool, uniqueness and ordering rules", () => {
     const d = quickPick(daily3);
     assert.ok(d.main.length === 3 && d.main.every((n) => n >= 0 && n <= 9) && d.special.length === 0);
   }
+});
+
+test("shared check links: only valid numbers for the game are accepted", () => {
+  const { readShared } = ctx.window.LottoLive;
+  const pb = { ...powerball, draws: [{ t: "Sat, Dec 26, 2026" }, { t: "Wed, Dec 23, 2026" }] };
+  const ok = readShared(pb, "#n=4-12-33-41-60&s=7&x=1&d=Wed%2C+Dec+23%2C+2026");
+  assert.deepEqual([...ok.main], [4, 12, 33, 41, 60]);
+  assert.deepEqual([...ok.special], [7]);
+  assert.equal(ok.multiplier, true);
+  assert.equal(ok.draw, "1");
+  assert.equal(readShared(pb, "#n=4-12-33-41-60&s=7&d=Mon").draw, "all");  // unknown draw: check all
+  assert.equal(readShared(pb, "#n=4-12-33-41-70&s=7"), null);              // out of range
+  assert.equal(readShared(pb, "#n=4-12-33-41&s=7"), null);                 // too few
+  assert.equal(readShared(pb, "#n=4-12-33-41-60"), null);                  // special missing
+  assert.equal(readShared(pb, "#n=4-12-<img>-41-60&s=7"), null);           // not a number
+  assert.equal(readShared(pb, "#n=4-12-33-41-60&s=7&z=1"), null);          // unknown key
+  assert.equal(readShared(pb, "#powerball"), null);                        // ordinary anchor
+  const d3 = { id: "d3", kind: "positionalDigits", pick: { mainCount: 3, mainRangeLower: 0, mainRangeUpper: 9, mainMustBeUnique: false, specialCount: 0 }, draws: [] };
+  assert.deepEqual([...readShared(d3, "#n=0-0-7").main], [0, 0, 7]);
+  assert.equal(readShared(d3, "#n=0-0-7&s=1"), null);
 });

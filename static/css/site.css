@@ -428,3 +428,5 @@ body.fc-open{overflow:hidden}
 .draw-prizes .results-table { margin-top: 8px; font-size: .9rem; }
 #deadline-calc label { margin-right: 14px; display: inline-block; }
 #dc-out { font-weight: 600; }
+.share-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.share-status{font-size:14px;color:var(--blue-ink)}
