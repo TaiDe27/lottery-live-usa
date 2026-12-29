@@ -430,3 +430,4 @@ body.fc-open{overflow:hidden}
 #dc-out { font-weight: 600; }
 .share-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 .share-status{font-size:14px;color:var(--blue-ink)}
+.cite{margin:8px 0 12px;padding:12px 16px;border-left:4px solid #1f6fe8;background:rgba(255,255,255,.6);border-radius:0 12px 12px 0;font-size:14px;word-break:break-word}

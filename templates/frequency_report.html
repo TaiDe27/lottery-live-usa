@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% import "_flagship.html" as f %}
+{% set name = r.game.display_name %}
+{% set ptitle = name ~ ' number frequency since ' ~ r.since_text %}
+{% block title %}{{ name }} Number Frequency: All {{ '{:,}'.format(r.draws) }} Draws Since {{ r.first.strftime('%Y') }}{% endblock %}
+{% block description %}Every {{ name }} number's count in all {{ '{:,}'.format(r.draws) }} drawings since {{ r.since_text }} (to {{ r.last.strftime('%b %-d, %Y') }}). Most drawn: {% for x in r.whites.hot[:3] %}{{ x.n }}{{ ', ' if not loop.last }}{% endfor %}. Randomness test, CSV.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (name, r.game.path), ('Number frequency', r.path)]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>{{ name }} number frequency since {{ r.since_text }}</h1>
+  <p class="lede">Every one of the {{ '{:,}'.format(r.draws) }} {{ name }} drawings held under today's rules ({{ r.rules }}), from {{ r.first.strftime('%B %-d, %Y') }} to {{ r.last.strftime('%B %-d, %Y') }}: how often each number came up, how long since each was last drawn, and whether the counts look random.</p>
+</div></section>
+<div class="wrap">
+  <section class="block">
+    <h2>Key figures</h2>
+    <table class="results-table kv"><tbody>
+      <tr><th>Drawings counted</th><td>{{ '{:,}'.format(r.draws) }} (every drawing since {{ r.since_text }}{% if not r.missing %}; checked against the drawing schedule, none missing{% else %}; {{ r.missing|length }} scheduled drawing{{ 's' if r.missing|length > 1 }} not in our data: {% for d in r.missing[:5] %}{{ d.strftime('%b %-d, %Y') }}{{ ', ' if not loop.last }}{% endfor %}{% endif %})</td></tr>
+      <tr><th>Most drawn white balls</th><td>{% for x in r.whites.hot[:5] %}{{ x.n }} ({{ x.count }}×){{ ', ' if not loop.last }}{% endfor %}</td></tr>
+      <tr><th>Least drawn white balls</th><td>{% for x in r.whites.cold[:5] %}{{ x.n }} ({{ x.count }}×){{ ', ' if not loop.last }}{% endfor %}</td></tr>
+      <tr><th>Most drawn {{ r.special_name }}</th><td>{% for x in r.special.hot[:3] %}{{ x.n }} ({{ x.count }}×){{ ', ' if not loop.last }}{% endfor %}</td></tr>
+      <tr><th>Expected per number</th><td>{{ r.whites.expected }} times per white ball, {{ r.special.expected }} per {{ r.special_name }}</td></tr>
+      <tr><th>Longest current gap</th><td>{% set o = r.whites.overdue[0] %}White ball {{ o.n }}: not drawn in the last {{ o.since }} drawings (since {{ o.last.strftime('%b %-d, %Y') }})</td></tr>
+      <tr><th>Average sum of the white balls</th><td>{{ r.avg_sum }} (the average over all combinations is {{ r.sum_theory }})</td></tr>
+    </tbody></table>
+  </section>
+
+  <section class="block">
+    <h2>Do the counts look random?</h2>
+    <p>If every number is equally likely, each white ball should come up about {{ r.whites.expected }} times in {{ '{:,}'.format(r.draws) }} drawings, and the gaps between the most and least drawn numbers ({{ r.whites.max }} and {{ r.whites.min }} here) are what chance alone produces. A chi-square goodness-of-fit test measures whether the spread is larger than chance would explain:</p>
+    <ul>
+      <li>White balls: {{ f.test_line(r.whites.test) }}.</li>
+      <li>{{ r.special_name }}: {{ f.test_line(r.special.test) }}.</li>
+    </ul>
+    <p class="fine">p is the chance that fair, independent drawings would spread the counts at least this unevenly; results below 0.05 would be worth a closer look. The white-ball test treats the five balls of a drawing as separate observations; because they are drawn without replacement, its p is slightly conservative (fair data look a little more random than p suggests, never less).</p>
+  </section>
+
+  <section class="block">
+    <h2>Every white ball, 1–{{ r.hi }}</h2>
+    <table class="results-table sortable"><thead><tr><th>Number</th><th>Times drawn</th><th>Share of drawings</th><th>vs expected ({{ r.whites.expected }})</th><th>Last drawn</th><th>Drawings since</th></tr></thead>
+      <tbody>{% for x in r.whites.rows %}<tr><td>{{ x.n }}</td><td>{{ x.count }}</td><td>{{ x.share }}</td><td>{{ '%+.1f'|format(x.diff) }}</td><td>{{ x.last.strftime('%b %-d, %Y') if x.last else '—' }}</td><td>{{ x.since if x.since is not none else '—' }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+
+  <section class="block">
+    <h2>Every {{ r.special_name }}, {{ r.slo }}–{{ r.shi }}</h2>
+    <table class="results-table sortable"><thead><tr><th>Number</th><th>Times drawn</th><th>Share of drawings</th><th>vs expected ({{ r.special.expected }})</th><th>Last drawn</th><th>Drawings since</th></tr></thead>
+      <tbody>{% for x in r.special.rows %}<tr><td>{{ x.n }}</td><td>{{ x.count }}</td><td>{{ x.share }}</td><td>{{ '%+.1f'|format(x.diff) }}</td><td>{{ x.last.strftime('%b %-d, %Y') if x.last else '—' }}</td><td>{{ x.since if x.since is not none else '—' }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+
+  <section class="block">
+    <h2>White-ball pairs drawn together most often</h2>
+    <p>Each pair of white balls is expected about {{ r.pair_expected }} times in {{ '{:,}'.format(r.draws) }} drawings.</p>
+    <table class="results-table"><thead><tr><th>Pair</th><th>Times drawn together</th></tr></thead>
+      <tbody>{% for x in r.pairs %}<tr><td>{{ x.a }} &amp; {{ x.b }}</td><td>{{ x.count }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+
+  <section class="block">
+    <h2>What this does and does not tell you</h2>
+    <p>These counts describe past drawings. Every {{ name }} drawing is independent: a number drawn often is not “hot” and one not drawn for weeks is not “due”. Each set of numbers has exactly the same chance in the next drawing. For the odds of each prize, see <a href="{{ url(r.game.path ~ 'odds/') }}">{{ name }} prizes and odds</a>; for recent drawings only, see <a href="{{ url(r.game.path ~ 'statistics/') }}">{{ name }} statistics</a> and <a href="{{ url(r.game.path ~ 'history/') }}">past results</a>.</p>
+  </section>
+
+  {{ f.data_box(r, ptitle, "Winning numbers from New York State's open data on data.ny.gov (the official results it republishes for " ~ name ~ "), with the latest drawings from " ~ ("powerball.com" if r.game.id == "powerball" else "megamillions.com") ~ ".", [("All drawings", r.csv_draws), ("Frequency table", r.csv_freq)]) }}
+
+  {{ e.faq(frequency_faq(r), name ~ ' number frequency FAQ') }}
+</div>
+{% endblock %}

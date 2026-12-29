@@ -203,6 +203,11 @@
   {% endif %}
   {% endif %}
   {% endif %}
+  {% if game.id in flagship_paths %}
+  <p><a class="more" href="{{ url(flagship_paths[game.id]) }}">{{ game.display_name }} number frequency since today's rules began: every drawing, randomness test and CSV →</a></p>
+  {% elif game.cls == 'digits' and (game.pick or {}).mainCount == 3 and 'pick3' in flagship_paths %}
+  <p><a class="more" href="{{ url(flagship_paths['pick3']) }}">Are Pick 3 drawings random? This game tested with every Pick 3-style game in the US →</a></p>
+  {% endif %}
   {{ e.faq(stats_faq(game), game.display_name ~ ' statistics FAQ') }}
   {{ e.related(game) }}
   {{ e.data_note(game) }}

@@ -1,0 +1,19 @@
+{# Shared blocks for the citable data pages (lotto/flagship.py): data date + version, sources, downloads, citation. #}
+{% macro data_box(r, title, sources, downloads) -%}
+<section class="block data-box" id="data">
+  <h2>Data, method and how to cite</h2>
+  <table class="results-table kv"><tbody>
+    <tr><th>Data as of</th><td>{{ r.last.strftime('%B %-d, %Y') }} drawing (page built {{ build_time.strftime('%B %-d, %Y %H:%M') }} UTC)</td></tr>
+    <tr><th>Data version</th><td><code>{{ r.data_version }}</code>: the <a href="https://github.com/TaiDe27/Lotto-Live-Data/commit/{{ r.data_version }}" rel="nofollow">Lotto-Live-Data commit</a> these figures were computed from</td></tr>
+    <tr><th>Sources</th><td>{{ sources }}</td></tr>
+    <tr><th>Downloads</th><td>{% for label, href in downloads %}<a href="{{ url(href) }}" download>{{ label }}</a>{{ ' · ' if not loop.last }}{% endfor %} (CSV)</td></tr>
+  </tbody></table>
+  <p>Cite as:</p>
+  <blockquote class="cite">Lottery Live USA, “{{ title }}”, data as of {{ r.last.strftime('%B %-d, %Y') }} (version {{ r.data_version }}), {{ abs_url(r.path) }}</blockquote>
+  <p class="fine">Found a number that looks wrong? Tell us with the data version above at <a href="mailto:{{ support_email }}">{{ support_email }}</a>. Unofficial figures: always confirm winning numbers with the official lottery.</p>
+</section>
+{%- endmacro %}
+
+{% macro test_line(t) -%}
+chi-square {{ t.stat }} with {{ t.df }} degrees of freedom, p = {{ t.p_text }}: <b>{{ t.verdict }}</b>
+{%- endmacro %}

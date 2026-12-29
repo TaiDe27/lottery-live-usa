@@ -40,6 +40,7 @@
   </section>
 
   {{ e.faq(box_hub_faq(h), h.name ~ ' box FAQ') }}
+  {% if h.n == 3 and 'pick3' in flagship_paths %}<p><a class="more" href="{{ url(flagship_paths['pick3']) }}">Are Pick 3 drawings random? The full test across every game →</a></p>{% endif %}
   <p><a class="more" href="{{ url('/pick-3-pick-4-wheels/') }}">{{ h.name }} wheels: cover several box numbers at once →</a></p>
 </div>
 {% endblock %}

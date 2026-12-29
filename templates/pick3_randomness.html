@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% import "_flagship.html" as f %}
+{% set ptitle = 'Are Pick 3 drawings random? ' ~ '{:,}'.format(r.draws) ~ ' drawings from ' ~ r.games|length ~ ' US games tested' %}
+{% block title %}Are Pick 3 Drawings Random? {{ '{:,}'.format(r.draws) }} Draws from {{ r.games|length }} US Games Tested{% endblock %}
+{% block description %}{{ '{:,}'.format(r.draws) }} Pick 3, Cash 3 and Daily 3 drawings from {{ r.states|length }} lotteries tested for fairness: digits, triples, pairs, sums. Data to {{ r.last.strftime('%b %-d, %Y') }}, CSV.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Pick 3 randomness test', r.path)]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>Are Pick 3 drawings random?</h1>
+  <p class="lede">We put {{ '{:,}'.format(r.draws) }} drawings of {{ r.games|length }} Pick 3-style games from {{ r.states|length }} US lotteries, from {{ r.first.strftime('%B %Y') }} to {{ r.last.strftime('%B %-d, %Y') }}, through the standard statistical tests for fair digits. The short answer: <b>yes, they look exactly like fair, independent drawings.</b></p>
+</div></section>
+<div class="wrap">
+  <section class="block">
+    <h2>Summary</h2>
+    <table class="results-table kv"><tbody>
+      <tr><th>Drawings tested</th><td>{{ '{:,}'.format(r.draws) }}, from {{ r.games|length }} games in {{ r.states|length }} lotteries</td></tr>
+      <tr><th>Digits by position</th><td>{% for t in r.position_tests %}{{ ['First', 'Second', 'Third'][loop.index0] }} digit p = {{ t.p_text }}{{ '; ' if not loop.last }}{% endfor %}: <b>{{ 'consistent with random' if r.position_tests|selectattr('p', 'lt', 0.05)|list|length == 0 else 'see below' }}</b></td></tr>
+      <tr><th>Triples, pairs, all different</th><td>p = {{ r.pattern_test.p_text }}: <b>{{ r.pattern_test.verdict }}</b></td></tr>
+      <tr><th>Sum of the three digits</th><td>p = {{ r.sum_test.p_text }}: <b>{{ r.sum_test.verdict }}</b></td></tr>
+      <tr><th>Games flagged by chance</th><td>{{ r.flagged05|length }} of {{ r.games|length }} below p = 0.05 (about {{ r.chance05 }} expected by chance); {{ r.flagged01|length }} below p = 0.01 (about {{ r.chance01 }} expected)</td></tr>
+      <tr><th>Longest history</th><td>{{ r.longest.game.display_name }}: {{ '{:,}'.format(r.longest.draws) }} drawings since {{ r.longest.first.strftime('%B %-d, %Y') }}</td></tr>
+    </tbody></table>
+  </section>
+
+  <section class="block">
+    <h2>How often each digit was drawn, by position</h2>
+    <p>With fair drawings each digit 0–9 lands in each position one time in ten: about {{ r.position_expected }} times here.</p>
+    <table class="results-table"><thead><tr><th>Digit</th><th>First</th><th>Second</th><th>Third</th></tr></thead>
+      <tbody>{% for v in range(10) %}<tr><td>{{ v }}</td>{% for i in range(3) %}<td>{{ '{:,}'.format(r.position[i][v]) }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+    <ul>{% for t in r.position_tests %}<li>{{ ['First', 'Second', 'Third'][loop.index0] }} digit: {{ f.test_line(t) }}.</li>{% endfor %}</ul>
+  </section>
+
+  <section class="block">
+    <h2>Triples, pairs and all-different numbers</h2>
+    <p>Of the 1,000 possible results, 720 have three different digits, 270 contain a pair and 10 are triples (000 to 999).</p>
+    <table class="results-table"><thead><tr><th>Pattern</th><th>Drawn</th><th>Share</th><th>Expected</th><th>Expected share</th></tr></thead>
+      <tbody>{% for p in r.patterns %}<tr><td>{{ p.name }}</td><td>{{ '{:,}'.format(p.obs) }}</td><td>{{ p.share }}</td><td>{{ p.expected }}</td><td>{{ p.exp_share }}</td></tr>{% endfor %}</tbody></table>
+    <p>{{ f.test_line(r.pattern_test) }}. See every <a href="{{ url('/pick-3-box-combinations/') }}">Pick 3 box combination</a> and how often each came up.</p>
+  </section>
+
+  <section class="block">
+    <h2>Sum of the three digits</h2>
+    <p>Sums near the middle are more common because more digit combinations add up to them (13 and 14 each have 75 of the 1,000 results; 0 and 27 have one).</p>
+    <table class="results-table"><thead><tr><th>Sum</th><th>Drawn</th><th>Expected</th><th>Sum</th><th>Drawn</th><th>Expected</th></tr></thead>
+      <tbody>{% for i in range(14) %}{% set a = r.sums[i] %}{% set b = r.sums[i + 14] %}<tr><td>{{ a.sum }}</td><td>{{ '{:,}'.format(a.obs) }}</td><td>{{ a.expected_text }}</td><td>{{ b.sum }}</td><td>{{ '{:,}'.format(b.obs) }}</td><td>{{ b.expected_text }}</td></tr>{% endfor %}</tbody></table>
+    <p>{{ f.test_line(r.sum_test) }}.</p>
+  </section>
+
+  <section class="block">
+    <h2>Game by game</h2>
+    <p>Each game's 30 digit-by-position counts are tested on their own (27 degrees of freedom). With {{ r.games|length }} games, about one in twenty should score below 0.05 by chance alone, so an occasional low p is expected and is not evidence of a problem. Games with only a few months of drawings have little power to show anything either way.</p>
+    <table class="results-table sortable"><thead><tr><th>Game</th><th>Drawings</th><th>From</th><th>Chi-square</th><th>p</th><th>Triples (expected)</th></tr></thead>
+      <tbody>{% for x in r.games %}<tr><td><a href="{{ url(x.game.path ~ 'statistics/') }}">{{ x.game.display_name }}</a></td><td>{{ '{:,}'.format(x.draws) }}</td><td>{{ x.first.strftime('%b %Y') }}</td><td>{{ x.test.stat }}</td><td>{{ x.test.p_text }}</td><td>{{ x.triples }} ({{ x.triples_expected }})</td></tr>{% endfor %}</tbody></table>
+  </section>
+
+  <section class="block">
+    <h2>Method</h2>
+    <p>Each drawing's three main digits are counted once; add-on digits (Fireball, Wild Ball, Superball) are left out. Drawings of the same game appearing in more than one file are counted once. Each test is a chi-square goodness-of-fit test of the observed counts against what fair, independent drawings give: one tenth per digit and position, 72% / 27% / 1% for all-different / pair / triple, and the exact share of the 1,000 results for each sum. p is the chance that fair drawings would spread the counts at least this unevenly.</p>
+  </section>
+
+  {{ f.data_box(r, ptitle, "New York's Numbers results from New York State's open data on data.ny.gov; Texas Pick 3 from the Texas Lottery's published CSV files; every other game from its lottery's own website, with a few recent drawings from lotteryusa.com and lottery.net where an official page was unavailable.", [("All drawings", r.csv_draws), ("Results by game", r.csv_games)]) }}
+
+  {{ e.faq(pick3_faq(r), 'Pick 3 randomness FAQ') }}
+</div>
+{% endblock %}

@@ -865,31 +865,46 @@ def _valid(game: dict, d: dict, drawn: int) -> bool:
     return True
 
 
-def archive_years(game: dict) -> list[dict]:
-    """Past draws by year from the game's archive, limited to draws played under today's rules. Only games whose
-    archive reaches well past the current history page get year pages (otherwise a year page would repeat it)."""
+def archive_draws(game: dict, rules_since: bool = True, with_latest: bool = True) -> list[dict]:
+    """Every archived draw of the game played under today's rules (newest first), merged with latest.json's draws:
+    duplicates removed, and nothing from before the last draw that breaks today's number ranges or RULES_SINCE."""
     import json as _json
     from .interpreter import make_drawings
     folder = game.get("archive_dir")
-    if game.get("cls") is None or not folder or not folder.exists() or not game["pick"] or game["pick"].get("mainCount") is None:
+    if not game["pick"] or game["pick"].get("mainCount") is None:
         return []
     entries = []
-    for f in sorted(folder.glob("*.json"), reverse=True):
-        try:
-            entries += _json.loads(f.read_text())
-        except ValueError:
-            continue
+    if folder and folder.exists():
+        for f in sorted(folder.glob("*.json"), reverse=True):
+            try:
+                entries += _json.loads(f.read_text())
+            except ValueError:
+                continue
     draws = make_drawings(entries, game["live_rule"])
+    if with_latest:
+        # latest.json and the archive give the same draw different clock times (schedule time vs the scraper's
+        # anchor hour), so match them by day and numbers; latest.json's copy wins.
+        recent = {(d["drawDate"].date(), tuple(d["mainNumbers"])) for d in game["drawings"]}
+        draws = list(game["drawings"]) + [d for d in draws if (d["drawDate"].date(), tuple(d["mainNumbers"])) not in recent]
     drawn = drawn_count(game)
     seen, clean = set(), []
-    for d in draws:
+    for d in (sorted(draws, key=lambda d: d["drawDate"], reverse=True) if with_latest else draws):
         key = (d["drawDate"].isoformat(), tuple(d["mainNumbers"]))
         if key not in seen:
             seen.add(key)
             clean.append(d)
     invalid = [d["drawDate"].date() for d in clean if not _valid(game, d, drawn)]
-    since = max([RULES_SINCE.get(game["id"], _date(1900, 1, 1))] + [x + timedelta(days=1) for x in invalid])
-    clean = [d for d in clean if d["drawDate"].date() >= since and _valid(game, d, drawn)]
+    since = max([RULES_SINCE.get(game["id"], _date(1900, 1, 1)) if rules_since else _date(1900, 1, 1)] +
+                [x + timedelta(days=1) for x in invalid])
+    return [d for d in clean if d["drawDate"].date() >= since and _valid(game, d, drawn)]
+
+
+def archive_years(game: dict) -> list[dict]:
+    """Past draws by year from the game's archive, limited to draws played under today's rules. Only games whose
+    archive reaches well past the current history page get year pages (otherwise a year page would repeat it)."""
+    if game.get("cls") is None or not game.get("archive_dir") or not game["archive_dir"].exists():
+        return []
+    clean = archive_draws(game, with_latest=False)
     if len(clean) < len(game["drawings"]) + 50:
         return []
     years: dict[int, list] = {}
