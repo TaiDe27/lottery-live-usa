@@ -1670,7 +1670,8 @@ def state_head(state: dict, games: list[dict], limit: int = 155) -> dict:
     day = newest.date()
     drawn = [g for g in games if g["latest"]["drawDate"].date() == day]
     drawn.sort(key=lambda g: (g["is_multistate"], -g["latest"]["drawDate"].timestamp()))
-    text = f"{state['name']} lottery results for {newest.strftime('%A, %B %-d, %Y')}:"
+    short = state_short(state)
+    text = f"{state['name']}{f' ({short})' if short else ''} lottery results for {newest.strftime('%A, %B %-d, %Y')}:"
     tail = f" Winning numbers, jackpots and drawing times for all {len(games)} games."
     parts = []
     for g in drawn:
@@ -1715,3 +1716,30 @@ def alias_name(game: dict) -> str:
     if not alias:
         return name
     return f"{name[:-1]}, {alias})" if name.endswith(")") else f"{name} ({alias})"
+
+
+# Short state names people type into Google (Search Console: "ga lottery", "pa lottery", "cash 5 sc", "pick 3 va
+# lottery", "mass daily lottery number"). Massachusetts searchers use the lottery's own name, "Mass".
+STATE_SHORT_OVERRIDE = {"MA": "Mass"}
+
+
+def state_short(state: dict | None) -> str | None:
+    if not state or not state.get("code"):
+        return None
+    return STATE_SHORT_OVERRIDE.get(state["code"], state["code"])
+
+
+def desc_name(game: dict) -> str:
+    """The game's name for a search snippet, with the terms people search for worked in: the state's short name after
+    the state ("South Carolina (SC) Palmetto Cash 5") and, for digit games, "N-digit" plus the generic Pick N name
+    ("California (CA) Daily 3 (Evening, 3-digit Pick 3)")."""
+    name = game.get("display_name") or game["name"]
+    state = game.get("home_state")
+    short = None if game.get("is_multistate") else state_short(state)
+    n = (game.get("pick") or {}).get("mainCount")
+    if game.get("cls") == "digits" and n in (2, 3, 4, 5):
+        extra = f"{n}-digit" + (f" {pick_alias(game)}" if pick_alias(game) else "")
+        name = f"{name[:-1]}, {extra})" if name.endswith(")") else f"{name} ({extra})"
+    if short and state and name.startswith(state["name"] + " "):
+        name = f"{state['name']} ({short}){name[len(state['name']):]}"
+    return name

@@ -5,7 +5,7 @@
 {% set alias = pick_alias(game) %}
 {% set nd = game.drawings|length %}
 {% block title %}{{ fit_title(alias_name(game) ~ ' Past Winning Numbers – Last ' ~ nd ~ ' Drawings' if alias else '', alias_name(game) ~ ' Past Winning Numbers' if alias else '', game.display_name ~ ' Past Winning Numbers – Last ' ~ nd ~ ' Drawings', game.display_name ~ ' Past Winning Numbers') }}{% endblock %}
-{% block description %}{{ game.display_name }} past winning numbers{% if alias %} (the {{ (game.home_state or {}).name ~ ' ' if (game.home_state or {}).name }}{{ alias }} game){% endif %}: the last {{ game.drawings|length }} drawings from {{ game.drawings[-1].drawDate.strftime('%B %-d, %Y') }} to {{ game.latest.drawDate.strftime('%B %-d, %Y') }}{% if game.jackpot %} with jackpot amounts{% endif %}.{% endblock %}
+{% block description %}{{ desc_name(game) }} past winning numbers: the last {{ game.drawings|length }} drawings from {{ game.drawings[-1].drawDate.strftime('%B %-d, %Y') }} to {{ game.latest.drawDate.strftime('%B %-d, %Y') }}{% if game.jackpot %} with jackpot amounts{% endif %}.{% endblock %}
 {% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path), ('Past results', game.path ~ 'history/')]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path), ('Past results', game.path ~ 'history/')]) }}{% endif %}{% endblock %}
 {% block content %}
 <section class="hero"><div class="wrap">

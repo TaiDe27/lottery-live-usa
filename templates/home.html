@@ -2,6 +2,8 @@
 {% import "macros.html" as m %}
 {% import "_extra.html" as e %}
 {% block title %}Lottery Live USA – Live Lottery Results &amp; Winning Numbers for Every State{% endblock %}
+{# "all states lottery results" is how searchers phrase the home page's subject (Search Console, Dec 2026). #}
+{% block description %}Live lottery results for all US states: winning numbers, jackpots and drawing times for Powerball, Mega Millions and every state game.{% endblock %}
 {% block head %}
 {# Trustpilot domain verification (home page only; keep after verifying, Trustpilot may check again). #}
 <meta name="trustpilot-one-time-domain-verification-id" content="066e0f3f-0994-4968-a445-b23c49df2db8"/>
@@ -19,7 +21,7 @@
     </a>
     {{ m.wheel_pitch(url('/budget-wheel-finder/'), 'hero-pitch') }}
   </div>
-  <h1>Live US lottery results</h1>
+  <h1>Live lottery results for all US states</h1>
   <p class="lede">Winning numbers, jackpots and drawing times for Powerball, Mega Millions and {{ site.games|length }} games across {{ site.states|length }} state and territory lotteries.</p>
 </div></section>
 <div class="wrap">

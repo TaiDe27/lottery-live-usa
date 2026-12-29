@@ -2,12 +2,13 @@
 {% import "macros.html" as m %}
 {% import "_extra.html" as e %}
 {% set head = state_head(state, games) %}
-{% block title %}{{ state.name }} Lottery Results {{ head.date }} – Winning Numbers{% endblock %}
+{% set short = state_short(state) %}
+{% block title %}{{ fit_title(state.name ~ ' (' ~ short ~ ') Lottery Results ' ~ head.date ~ ' – Winning Numbers' if short else '', state.name ~ ' Lottery Results ' ~ head.date ~ ' – Winning Numbers') }}{% endblock %}
 {% block description %}{{ head.description }}{% endblock %}
 {% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/')]) }}{% endblock %}
 {% block content %}
 <section class="hero"><div class="wrap">
-  <h1>{{ state.name }} Lottery Results</h1>
+  <h1>{{ state.name }}{% if short %} ({{ short }}){% endif %} Lottery Results</h1>
   <p class="lede">Latest winning numbers for all {{ games|length }} {{ state.name }} lottery draw games.</p>
 </div></section>
 <div class="wrap">
