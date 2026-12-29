@@ -3,7 +3,7 @@
 {% block title %}Privacy Policy – Lottery Live USA{% endblock %}
 {% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), ('Privacy Policy', '/privacy/')]) }}{% endblock %}
 {% block content %}
-<section class="hero"><div class="wrap"><h1>Privacy Policy</h1><p class="lede">Last updated December 14, 2026</p></div></section>
+<section class="hero"><div class="wrap"><h1>Privacy Policy</h1><p class="lede">Last updated {{ "December 29, 2026" if ads.id else "December 14, 2026" }}</p></div></section>
 <div class="wrap prose narrow"><section class="block">
 <p>{% include "_legal_seller.html" %} This policy explains what personal data we collect on lotteryliveusa.com and how we use it.</p>
 <h2>What we collect</h2>
@@ -13,11 +13,17 @@
   <li><strong>Tool requests</strong> — numbers you submit to the wheel generator are processed to build your wheel and are not stored.</li>
   <li><strong>Technical data</strong> — our hosting providers (GitHub Pages and Amazon Web Services) process IP addresses and standard request logs to deliver and secure the Service.</li>
 </ul>
+{% if ads.id %}
+<p>We don't sell your personal data and don't show ads on this website. Your login is kept in your browser's local storage.</p>
+<h2>Measuring our Google ads</h2>
+<p>We advertise this website on Google. Only if you arrive by clicking one of our Google ads, we load Google's ad tag on this website for the following 90 days, so Google can tell us whether an ad visit led to a membership purchase or to a tap through to our iPhone app. Google sets its own cookies for this and receives your IP address, browser details, the ad click ID and those two events (for a purchase, the plan's price and subscription ID — never your email or payment details). We turn off ad personalization signals, so this is not used to show you ads elsewhere. If you didn't come from one of our ads, or your browser sends a Global Privacy Control signal, Google's ad tag is not loaded at all. Google processes this data under the <a href="https://policies.google.com/privacy" rel="nofollow noopener">Google Privacy Policy</a>; you can also manage ads at <a href="https://adssettings.google.com" rel="nofollow noopener">adssettings.google.com</a>.</p>
+{% else %}
 <p>We don't sell your personal data, don't show ads and don't use advertising trackers. Your login is kept in your browser's local storage.</p>
+{% endif %}
 <h2>How we use it</h2>
 <p>To provide the Service and your membership, send login links and essential account emails, prevent abuse, and meet legal obligations. Legal bases (where applicable): performance of our contract with you, our legitimate interest in securing the Service, and legal obligations.</p>
 <h2>Service providers</h2>
-<p>PayPal (payments), Amazon Web Services (servers, database and email delivery) and GitHub (website hosting). They process data on our behalf or, for PayPal, as an independent controller under their own privacy policies. Data may be processed in the United States and Australia.</p>
+<p>PayPal (payments), Amazon Web Services (servers, database and email delivery){% if ads.id %}, Google (measuring our ads, as described above){% endif %} and GitHub (website hosting). They process data on our behalf or, for PayPal, as an independent controller under their own privacy policies. Data may be processed in the United States and Australia.</p>
 <h2>Retention</h2>
 <p>Account and membership records are kept while your account exists and for as long as needed for tax and accounting records. Login links expire after 20 minutes and are deleted automatically.</p>
 <h2>Your rights</h2>

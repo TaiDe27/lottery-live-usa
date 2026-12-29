@@ -40,6 +40,9 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL || 'https://taide27.github.io/lottery-live-usa' }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          ADS_TAG_ID: ${{ vars.ADS_TAG_ID }}
+          ADS_LABEL_PURCHASE: ${{ vars.ADS_LABEL_PURCHASE }}
+          ADS_LABEL_APP: ${{ vars.ADS_LABEL_APP }}
         run: python build.py --data .cache/Lotto-Live-Data --out _site
       - uses: actions/upload-pages-artifact@v3
         with:

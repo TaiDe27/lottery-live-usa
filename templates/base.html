@@ -87,7 +87,8 @@
     <p class="updated">{% if last_updated %}Latest draw in data: {{ last_updated.strftime('%b %-d, %Y') }} · {% endif %}Page generated {{ build_time.strftime('%b %-d, %Y %H:%M') }} UTC</p>
   </div>
 </footer>
-<script>window.LLU={api:{{ api_url|tojson }},pricing:{{ url('/pricing/')|tojson }},account:{{ url('/account/')|tojson }}};</script>
+<script>window.LLU={api:{{ api_url|tojson }},pricing:{{ url('/pricing/')|tojson }},account:{{ url('/account/')|tojson }}{% if ads.id %},ads:{{ ads|tojson }},prices:{{ prices|tojson }}{% endif %}};</script>
+{% if ads.id %}<script src="{{ url('/static/js/ads.js') }}?v={{ asset_version }}"></script>{% endif %}
 <script src="{{ url('/static/js/site.js') }}?v={{ asset_version }}" defer></script>
 <script src="{{ url('/static/js/member.js') }}?v={{ asset_version }}" defer></script>
 {% block scripts %}{% endblock %}

@@ -168,6 +168,7 @@
           continue;
         }
         const planId = config && config.plans && config.plans[tier] && config.plans[tier][interval];
+        const planInterval = interval;
         if (!config || !config.paypalClientId || !planId) {
           slot.innerHTML = `<div class="current-plan muted">Subscriptions open soon</div>`;
           continue;
@@ -187,6 +188,7 @@
             try {
               await api("/paypal/activate", { method: "POST", body: { subscriptionId: data.subscriptionID } });
               say("You're all set! Your membership is active.", "ok");
+              if (window.LLUAds) window.LLUAds.purchase(tier, planInterval, data.subscriptionID);
               setTimeout(() => (location.href = cfg.account), 1200);
             } catch (e) {
               say(`Payment received but activation failed: ${e.message} Contact support with subscription ID ${data.subscriptionID}.`, "error");

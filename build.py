@@ -261,6 +261,9 @@ class Builder:
             google_site_verification=os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip(),
             api_url=os.environ.get("API_URL", DEFAULT_API_URL).rstrip("/"), support_email=SUPPORT_EMAIL,
             legal_name=os.environ.get("LEGAL_NAME", "").strip(), prices=PRICES,
+            # Google Ads conversion measurement (static/js/ads.js): off unless ADS_TAG_ID is set (GitHub repo variables).
+            ads={"id": os.environ.get("ADS_TAG_ID", "").strip(), "purchase": os.environ.get("ADS_LABEL_PURCHASE", "").strip(),
+                 "app": os.environ.get("ADS_LABEL_APP", "").strip()},
             one_in=one_in, money2=money2, pct=pct, num=num, years=years_text, rules_text=faqs.rules_text,
             game_faq=faqs.game_faq, history_faq=faqs.history_faq, time_faq=faqs.time_faq, odds_faq=faqs.odds_faq,
             stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq, claim_for=claim_for, title_numbers=title_numbers, state_head=state_head, pick_alias=pick_alias, alias_name=alias_name, desc_name=desc_name, state_short=state_short, fit_title=fit_title, frequency_faq=frequency_faq, pick3_faq=pick3_faq, flagship_paths={}, type_hub_faq=type_hub_faq,
