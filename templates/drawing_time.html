@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% import "_extra.html" as e %}
-{% block title %}What Time Is the {{ game.display_name }} Drawing? Schedule &amp; Countdown{% endblock %}
+{% set alias = pick_alias(game) %}
+{% block title %}{{ fit_title('What Time Is the ' ~ alias_name(game) ~ ' Drawing? Days & Time' if alias else '', 'What Time Is the ' ~ game.display_name ~ ' Drawing? Days, Time & Countdown', 'What Time Is the ' ~ game.display_name ~ ' Drawing? Days & Time', game.display_name ~ ' Drawing Time and Days') }}{% endblock %}
 {% block description %}{{ game.display_name }} is drawn {{ game.draw_days|join(', ') }} at {{ game.draw_time_local }} {{ game.tz_abbr }}. See the drawing time in your time zone with a live countdown to the next draw.{% endblock %}
 
 {% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path), ('Drawing time', game.path ~ 'drawing-time/')]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path), ('Drawing time', game.path ~ 'drawing-time/')]) }}{% endif %}{% endblock %}

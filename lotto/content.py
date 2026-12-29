@@ -1687,3 +1687,31 @@ def state_head(state: dict, games: list[dict], limit: int = 155) -> dict:
     elif len(text + " Jackpots and drawing times.") <= limit:
         text += " Jackpots and drawing times."
     return {"date": newest.strftime("%b %-d"), "description": text}
+
+
+def pick_alias(game: dict) -> str | None:
+    """"Pick 3" for a 3-digit game sold under another name (Daily 3, Cash 3, Play 3, Win 4, Numbers, Pega 3 ...):
+    Search Console shows people search the generic name ("pick 3 past winning numbers"), not the state's brand."""
+    n = (game.get("pick") or {}).get("mainCount")
+    if game.get("cls") != "digits" or n not in (2, 3, 4, 5):
+        return None
+    if re.search(rf"\bpick[ -]?{n}\b", game.get("display_name") or game["name"], re.I):
+        return None
+    return f"Pick {n}"
+
+
+def fit_title(*candidates: str, limit: int = 65) -> str:
+    """The first candidate that fits a search-result title (about 65 characters); the last one otherwise."""
+    for c in candidates:
+        if c and len(c) <= limit:
+            return c
+    return candidates[-1]
+
+
+def alias_name(game: dict) -> str:
+    """Display name with the generic Pick N name worked in: "California Daily 3 (Evening, Pick 3)",
+    "Texas Daily 4 Night (Pick 4)"; the plain display name when the game is already called Pick N."""
+    name, alias = game.get("display_name") or game["name"], pick_alias(game)
+    if not alias:
+        return name
+    return f"{name[:-1]}, {alias})" if name.endswith(")") else f"{name} ({alias})"
