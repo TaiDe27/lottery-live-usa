@@ -1,0 +1,25 @@
+name: Press alerts (jackpot milestones)
+
+# Opens an issue (GitHub emails the owner) when it is a good moment to pitch journalists: Powerball / Mega Millions
+# jackpot ≥ $500M, ≥ $1B, a ≥ $300M jackpot just won, and Dec 20 / Jan 2 roundups. Each alert fires once.
+# See tools/jackpot_alerts.py. Reads the public data repo only; sends nothing to anyone else.
+on:
+  schedule:
+    - cron: "41 2,8,14,20 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch latest lottery data (read-only)
+        run: git clone --depth 1 https://github.com/TaiDe27/Lotto-Live-Data.git .cache/Lotto-Live-Data
+      - name: Check milestones
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/jackpot_alerts.py --data .cache/Lotto-Live-Data --repo ${{ github.repository }}
