@@ -250,6 +250,15 @@ def pick3_faq(r: dict) -> list[tuple[str, str]]:
              f"Yes. Download the CSV files and cite Lottery Live USA with the page address and the data date ({r['last'].strftime('%B %-d, %Y')}).")]
 
 
+# The same data published on Kaggle and Hugging Face (tools/publish_datasets.py keeps them current).
+DATASET_COPIES = {
+    "pick3": ["https://www.kaggle.com/datasets/lotteryliveusa/us-pick-3-lottery-drawings-1980-present",
+              "https://huggingface.co/datasets/lotteryliveusa/us-pick-3-draws"],
+    "pb-mm": ["https://www.kaggle.com/datasets/lotteryliveusa/powerball-and-mega-millions-winning-numbers",
+              "https://huggingface.co/datasets/lotteryliveusa/powerball-mega-millions-draws"],
+}
+
+
 def dataset_ld(r: dict, name: str, description: str, abs_url, keywords: list[str], variables: list[str]) -> dict:
     """schema.org Dataset for Google Dataset Search: what the data is, its time range, licence and CSV downloads."""
     return {
@@ -263,4 +272,5 @@ def dataset_ld(r: dict, name: str, description: str, abs_url, keywords: list[str
         "spatialCoverage": {"@type": "Place", "name": "United States"},
         "dateModified": r["last"].strftime("%Y-%m-%d"), "version": r["data_version"],
         "distribution": [{"@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": abs_url(href)} for href in r["csv"]],
+        "sameAs": DATASET_COPIES["pick3" if "game" not in r else "pb-mm"],
     }

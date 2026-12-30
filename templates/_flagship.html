@@ -7,6 +7,8 @@
     <tr><th>Data version</th><td><code>{{ r.data_version }}</code>: the <a href="https://github.com/TaiDe27/Lotto-Live-Data/commit/{{ r.data_version }}" rel="nofollow">Lotto-Live-Data commit</a> these figures were computed from</td></tr>
     <tr><th>Sources</th><td>{{ sources }}</td></tr>
     <tr><th>Downloads</th><td>{% for label, href in downloads %}<a href="{{ url(href) }}" download>{{ label }}</a>{{ ' · ' if not loop.last }}{% endfor %} (CSV)</td></tr>
+    {% set copies = dataset_copies['pick3' if 'game' not in r else 'pb-mm'] %}
+    <tr><th>Also on</th><td><a href="{{ copies[0] }}" rel="noopener">Kaggle</a> · <a href="{{ copies[1] }}" rel="noopener">Hugging Face</a> (updated weekly)</td></tr>
   </tbody></table>
   <p>Cite as:</p>
   <blockquote class="cite">Lottery Live USA, “{{ title }}”, data as of {{ r.last.strftime('%B %-d, %Y') }} (version {{ r.data_version }}), {{ abs_url(r.path) }}</blockquote>

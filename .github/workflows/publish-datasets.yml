@@ -1,0 +1,40 @@
+name: Publish datasets (Kaggle + Hugging Face)
+
+# Every Monday: rebuild the data pages' CSVs from the latest drawings and publish them as new versions of
+# kaggle.com/datasets/lotteryliveusa/... and huggingface.co/datasets/lotteryliveusa/... (tools/publish_datasets.py).
+# Datasets whose files did not change are skipped. Secrets: KAGGLE_API_TOKEN, HF_TOKEN.
+on:
+  schedule:
+    - cron: "23 14 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report what would be published"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-datasets
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch latest lottery data (read-only)
+        run: git clone --depth 1 https://github.com/TaiDe27/Lotto-Live-Data.git .cache/Lotto-Live-Data
+      - run: pip install -r requirements.txt kaggle huggingface_hub
+      - name: Build the CSVs
+        run: python build.py --data .cache/Lotto-Live-Data --out _site --site-url https://lotteryliveusa.com
+      - name: Publish
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python3 tools/publish_datasets.py --site _site ${{ inputs.dry_run && '--dry-run' || '' }}
