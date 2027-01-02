@@ -8,6 +8,7 @@ current page is recorded as posted and nothing is sent, so a lost cache never fl
 
 Posts:
   - Powerball and Mega Millions: one post per drawing, on every configured platform (Facebook Page included).
+  - A Powerball / Mega Millions jackpot of $500 million or more: announced once per drawing, everywhere.
   - Everything else: one post per state (or multi-state / regional group) per run, listing that state's new
     results and linking to its results page. Bluesky and Threads only.
 
@@ -41,6 +42,15 @@ def major_post(e: dict) -> dict:
     if e.get("next_jackpot"):
         lines.append(f"Next jackpot: {e['next_jackpot']}")
     return {"text": "\n".join(lines), "url": e["url"], "note": NOTE, "key": [e["url"]], "major": True}
+
+
+def alert_post(e: dict) -> dict:
+    """A big jackpot, announced once per drawing (build.py adds these rows from lotto/jackpot.py ALERT_FROM up)."""
+    lines = [f"{e['game']} jackpot: {e['jackpot']} for {e['when']}."]
+    if e.get("cash"):
+        lines.append(f"Cash option {e['cash']}.")
+    lines.append("Winning numbers here right after the drawing:")
+    return {"text": "\n".join(lines), "url": e["link"], "note": "Unofficial. 18+.", "key": [e["url"]], "major": True}
 
 
 def digest_posts(entries: list[dict], limit: int) -> list[dict]:
@@ -165,8 +175,10 @@ def main() -> int:
         return 0
     posted = set(posted_file.read_text().split())
     new = [e for e in entries if e["url"] not in posted]
-    posts = [major_post(e) for e in new if e["id"] in MAJORS]
-    rest = [e for e in new if e["id"] not in MAJORS]
+    posts = [alert_post(e) for e in new if e.get("kind") == "alert"]
+    new_draws = [e for e in new if e.get("kind") != "alert"]
+    posts += [major_post(e) for e in new_draws if e["id"] in MAJORS]
+    rest = [e for e in new_draws if e["id"] not in MAJORS]
     targets = platforms(a.dry_run)
     print(f"{len(new)} new results -> {len(posts)} major posts + digests; platforms: {[getattr(t, 'name', t) for t in targets] or 'none'}")
     done: set[str] = set()

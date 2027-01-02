@@ -23,6 +23,7 @@
       {% if d.jackpot %}<div class="jackpot"><span>Jackpot</span><b>{{ money(d.jackpot) }}</b></div>{% endif %}
     </div>
   </div>
+  {{ m.jackpot_answer(game, d) }}
   {% endfor %}
   {{ m.game_tabs(game, 'history') }}
   <nav class="chips" aria-label="Other days">{% if p.prev %}<a href="{{ url(p.prev.path) }}" rel="prev">← {{ p.prev.day.strftime('%a, %b %-d') }}</a>{% endif %}<a href="{{ url(game.path ~ 'history/') }}">All recent draws</a>{% if p.next %}<a href="{{ url(p.next.path) }}" rel="next">{{ p.next.day.strftime('%a, %b %-d') }} →</a>{% else %}<a href="{{ url(game.path) }}">Latest result</a>{% endif %}</nav>

@@ -54,6 +54,7 @@
     </nav>
   </div>
 </header>
+{% if jackpot_alerts and not lite %}<div class="jp-alert"><div class="wrap">{% for a in jackpot_alerts %}<p><strong>{{ a.game.name }} {{ a.text }}</strong> for {{ a.when }}. <a href="{{ url(a.game.path) }}">Results here right after the drawing</a>{% if tax_paths.get(a.game.id) %} · <a href="{{ url(tax_paths[a.game.id]) }}">After taxes</a>{% endif %}</p>{% endfor %}</div></div>{% endif %}
 {% block breadcrumbs %}{% endblock %}
 <main>
 {% block content %}{% endblock %}

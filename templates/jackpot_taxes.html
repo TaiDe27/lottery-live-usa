@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% set g = t.game %}{% set T = t.taxes %}{% set top = T.federal.brackets_single[-1] %}
+{% block title %}{{ g.name }} Jackpot After Taxes: {{ money(t.jackpot) }} ({{ t.draw_date.strftime('%b %-d') }}){% endblock %}
+{% block description %}What the {{ money(t.jackpot) }} {{ g.name }} jackpot pays after taxes: {{ usd(t.after_federal) }} after federal tax on the {{ money(t.cash) }} cash option, and take-home in every state, lump sum or annuity.{% endblock %}
+{% block breadcrumbs %}{{ m.breadcrumbs([('Home', '/'), (g.name, g.path), ('Jackpot after taxes', t.path)]) }}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>{{ g.name }} Jackpot After Taxes</h1>
+  <p class="lede">Estimated jackpot for {{ t.draw_date.strftime('%A, %B %-d, %Y') }}: <strong>{{ money(t.jackpot) }}</strong> (cash option {{ money(t.cash) }}).</p>
+</div></section>
+<div class="wrap">
+  {{ m.game_tabs(g, 'taxes') }}
+  <section class="block">
+    <h2>What a {{ money(t.jackpot) }} winner takes home</h2>
+    <table class="results-table kv">
+      <tbody>
+        <tr><th>Cash option (lump sum, before tax)</th><td>{{ usd(t.cash) }}</td></tr>
+        <tr><th>Federal tax withheld when you claim ({{ T.federal.withholding }}%)</th><td>−{{ usd(t.withheld) }}</td></tr>
+        <tr><th>Total federal income tax owed ({{ top[1] }}% top rate)</th><td>−{{ usd(t.federal) }}</td></tr>
+        <tr><th>After federal tax</th><td><strong>{{ usd(t.after_federal) }}</strong></td></tr>
+        <tr><th>After federal and state tax</th><td>{{ usd(t.worst.lump_net) }} ({{ t.worst.name }}) to {{ usd(t.best) }} ({{ t.zero_states|join(', ') }})</td></tr>
+      </tbody>
+    </table>
+    <p>The lottery withholds {{ T.federal.withholding }}% for the IRS when you claim, but a jackpot puts you in the top {{ top[1] }}% bracket, so roughly another {{ usd(t.federal - t.withheld) }} is due when you file. State tax depends on where you bought the ticket and where you live: see the table below.</p>
+  </section>
+
+  <section class="block" id="calculator">
+    <h2>Jackpot tax calculator</h2>
+    <div class="calc-form" data-tax-calc>
+      <label>Jackpot $ <input type="number" min="1" step="1000000" value="{{ t.jackpot|int }}" data-jackpot></label>
+      <label>State <select data-state>{% for r in t.rows %}<option value="{{ r.code }}">{{ r.name }}</option>{% endfor %}</select></label>
+      <label>Payout <select data-mode><option value="cash">Cash option (lump sum)</option><option value="annuity">Annuity (30 payments)</option></select></label>
+    </div>
+    <table class="results-table kv" aria-live="polite"><tbody data-out></tbody></table>
+    <p class="fine">The cash option is estimated at {{ '%.1f'|format(t.calc.ratio * 100) }}% of the jackpot, the ratio for the current drawing. Single filer, before deductions, without local income taxes.</p>
+  </section>
+
+  <section class="block">
+    <h2>{{ g.name }} {{ money(t.jackpot) }} jackpot after taxes by state</h2>
+    <table class="results-table">
+      <thead><tr><th>State</th><th>State tax rate</th><th>Cash option after all taxes</th><th>Annuity after all taxes (30 years)</th></tr></thead>
+      <tbody>{% for r in t.rows %}<tr><td>{% if r.slug %}<a href="{{ url('/' ~ r.slug ~ '/') }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td><td>{% if r.exempt %}0% (lottery exempt){% elif r.no_tax %}0% (no income tax){% else %}{{ r.rate }}%{% endif %}</td><td>{{ usd(r.lump_net) }}</td><td>{{ usd(r.annuity_net) }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <ul class="facts">
+      {% for r in t.rows if r.notes %}<li>{{ r.notes }}</li>{% endfor %}
+      {% if t.not_covered %}<li>{{ t.not_covered|join(' and ') }} {{ 'has its' if t.not_covered|length == 1 else 'have their' }} own tax systems and {{ 'is' if t.not_covered|length == 1 else 'are' }} not covered here.</li>{% endif %}
+      <li>If you live in a different state from the one where you bought the ticket, the state of purchase can tax the prize and your home state may tax it too, usually with a credit for the tax already paid.</li>
+    </ul>
+  </section>
+
+  <section class="block">
+    <h2>Lump sum or annuity?</h2>
+    <p>The {{ money(t.jackpot) }} headline is the annuity: 30 payments over 29 years, each 5% larger than the last, starting at about {{ usd(t.first_payment) }} and ending at about {{ usd(t.last_payment) }}. The first payment is about {{ usd(t.first_net_federal) }} after federal tax. The cash option pays {{ money(t.cash) }} now instead. Because each annuity payment is taxed in its own year, annuity totals above assume today's tax brackets stay the same for 30 years; real future rates may be higher or lower.</p>
+  </section>
+
+  <section class="block">
+    <h2>How these figures are calculated</h2>
+    <ul class="facts">
+      <li>Federal tax: {{ T.federal.year }} single-filer brackets (<a href="{{ T.federal.source_url }}" rel="nofollow">IRS Rev. Proc. 2025-32</a>), top rate {{ top[1] }}% on income over ${{ '{:,}'.format(top[0]) }}. No deductions, credits or other income.</li>
+      <li>State tax: each state's top income tax rate, from the <a href="{{ T.state_source_url }}" rel="nofollow">{{ T.state_source }}</a>. A jackpot is large enough that nearly all of it is taxed at the top rate.</li>
+      <li>California does not tax California Lottery prizes (<a href="{{ T.exempt.CA }}" rel="nofollow">Franchise Tax Board</a>). Florida, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming have no state income tax on lottery prizes.</li>
+      <li>Local income taxes (New York City, Yonkers, Maryland counties, many Ohio and Pennsylvania cities and others) are not included.</li>
+      <li>Rates checked {{ T.checked }}. Tax laws change; this is an estimate, not tax advice. Talk to a tax professional before claiming a large prize.</li>
+    </ul>
+  </section>
+
+  {{ e.faq([
+    ('How much is the ' ~ money(t.jackpot) ~ ' ' ~ g.name ~ ' jackpot after taxes?', 'The cash option is ' ~ money(t.cash) ~ '. After federal income tax (' ~ top[1]|string ~ '% top rate) that is about ' ~ usd(t.after_federal) ~ '. After state tax it ranges from about ' ~ usd(t.worst.lump_net) ~ ' in ' ~ t.worst.name ~ ' to ' ~ usd(t.best) ~ ' in states with no tax on lottery prizes.'),
+    ('How much federal tax is withheld from a ' ~ g.name ~ ' jackpot?', T.federal.withholding|string ~ '% is withheld when the prize is claimed, about ' ~ usd(t.withheld) ~ ' of the ' ~ money(t.cash) ~ ' cash option. The total federal tax is about ' ~ usd(t.federal) ~ ', so the rest is paid when the winner files.'),
+    ('Which states do not tax ' ~ g.name ~ ' winnings?', t.zero_states|join(', ') ~ '. California does not tax its own lottery prizes; the others have no state income tax.'),
+    ('Is the annuity or the cash option worth more after taxes?', 'Before investment returns, the annuity pays more in total (' ~ money(t.jackpot) ~ ' versus ' ~ money(t.cash) ~ ' before tax), but it is spread over 29 years. The cash option can be invested right away.'),
+  ], g.name ~ ' jackpot tax FAQ') }}
+  <p class="fine">Unofficial estimates. Jackpot and cash value are the lottery's estimates and can change before the drawing. Confirm prize amounts with your state lottery.</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var C = {{ t.calc|tojson_compact|safe }}, box = document.querySelector('[data-tax-calc]');
+  if (!box) return;
+  var out = document.querySelector('[data-out]');
+  function fed(a) {
+    var b = C.brackets, tax = 0;
+    for (var i = 0; i < b.length; i++) {
+      var lo = b[i][0], hi = i + 1 < b.length ? b[i + 1][0] : Infinity;
+      if (a <= lo) break;
+      tax += (Math.min(a, hi) - lo) * b[i][1] / 100;
+    }
+    return tax;
+  }
+  function usd(x) { return '$' + Math.round(x).toLocaleString('en-US'); }
+  function row(k, v) { return '<tr><th>' + k + '</th><td>' + v + '</td></tr>'; }
+  function run() {
+    var j = +box.querySelector('[data-jackpot]').value || 0, code = box.querySelector('[data-state]').value,
+        rate = C.rates[code] || 0, mode = box.querySelector('[data-mode]').value, html;
+    if (mode === 'cash') {
+      var cash = j * C.ratio, f = fed(cash), s = cash * rate / 100;
+      html = row('Cash option', usd(cash)) + row('Federal tax', '−' + usd(f)) + row('State tax (' + rate + '%)', '−' + usd(s)) +
+             row('You keep', '<strong>' + usd(cash - f - s) + '</strong>');
+    } else {
+      var first = j * C.g / (Math.pow(1 + C.g, C.n) - 1), total = 0, f1 = 0;
+      for (var i = 0; i < C.n; i++) {
+        var p = first * Math.pow(1 + C.g, i), net = p - fed(p) - p * rate / 100;
+        total += net; if (!i) f1 = net;
+      }
+      html = row('First payment', usd(first)) + row('First payment after taxes', usd(f1)) +
+             row('All ' + C.n + ' payments after taxes', '<strong>' + usd(total) + '</strong>');
+    }
+    out.innerHTML = html;
+  }
+  box.addEventListener('input', run);
+  run();
+})();
+</script>
+{% endblock %}

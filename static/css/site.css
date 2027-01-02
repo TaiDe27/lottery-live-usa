@@ -431,3 +431,5 @@ body.fc-open{overflow:hidden}
 .share-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 .share-status{font-size:14px;color:var(--blue-ink)}
 .cite{margin:8px 0 12px;padding:12px 16px;border-left:4px solid #1f6fe8;background:rgba(255,255,255,.6);border-radius:0 12px 12px 0;font-size:14px;word-break:break-word}
+.calc-form{display:flex;flex-wrap:wrap;gap:10px 18px;margin:6px 0 14px}.calc-form label{display:flex;align-items:center;gap:6px;font-weight:600}.calc-form input,.calc-form select{padding:7px 10px;border:1px solid var(--glass-line);border-radius:10px;font:inherit;background:#fff}.calc-form input{width:170px}
+.jp-alert{background:linear-gradient(90deg,#1559cc,#1f6fe8);color:#fff;font-size:14.5px}.jp-alert p{margin:0;padding:8px 0}.jp-alert a{color:#fff;text-decoration:underline}

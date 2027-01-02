@@ -22,6 +22,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from lotto import faq as faqs
 from lotto.draws import all_day_pages, day_links
+from lotto.jackpot import TAX_PAGE_GAMES, jackpot_alerts, jackpot_result, tax_page
 from lotto.flagship import DATASET_COPIES, FREQUENCY_PAGES, dataset_ld, frequency_faq, frequency_report, pick3_faq, pick3_report
 from lotto.content import bet_type_canonicals, title_numbers, state_head, pick_alias, alias_name, desc_name, state_short, fit_title, type_hubs, type_hub_faq, CLAIM_DATA, claim_for, claim_rows, box_hub, box_hub_faq, cashpop_hubs, time_hubs, time_hub_faq, enrich, hub_faq, latest_by_state, next_draws, recent_results, state_extra_faq, year_faq, year_page, money2, num, one_in, pct, years_text
 from lotto.model import US_ZONES, Site, format_money
@@ -268,7 +269,7 @@ class Builder:
             # Google Ads conversion measurement (static/js/ads.js): off unless ADS_TAG_ID is set (GitHub repo variables).
             ads={"id": os.environ.get("ADS_TAG_ID", "").strip(), "purchase": os.environ.get("ADS_LABEL_PURCHASE", "").strip(),
                  "app": os.environ.get("ADS_LABEL_APP", "").strip()},
-            one_in=one_in, money2=money2, pct=pct, num=num, years=years_text, rules_text=faqs.rules_text,
+            one_in=one_in, money2=money2, usd=lambda x: f"${x:,.0f}", jackpot_result=jackpot_result, tax_paths={}, pct=pct, num=num, years=years_text, rules_text=faqs.rules_text,
             game_faq=faqs.game_faq, history_faq=faqs.history_faq, time_faq=faqs.time_faq, odds_faq=faqs.odds_faq,
             stats_faq=faqs.stats_faq, state_faq=faqs.state_faq, hub_faq=hub_faq, year_faq=year_faq, recent_results=recent_results, next_draws=next_draws, state_extra_faq=state_extra_faq, claim_for=claim_for, title_numbers=title_numbers, state_head=state_head, pick_alias=pick_alias, alias_name=alias_name, desc_name=desc_name, state_short=state_short, fit_title=fit_title, frequency_faq=frequency_faq, dataset_ld=dataset_ld, dataset_copies=DATASET_COPIES, pick3_faq=pick3_faq, flagship_paths={}, day_paths={}, type_hub_faq=type_hub_faq,
             home_faq=lambda: faqs.home_faq(site), box_hub_faq=box_hub_faq, time_hub_faq=time_hub_faq,
@@ -314,6 +315,11 @@ class Builder:
         self.env.globals["type_hub_list"] = game_type_hubs
         # One page per drawing day (lotto/draws.py); computed first so results tables can link their dates to them.
         day_pages = all_day_pages(site)
+        # Jackpot-after-taxes pages (lotto/jackpot.py), made first so the game tabs can link to them.
+        tax_pages = [tp for tp in (tax_page(site, site.games[gid]) for gid in TAX_PAGE_GAMES if gid in site.games) if tp]
+        self.env.globals["tax_paths"] = {tp["game"]["id"]: tp["path"] for tp in tax_pages}
+        alerts = jackpot_alerts(site)
+        self.env.globals["jackpot_alerts"] = alerts
         self.env.globals["day_paths"] = day_links(day_pages)
         self.render("home.html", "/", lastmod=newest, multistate=site.multistate_games(), jackpots=site.jackpot_ranking()[:8],
                     by_state=latest_by_state(site), upcoming=next_draws(list(site.games.values()), 15))
@@ -371,8 +377,10 @@ class Builder:
                         state=g["home_state"], lite=True)
         for r in getattr(site, "retired_day_pages", []):
             self.write_redirect(r["path"], r["target"])
-        self.write_social_manifest(day_pages)
+        self.write_social_manifest(day_pages, alerts)
 
+        for tp in tax_pages:
+            self.render("jackpot_taxes.html", tp["path"], lastmod=tp["last"], t=tp, game=tp["game"])
         self.render("jackpots.html", "/jackpots/", lastmod=newest, jackpots=site.jackpot_ranking())
         self.render("tool_hub.html", "/quick-picks/", lastmod=newest, tool="quick-pick")
         self.render("tool_hub.html", "/check-numbers/", lastmod=newest, tool="checker")
@@ -422,7 +430,7 @@ class Builder:
             paths[r["game"]["id"] if "game" in r else "pick3"] = r["path"]
         self.env.globals["flagship_paths"] = paths
 
-    def write_social_manifest(self, day_pages: list):
+    def write_social_manifest(self, day_pages: list, alerts: list):
         """The last two days' day pages, for tools/social_post.py (written next to the site folder, not published)."""
         since = self.site.now.date() - timedelta(days=2)
         rows = []
@@ -438,6 +446,13 @@ class Builder:
                          "numbers": "; ".join(title_numbers(g, r["d"]) for r in reversed(p["draws"])),
                          "jackpot": format_money(d.get("jackpot")) if d.get("jackpot") else None,
                          "next_jackpot": (g.get("jackpot") or {}).get("text")})
+        tax_paths = self.env.globals["tax_paths"]
+        for a in alerts:
+            # One announcement per drawing: the key names the game and the drawing day.
+            g = a["game"]
+            rows.append({"kind": "alert", "url": f"{self.site_url}{g['path']}#jackpot-{a['day'].isoformat()}", "id": g["id"],
+                         "link": self.site_url + g["path"], "game": g["name"], "jackpot": a["text"], "cash": a["cash"],
+                         "when": a["when"], "tax_url": self.site_url + tax_paths[g["id"]] if g["id"] in tax_paths else None})
         self.out.with_name("social-days.json").write_text(json.dumps(rows, indent=1))
 
     def write_redirect(self, path: str, target: str):

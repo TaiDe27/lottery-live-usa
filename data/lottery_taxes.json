@@ -1,0 +1,243 @@
+{
+ "checked": "2027-01-02",
+ "federal": {
+  "year": 2026,
+  "withholding": 24,
+  "brackets_single": [
+   [
+    0,
+    10
+   ],
+   [
+    12400,
+    12
+   ],
+   [
+    50400,
+    22
+   ],
+   [
+    105700,
+    24
+   ],
+   [
+    201775,
+    32
+   ],
+   [
+    256225,
+    35
+   ],
+   [
+    640600,
+    37
+   ]
+  ],
+  "source": "IRS Rev. Proc. 2025-32 (tax year 2026)",
+  "source_url": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2026-including-amendments-from-the-one-big-beautiful-bill"
+ },
+ "state_source": "Tax Foundation, State Individual Income Tax Rates and Brackets, as of January 1, 2026 (top rate)",
+ "state_source_url": "https://taxfoundation.org/data/all/state/state-income-tax-rates-2026/",
+ "exempt": {
+  "CA": "https://www.ftb.ca.gov/file/personal/income-types/gambling.html"
+ },
+ "no_income_tax": [
+  "FL",
+  "NH",
+  "SD",
+  "TN",
+  "TX",
+  "WA",
+  "WY"
+ ],
+ "states": {
+  "AZ": {
+   "rate": 2.5,
+   "notes": null
+  },
+  "AR": {
+   "rate": 3.9,
+   "notes": null
+  },
+  "CA": {
+   "rate": 0,
+   "notes": "California does not tax California Lottery prizes, including Powerball and Mega Millions (Franchise Tax Board)."
+  },
+  "CO": {
+   "rate": 4.4,
+   "notes": null
+  },
+  "CT": {
+   "rate": 6.99,
+   "notes": null
+  },
+  "DE": {
+   "rate": 6.6,
+   "notes": null
+  },
+  "DC": {
+   "rate": 10.75,
+   "notes": null
+  },
+  "FL": {
+   "rate": 0,
+   "notes": null
+  },
+  "GA": {
+   "rate": 5.19,
+   "notes": null
+  },
+  "ID": {
+   "rate": 5.3,
+   "notes": null
+  },
+  "IL": {
+   "rate": 4.95,
+   "notes": null
+  },
+  "IN": {
+   "rate": 2.95,
+   "notes": "Indiana counties add a local income tax, not included here."
+  },
+  "IA": {
+   "rate": 3.8,
+   "notes": null
+  },
+  "KS": {
+   "rate": 5.58,
+   "notes": null
+  },
+  "KY": {
+   "rate": 3.5,
+   "notes": null
+  },
+  "LA": {
+   "rate": 3.0,
+   "notes": null
+  },
+  "ME": {
+   "rate": 7.15,
+   "notes": null
+  },
+  "MD": {
+   "rate": 6.5,
+   "notes": "Maryland counties add a local income tax, not included here."
+  },
+  "MA": {
+   "rate": 9.0,
+   "notes": "Massachusetts: 5%, plus a 4% surtax on income over $1,083,150 (9% top rate)."
+  },
+  "MI": {
+   "rate": 4.25,
+   "notes": null
+  },
+  "MN": {
+   "rate": 9.85,
+   "notes": null
+  },
+  "MS": {
+   "rate": 4.0,
+   "notes": null
+  },
+  "MO": {
+   "rate": 4.7,
+   "notes": null
+  },
+  "MT": {
+   "rate": 5.65,
+   "notes": null
+  },
+  "NE": {
+   "rate": 4.55,
+   "notes": null
+  },
+  "NH": {
+   "rate": 0,
+   "notes": null
+  },
+  "NJ": {
+   "rate": 10.75,
+   "notes": null
+  },
+  "NM": {
+   "rate": 5.9,
+   "notes": null
+  },
+  "NY": {
+   "rate": 10.9,
+   "notes": "New York City and Yonkers residents also owe local income tax, not included here."
+  },
+  "NC": {
+   "rate": 3.99,
+   "notes": null
+  },
+  "ND": {
+   "rate": 2.5,
+   "notes": null
+  },
+  "OH": {
+   "rate": 2.75,
+   "notes": "Many Ohio cities add a local income tax, not included here."
+  },
+  "OK": {
+   "rate": 4.5,
+   "notes": null
+  },
+  "OR": {
+   "rate": 9.9,
+   "notes": null
+  },
+  "PA": {
+   "rate": 3.07,
+   "notes": "Pennsylvania has taxed lottery cash prizes at 3.07% since January 1, 2016 (Act 84 of 2016)."
+  },
+  "RI": {
+   "rate": 5.99,
+   "notes": null
+  },
+  "SC": {
+   "rate": 6.0,
+   "notes": null
+  },
+  "SD": {
+   "rate": 0,
+   "notes": null
+  },
+  "TN": {
+   "rate": 0,
+   "notes": null
+  },
+  "TX": {
+   "rate": 0,
+   "notes": null
+  },
+  "VT": {
+   "rate": 8.75,
+   "notes": null
+  },
+  "VA": {
+   "rate": 5.75,
+   "notes": null
+  },
+  "WA": {
+   "rate": 0,
+   "notes": "No state income tax on wages or lottery prizes (Washington taxes only certain capital gains)."
+  },
+  "WV": {
+   "rate": 4.82,
+   "notes": null
+  },
+  "WI": {
+   "rate": 7.65,
+   "notes": null
+  },
+  "WY": {
+   "rate": 0,
+   "notes": null
+  }
+ },
+ "not_covered": [
+  "PR",
+  "VI"
+ ]
+}

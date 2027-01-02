@@ -56,6 +56,7 @@
   <a href="{{ url(time_url(game)) }}" class="{{ 'on' if active == 'time' }}">Drawing Time</a>
   {% if game.payout_rows %}<a href="{{ url(game.path ~ 'odds/') }}" class="{{ 'on' if active == 'odds' }}">Prizes &amp; Odds</a>{% endif %}
   {% if game.stats %}<a href="{{ url(game.path ~ 'statistics/') }}" class="{{ 'on' if active == 'stats' }}">Hot &amp; Cold</a>{% endif %}
+  {% if tax_paths.get(game.id) %}<a href="{{ url(tax_paths[game.id]) }}" class="{{ 'on' if active == 'taxes' }}">After Taxes</a>{% endif %}
 </nav>
 {%- endmacro %}
 
@@ -81,4 +82,15 @@
 {# A results-table date, linked to that drawing day's page when there is one (lotto/draws.py). #}
 {% macro draw_date(game, d, fmt='%a, %b %-d, %Y') -%}
 {% set dp = (day_paths.get(game.id) or {}).get(d.drawDate.strftime('%Y-%m-%d')) %}{% if dp %}<a href="{{ url(dp) }}">{{ d.drawDate.strftime(fmt) }}</a>{% else %}{{ d.drawDate.strftime(fmt) }}{% endif %}
+{%- endmacro %}
+
+
+{# "Did anyone win?" from lotto/jackpot.py jackpot_result: the lottery's jackpot-tier winner count, or the rollover. #}
+{% macro jackpot_answer(game, d) -%}
+{% set r = jackpot_result(game, d) %}{% if r %}
+<div class="note jp-answer"><strong>Did anyone win the {{ game.name }} jackpot?</strong>
+{% if r.won %}Yes: {% if r.count %}{{ r.count }} ticket{{ 's' if r.count > 1 }} matched every number{% else %}the jackpot was won{% endif %}{% if r.states %}, sold in {{ r.states|join(', ') }}{% endif %} ({{ money(r.jackpot) }} jackpot).
+{% else %}No, nobody matched every number for the {{ money(r.jackpot) }} jackpot{% if r.next %}, so it rolls over to {{ money(r.next) }}{% if tax_paths.get(game.id) and d is sameas game.latest %} (<a href="{{ url(tax_paths[game.id]) }}">{{ money(r.next) }} after taxes</a>){% endif %}{% endif %}.{% endif %}
+{% for o in r.others %} {{ o.tier }}: {{ o.count }} winner{{ 's' if o.count != 1 }}{% if o.states %} ({{ o.states|join(', ') }}){% endif %}.{% endfor %}</div>
+{% endif %}
 {%- endmacro %}
