@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% import "_extra.html" as e %}
+{% set x = game.x %}{% set d0 = p.draws[0].d %}
+{% set day_long = p.day.strftime('%A, %B %-d, %Y') %}{% set day_short = p.day.strftime('%b %-d, %Y') %}
+{% set day_num = p.day.month ~ '/' ~ p.day.day ~ '/' ~ p.day.strftime('%y') %}
+{% set alias = pick_alias(game) %}{% set nm = alias_name(game) if alias else game.display_name %}
+{% set several = p.draws|length > 1 %}
+{% block title %}{{ fit_title(nm ~ ' Numbers ' ~ day_short ~ ': ' ~ title_numbers(game, d0) if not several else '', game.display_name ~ ' Numbers ' ~ day_short ~ ': ' ~ title_numbers(game, d0) if not several else '', game.display_name ~ ' Winning Numbers ' ~ day_short, game.display_name ~ ' ' ~ day_short) }}{% endblock %}
+{% block description %}{{ desc_name(game) }} winning numbers for {{ day_long }} ({{ day_num }}): {% for r in p.draws|reverse %}{{ title_numbers(game, r.d) }}{{ '; ' if not loop.last }}{% endfor %}.{% if p.draws[0].winners is not none %} {{ '{:,}'.format(p.draws[0].winners) }} winning plays and the prize for every tier.{% elif d0.jackpot %} Jackpot {{ money(d0.jackpot) }}.{% endif %} When each number was last drawn, and the other results of the day.{% endblock %}
+{% block breadcrumbs %}{% if state and not game.is_multistate %}{{ m.breadcrumbs([('Home', '/'), (state.name, '/' ~ state.slug ~ '/'), (game.name, game.path), (day_short, p.path)]) }}{% else %}{{ m.breadcrumbs([('Home', '/'), (game.name, game.path), (day_short, p.path)]) }}{% endif %}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <h1>{{ game.display_name }} Numbers for {{ day_long }}</h1>
+  <p class="lede">{% if several %}The {{ p.draws|length }} {{ game.name }} drawings of {{ day_num }}{% else %}The {{ game.name }} drawing of {{ day_num }}{% endif %}{% if game.draw_time_local %}, drawn at {{ game.draw_time_local }} {{ game.tz_abbr }}{% endif %}.</p>
+</div></section>
+<div class="wrap">
+  {% for r in p.draws %}{% set d = r.d %}
+  <div class="result-card">
+    <div class="rc-main">
+      <div class="rc-label">{% if several %}{{ d.drawDate.strftime('%-I:%M %p') }} {{ game.tz_abbr }} · {% endif %}Winning numbers · {{ p.day.strftime('%a, %b %-d, %Y') }}</div>
+      {{ m.balls(game, d, 'lg') }}
+      {% if d.jackpot %}<div class="jackpot"><span>Jackpot</span><b>{{ money(d.jackpot) }}</b></div>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {{ m.game_tabs(game, 'history') }}
+  <nav class="chips" aria-label="Other days">{% if p.prev %}<a href="{{ url(p.prev.path) }}" rel="prev">← {{ p.prev.day.strftime('%a, %b %-d') }}</a>{% endif %}<a href="{{ url(game.path ~ 'history/') }}">All recent draws</a>{% if p.next %}<a href="{{ url(p.next.path) }}" rel="next">{{ p.next.day.strftime('%a, %b %-d') }} →</a>{% else %}<a href="{{ url(game.path) }}">Latest result</a>{% endif %}</nav>
+
+  {% for r in p.draws %}{% set d = r.d %}{% set f = r.facts %}
+  <section class="block">
+    <h2>{% if several %}{{ d.drawDate.strftime('%-I:%M %p') }} drawing{% else %}This drawing{% endif %} at a glance</h2>
+    <table class="results-table kv"><tbody>
+      <tr><th>Winning numbers</th><td>{{ title_numbers(game, d) }}</td></tr>
+      {% if x.cls in ('lotto', 'keno') and f.a %}
+      <tr><th>Sum of the main numbers</th><td>{{ f.a }}{% if x.an and x.an.sum_mean_theory %} (all combinations average {{ x.an.sum_mean_theory }}){% endif %}</td></tr>
+      <tr><th>Odd-even</th><td>{{ f.b }}</td></tr>
+      <tr><th>Low-high</th><td>{{ f.c }}{% if r.pool %} (low is {{ r.pool[0] }}–{{ x.an.mid if x.an else '' }}){% endif %}</td></tr>
+      <tr><th>Repeated from the previous draw</th><td>{{ f.d if f.d and f.d != '—' else 'none' }}</td></tr>
+      <tr><th>Spread (highest − lowest)</th><td>{{ f.e }}</td></tr>
+      {% elif x.cls == 'digits' and f.a %}
+      <tr><th>Digit sum</th><td>{{ f.a }}</td></tr>
+      <tr><th>Box type</th><td>{{ f.b }}{% if f.b != 'single' %}: a box ticket on these digits won in any of {{ f.b|replace('-way', '') }} orders{% endif %}</td></tr>
+      <tr><th>Box order</th><td>{{ f.c }}</td></tr>
+      <tr><th>Front pair · back pair</th><td>{{ f.d }} · {{ f.e }}</td></tr>
+      {% endif %}
+      {% if d.multiplier %}<tr><th>{{ (game.power_play or {}).get('name') or game.multiplier_label or 'Multiplier' }}</th><td>{{ d.multiplier }}x</td></tr>{% endif %}
+      {% if d.jackpot %}<tr><th>Jackpot</th><td>{{ money(d.jackpot) }}</td></tr>{% endif %}
+      {% if r.winners is not none %}<tr><th>Winning plays reported</th><td>{{ '{:,}'.format(r.winners) }}</td></tr>{% endif %}
+    </tbody></table>
+  </section>
+
+  {% if r.prizes %}
+  <section class="block">
+    <h2>Prizes paid{% if several %} · {{ d.drawDate.strftime('%-I:%M %p') }}{% endif %}</h2>
+    <p>What one winning play won in each prize tier of the {{ day_num }} drawing, and how many plays won it, as the lottery reported.</p>
+    <table class="results-table"><thead><tr><th>Tier</th><th>Prize per winning play</th><th>Winners</th></tr></thead>
+      <tbody>{% for t in r.prizes %}<tr><td>{{ t.label }}{% if t.varies %} <span class="fine">varies</span>{% endif %}</td><td>{{ t.prize }}</td><td>{{ t.winners }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+
+  {% if r.gaps %}
+  <section class="block">
+    <h2>When these numbers were last drawn</h2>
+    <p>Checked against the {{ '{:,}'.format(r.n_before) }} {{ game.name }} drawings on file before this one (since {{ p.first_on_file.strftime('%B %-d, %Y') }}).</p>
+    <table class="results-table"><thead><tr><th>Number</th><th>Previously drawn</th><th>Draws since</th></tr></thead>
+      <tbody>{% for g in r.gaps %}<tr><td>{{ g.n }}</td><td>{{ g.last.strftime('%a, %b %-d, %Y') if g.last else 'not in earlier draws on file' }}</td><td>{{ g.ago if g.ago is not none else '—' }}</td></tr>{% endfor %}
+      {% for g in r.special_gaps %}<tr><td>{{ g.n }} ({{ (game.pick or {}).get('specialName') or 'bonus' }})</td><td>{{ g.last.strftime('%a, %b %-d, %Y') if g.last else 'not in earlier draws on file' }}</td><td>{{ g.ago if g.ago is not none else '—' }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% elif x.cls == 'digits' and r.facts.a %}
+  <section class="block">
+    <h2>Has {{ d.mainNumbers|join('-') }} come up before?</h2>
+    <p>Checked against the {{ '{:,}'.format(r.n_before) }} {{ game.name }} drawings on file before this one (since {{ p.first_on_file.strftime('%B %-d, %Y') }}).</p>
+    <ul class="facts">
+      <li><strong>Exact order {{ d.mainNumbers|join('') }}:</strong> {% if r.straight_before %}drawn {{ r.straight_before|length }} time{{ 's' if r.straight_before|length > 1 }} before, most recently on {{ r.straight_before[-1].strftime('%B %-d, %Y') }}.{% else %}not drawn before in the draws on file.{% endif %}</li>
+      <li><strong>Any order (box {{ r.facts.c }}):</strong> {% if r.box_before %}drawn {{ r.box_before|length }} time{{ 's' if r.box_before|length > 1 }} before, most recently on {{ r.box_before[-1].strftime('%B %-d, %Y') }}.{% else %}not drawn before in any order in the draws on file.{% endif %}</li>
+    </ul>
+  </section>
+  {% endif %}
+  {% endfor %}
+
+  {% if p.same_day %}
+  <section class="block">
+    <h2>Other {{ p.where_label }} results on {{ p.day.strftime('%B %-d, %Y') }}</h2>
+    <table class="results-table"><thead><tr><th>Game</th><th>Winning numbers</th></tr></thead>
+      <tbody>{% for q in p.same_day %}<tr><td><a href="{{ url(q.path) }}">{{ q.game.display_name if p.where == 'multi' or p.where.startswith('regional') else q.game.name }}</a></td><td>{% for r in q.draws %}{{ title_numbers(q.game, r.d) }}{{ '; ' if not loop.last }}{% endfor %}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+
+  <section class="block">
+    <h2>More {{ game.name }}</h2>
+    <ul class="facts">
+      <li><a href="{{ url(game.path) }}">Latest {{ game.name }} result and next drawing</a></li>
+      {% if game.checker_supported %}<li><a href="{{ url(game.path) }}#check">Check your numbers against the last {{ game.drawings|length }} drawings</a></li>{% endif %}
+      <li><a href="{{ url(game.path ~ 'history/') }}">Past {{ game.drawings|length }} {{ game.name }} results</a>{% for y in x.years if y.year == p.day.year %} · <a href="{{ url(game.path ~ y.year ~ '/') }}">all {{ y.year }} results</a>{% endfor %}</li>
+      {% if game.payout_rows %}<li><a href="{{ url(game.path ~ 'odds/') }}">{{ game.name }} prizes and odds</a></li>{% endif %}
+      {% if state and not game.is_multistate %}<li><a href="{{ url('/' ~ state.slug ~ '/') }}">All {{ state.name }} lottery results</a></li>{% endif %}
+    </ul>
+  </section>
+  <p class="fine">Data: official {{ game.display_name }} results. Lottery drawings are random: past results do not change the odds of any future drawing. Always check a ticket with the official lottery before throwing it away.</p>
+</div>
+{% endblock %}

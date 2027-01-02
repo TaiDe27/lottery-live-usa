@@ -77,3 +77,8 @@
 </div>
 {%- endmacro %}
 
+
+{# A results-table date, linked to that drawing day's page when there is one (lotto/draws.py). #}
+{% macro draw_date(game, d, fmt='%a, %b %-d, %Y') -%}
+{% set dp = (day_paths.get(game.id) or {}).get(d.drawDate.strftime('%Y-%m-%d')) %}{% if dp %}<a href="{{ url(dp) }}">{{ d.drawDate.strftime(fmt) }}</a>{% else %}{{ d.drawDate.strftime(fmt) }}{% endif %}
+{%- endmacro %}
