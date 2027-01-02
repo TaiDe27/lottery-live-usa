@@ -11,7 +11,7 @@ import json
 import os
 import re
 import shutil
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlparse
@@ -371,6 +371,7 @@ class Builder:
                         state=g["home_state"], lite=True)
         for r in getattr(site, "retired_day_pages", []):
             self.write_redirect(r["path"], r["target"])
+        self.write_social_manifest(day_pages)
 
         self.render("jackpots.html", "/jackpots/", lastmod=newest, jackpots=site.jackpot_ranking())
         self.render("tool_hub.html", "/quick-picks/", lastmod=newest, tool="quick-pick")
@@ -420,6 +421,24 @@ class Builder:
                 target.write_text(text)
             paths[r["game"]["id"] if "game" in r else "pick3"] = r["path"]
         self.env.globals["flagship_paths"] = paths
+
+    def write_social_manifest(self, day_pages: list):
+        """The last two days' day pages, for tools/social_post.py (written next to the site folder, not published)."""
+        since = self.site.now.date() - timedelta(days=2)
+        rows = []
+        for p in day_pages:
+            if p["day"] < since:
+                continue
+            g, d = p["game"], p["draws"][0]["d"]
+            state = g["home_state"] if p["where"] not in ("multi",) and not p["where"].startswith("regional") else None
+            rows.append({"url": self.site_url + p["path"], "id": g["id"], "day": p["day"].isoformat(),
+                         "drawn": d["drawDate"].isoformat(), "where": p["where"], "where_label": p["where_label"],
+                         "state_url": self.site_url + f"/{state['slug']}/" if state else None,
+                         "game": g["display_name"] if not state else g["name"], "type": g["type"],
+                         "numbers": "; ".join(title_numbers(g, r["d"]) for r in reversed(p["draws"])),
+                         "jackpot": format_money(d.get("jackpot")) if d.get("jackpot") else None,
+                         "next_jackpot": (g.get("jackpot") or {}).get("text")})
+        self.out.with_name("social-days.json").write_text(json.dumps(rows, indent=1))
 
     def write_redirect(self, path: str, target: str):
         """A retired page: instant refresh to its replacement, canonical there, not in the sitemap."""

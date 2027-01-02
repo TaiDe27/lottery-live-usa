@@ -52,6 +52,11 @@ jobs:
           name: indexnow-urls
           path: indexnow-urls.txt
           retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: social-days
+          path: social-days.json
+          retention-days: 1
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -78,3 +83,33 @@ jobs:
           name: indexnow-urls
       - name: Submit to IndexNow
         run: python3 tools/indexnow.py submit --urls indexnow-urls.txt --site-url https://lotteryliveusa.com
+
+  # Post new results to the social accounts (tools/social_post.py), after they are live. Each platform runs only
+  # once its secrets are set; until then new results are just recorded as posted.
+  social:
+    needs: deploy
+    runs-on: ubuntu-latest
+    if: vars.SITE_URL == 'https://lotteryliveusa.com'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: social-days
+      - uses: actions/cache/restore@v4
+        with:
+          path: posted.txt
+          key: social-posted-${{ github.run_id }}
+          restore-keys: social-posted-
+      - name: Post new results
+        env:
+          BSKY_HANDLE: ${{ secrets.BSKY_HANDLE }}
+          BSKY_APP_PASSWORD: ${{ secrets.BSKY_APP_PASSWORD }}
+          THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+        run: python3 tools/social_post.py --days social-days.json --posted posted.txt
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: posted.txt
+          key: social-posted-${{ github.run_id }}-${{ github.run_attempt }}

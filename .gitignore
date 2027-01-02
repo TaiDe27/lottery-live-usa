@@ -7,3 +7,4 @@ __pycache__/
 backend/.secrets.env
 backend/.aws-sam/
 backend/samconfig.toml
+social-days.json
