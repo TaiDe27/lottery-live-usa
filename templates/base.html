@@ -9,7 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Lottery Live USA">
 <meta property="og:title" content="{{ self.title() }}">
-<meta property="og:description" content="{{ self.description() }}">
+{% if not lite %}<meta property="og:description" content="{{ self.description() }}">{% endif %}
 <meta property="og:url" content="{{ abs_url(canonical or path) }}">
 <meta name="apple-itunes-app" content="app-id=6827471850">
 {% if google_site_verification and path == '/' %}<meta name="google-site-verification" content="{{ google_site_verification }}">{% endif %}
@@ -30,12 +30,12 @@
     <nav class="mainnav">
       <a href="{{ url('/powerball/') }}">Powerball</a>
       <a href="{{ url('/mega-millions/') }}">Mega Millions</a>
-      <details class="states-menu">
+      {% if lite %}<a href="{{ url('/') }}#states">States</a>{% else %}<details class="states-menu">
         <summary>States</summary>
         <div class="states-grid">
           {% for s in site.states %}<a href="{{ url('/' ~ s.slug ~ '/') }}">{{ s.name }}</a>{% endfor %}
         </div>
-      </details>
+      </details>{% endif %}
       <a href="{{ url('/jackpots/') }}">Jackpots</a>
       <details class="states-menu tools-menu">
         <summary>Lottery Wheels</summary>
@@ -72,15 +72,15 @@
     <nav class="footer-nav">
       <a href="{{ url('/') }}">Home</a>
       <a href="{{ url('/jackpots/') }}">Jackpots</a>
-      <a href="{{ url('/where-to-play/') }}">Where to Play</a>
+      {% if not lite %}<a href="{{ url('/where-to-play/') }}">Where to Play</a>
       <a href="{{ url('/draw-times/') }}">Draw Times</a>
       <a href="{{ url('/lottery-wheels/') }}">Lottery Wheels</a>
       <a href="{{ url('/how-to-check-lottery-tickets/') }}">How to Check a Ticket</a>
       <a href="{{ url('/how-to-claim-lottery-prizes/') }}">Claim Deadlines</a>
-      <a href="{{ url('/about/') }}">About &amp; Disclaimer</a>
+      {% endif %}<a href="{{ url('/about/') }}">About &amp; Disclaimer</a>
       <a href="{{ url('/terms/') }}">Terms of Service</a>
       <a href="{{ url('/privacy/') }}">Privacy Policy</a>
-      <a href="{{ url('/refund-policy/') }}">Refund Policy</a>
+      {% if not lite %}<a href="{{ url('/refund-policy/') }}">Refund Policy</a>{% endif %}
       <a href="{{ url('/contact/') }}">Contact</a>
     </nav>
     <p class="disclaimer"><strong>Please note:</strong> Results shown here are unofficial. Always confirm winning numbers and prize amounts with the official lottery in your state before discarding or claiming a ticket. Lottery Live USA is an independent results service and is not endorsed by, affiliated with, or approved by any state or multi-state lottery. All trademarks belong to their respective owners. Must be 18+ (19+ in some states, 21+ in Arizona, Iowa and Louisiana) to play. If you or someone you know has a gambling problem, call 1-800-GAMBLER.</p>

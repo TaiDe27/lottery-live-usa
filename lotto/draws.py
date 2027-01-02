@@ -5,13 +5,17 @@ only shows the latest draw and moves on. Each page holds that day's real data on
 winners the lottery reported for it, the jackpot, how the draw compares with the game's own history (when each
 number was last drawn, when this exact result last came up), and the other results of the same day.
 
-Pages start at FIRST_DRAW_DAY and are kept from then on; draws before it stay on the year and history pages."""
+Pages start at FIRST_DRAW_DAY and are kept for KEEP_DAYS (the site's size limit: GitHub Pages stops at 1 GB, and a
+day's numbers are rarely searched a year later). An expired day page becomes a small redirect to the game's year page
+for RETIRED_DAYS more, then goes away; every draw stays listed on the year and history pages."""
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 
 from .content import join_words, archive_draws, draw_prize_rows, draw_row_facts, draw_winners_total, pool_range
 
 FIRST_DRAW_DAY = date(2026, 12, 1)
+KEEP_DAYS = 365
+RETIRED_DAYS = 365
 MAX_DRAWS_PER_DAY = 2  # games drawn more often (Cash Pop sessions in one feed, every-few-minutes games) get no day pages
 
 
@@ -31,8 +35,9 @@ def _history(game: dict) -> list[dict]:
     return sorted(draws, key=lambda d: d["drawDate"])
 
 
-def game_day_pages(game: dict) -> list[dict]:
-    """The game's day pages, oldest first, each with the facts computed from the draws before it."""
+def game_day_pages(game: dict, today: date | None = None) -> list[dict]:
+    """The game's day pages, oldest first, each with the facts computed from the draws before it. Days older than
+    KEEP_DAYS come back as {"retired": True} entries (path and redirect target only)."""
     if not _eligible(game):
         return []
     hist = _history(game)
@@ -72,13 +77,22 @@ def game_day_pages(game: dict) -> list[dict]:
             box.setdefault(tuple(sorted(nums)), []).append(day)
         prev = d
     out = [pages[k] for k in sorted(pages)]
+    if today is not None:
+        keep_from, drop_before = today - timedelta(days=KEEP_DAYS), today - timedelta(days=KEEP_DAYS + RETIRED_DAYS)
+        years = {y["year"] for y in (game.get("x") or {}).get("years", [])}
+        retired = [{"retired": True, "path": p["path"], "game": game,
+                    "target": f"{game['path']}{p['day'].year}/" if p["day"].year in years else f"{game['path']}history/"}
+                   for p in out if drop_before <= p["day"] < keep_from]
+        out = [p for p in out if p["day"] >= keep_from]
+    else:
+        retired = []
     for p in out:
         p["draws"].reverse()  # newest draw of the day first, like every other list on the site
         p["first_on_file"] = hist[0]["drawDate"].date()
         p["on_file"] = len(hist)
     for a, b in zip(out, out[1:]):
         a["next"], b["prev"] = b, a
-    return out
+    return out + retired
 
 
 def _gap(n: int, last: dict, i: int) -> dict:
@@ -88,9 +102,11 @@ def _gap(n: int, last: dict, i: int) -> dict:
 
 def all_day_pages(site) -> list[dict]:
     """Every game's day pages, with the same day's other results (same state, or the multi-state games) attached."""
-    pages = []
+    pages, retired = [], []
     for g in site.games.values():
-        pages += game_day_pages(g)
+        for p in game_day_pages(g, site.now.date()):
+            (retired if p.get("retired") else pages).append(p)
+    site.retired_day_pages = retired
     groups: dict[tuple, list] = {}
     for p in pages:
         g = p["game"]

@@ -45,7 +45,7 @@
   {% endfor %}
   </div>
 
-  <section class="block">
+  <section class="block" id="states">
     <h2>Find your state lottery</h2>
     <div class="state-grid">{% for s in site.states %}<a href="{{ url('/' ~ s.slug ~ '/') }}"><b>{{ s.code }}</b>{{ s.name }}</a>{% endfor %}</div>
   </section>

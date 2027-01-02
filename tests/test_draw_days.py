@@ -22,10 +22,23 @@ def game(**kw):
 
 
 class DayPageTests(unittest.TestCase):
-    def pages(self, g, hist):
+    def pages(self, g, hist, today=None):
         g["drawings"] = list(reversed(hist))
         with mock.patch.object(draws, "_history", return_value=hist):
-            return draws.game_day_pages(g)
+            return draws.game_day_pages(g, today)
+
+    def test_old_days_redirect_to_the_year_page_then_go(self):
+        from datetime import date
+        g = game(x={"years": [{"year": 2026}]})
+        hist = [draw("2026-12-01", (1, 2, 3)), draw("2026-12-02", (4, 5, 6)), draw("2027-12-03", (7, 8, 9))]
+        ps = self.pages(g, hist, today=date(2027, 12, 2))  # keeps 2026-12-02 onward
+        live = [p for p in ps if not p.get("retired")]
+        old = [p for p in ps if p.get("retired")]
+        self.assertEqual([p["day"].isoformat() for p in live], ["2026-12-02", "2027-12-03"])
+        self.assertNotIn("prev", live[0])
+        self.assertEqual([(p["path"], p["target"]) for p in old], [("/texas/pick-3-night/2026-12-01/", "/texas/pick-3-night/2026/")])
+        ps = self.pages(g, hist, today=date(2028, 12, 1))  # (2028 is a leap year) a year after expiry the redirect is gone too
+        self.assertEqual([p["path"] for p in ps if p.get("retired")], ["/texas/pick-3-night/2026-12-02/"])
 
     def test_only_draws_from_first_day_on_get_pages(self):
         hist = [draw("2026-11-30", (1, 2, 3)), draw("2026-12-01", (4, 5, 6)), draw("2026-12-02", (7, 8, 9))]

@@ -284,6 +284,9 @@ class Builder:
         """lastmod: when the page's data last changed (the newest draw it shows), for the sitemap; None leaves it out
         (pages whose content only changes with a site release)."""
         html = self.env.get_template(template).render(path=path, **ctx)
+        if ctx.get("lite"):
+            # Many small pages (lotto/draws.py): drop the indentation between tags to keep the site under its size limit.
+            html = re.sub(r">\s+<", "><", html)
         target = self.out / path.lstrip("/") / "index.html" if path.endswith("/") else self.out / path.lstrip("/")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(html)
@@ -362,7 +365,9 @@ class Builder:
         for p in day_pages:
             g = p["game"]
             self.render("draw_day.html", p["path"], lastmod=(p["next"]["day"] if p.get("next") else p["day"]), p=p, game=g,
-                        state=g["home_state"])
+                        state=g["home_state"], lite=True)
+        for r in getattr(site, "retired_day_pages", []):
+            self.write_redirect(r["path"], r["target"])
 
         self.render("jackpots.html", "/jackpots/", lastmod=newest, jackpots=site.jackpot_ranking())
         self.render("tool_hub.html", "/quick-picks/", lastmod=newest, tool="quick-pick")
@@ -412,6 +417,17 @@ class Builder:
                 target.write_text(text)
             paths[r["game"]["id"] if "game" in r else "pick3"] = r["path"]
         self.env.globals["flagship_paths"] = paths
+
+    def write_redirect(self, path: str, target: str):
+        """A retired page: instant refresh to its replacement, canonical there, not in the sitemap."""
+        out = self.out / path.strip("/") / "index.html"
+        if out.exists():
+            raise SystemExit(f"redirect {out} would overwrite a real page")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        url = escape(self.site_url + target)
+        out.write_text(f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Moved</title>'
+                       f'<link rel="canonical" href="{url}"><meta http-equiv="refresh" content="0; url={url}">'
+                       f'</head><body><p>See <a href="{url}">{url}</a>.</p></body></html>\n')
 
     def write_moved_pages(self):
         """Games whose URL changed (slug fix 2026-12-28): every old page sends visitors and Google to the new one.
