@@ -246,6 +246,9 @@ def game_payload(game: dict) -> dict:
     }
 
 
+DAY_PATH = re.compile(r"/(\d{4}-\d{2})-\d{2}/$")  # day pages (lotto/draws.py): /<game>/<yyyy-mm-dd>/
+
+
 class Builder:
     def __init__(self, site: Site, out: Path, site_url: str):
         self.site, self.out = site, out
@@ -450,10 +453,26 @@ class Builder:
                                   f'</head><body><p>This page moved to <a href="{url}">{url}</a>.</p></body></html>\n')
 
     def write_seo_files(self):
-        urls = "\n".join(f"  <url><loc>{escape(self.site_url + p)}</loc>" + (f"<lastmod>{m}</lastmod>" if m else "") + "</url>"
-                          for p, m in self.pages)
+        """sitemap.xml is an index: sitemap-pages.xml for the site's regular pages, one sitemap-days-<yyyy-mm>.xml per
+        month of day pages (a sitemap file may list at most 50,000 URLs; a closed month's file then stops changing)."""
+        groups: dict[str, list] = {}
+        for p, m in self.pages:
+            day = DAY_PATH.search(p)
+            groups.setdefault(f"sitemap-days-{day.group(1)}.xml" if day else "sitemap-pages.xml", []).append((p, m))
+        index = []
+        for name in sorted(groups, key=lambda n: (n != "sitemap-pages.xml", n)):
+            rows = groups[name]
+            if len(rows) > 50000:
+                raise SystemExit(f"{name} would list {len(rows)} URLs; a sitemap file may list at most 50,000")
+            urls = "\n".join(f"  <url><loc>{escape(self.site_url + p)}</loc>" + (f"<lastmod>{m}</lastmod>" if m else "") + "</url>"
+                              for p, m in rows)
+            (self.out / name).write_text(
+                f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n')
+            newest = max((m for _, m in rows if m), default=None)
+            index.append(f"  <sitemap><loc>{escape(self.site_url + '/' + name)}</loc>" + (f"<lastmod>{newest}</lastmod>" if newest else "") + "</sitemap>")
         (self.out / "sitemap.xml").write_text(
-            f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n')
+            '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "\n".join(index) + "\n</sitemapindex>\n")
         (self.out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {self.site_url}/sitemap.xml\n")
         (self.out / ".nojekyll").write_text("")
         # IndexNow key file (tools/indexnow.py): proves to Bing & co. that we may submit URLs for this host.

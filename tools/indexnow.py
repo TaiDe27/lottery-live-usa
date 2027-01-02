@@ -18,16 +18,27 @@ KEY = "b3e67979844940710d8c44d30c83911d"
 NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 
 
-def entries(xml_text: str) -> dict[str, str]:
+def entries(xml_text: str, fetch=None) -> dict[str, str]:
+    """url -> lastmod of a sitemap; for a sitemap index, of every sitemap it lists (read with fetch(url))."""
     root = ET.fromstring(xml_text)
+    if root.tag.endswith("sitemapindex"):
+        out: dict[str, str] = {}
+        for sm in root.findall("s:sitemap", NS):
+            out.update(entries(fetch(sm.findtext("s:loc", namespaces=NS)), fetch))
+        return out
     return {u.findtext("s:loc", namespaces=NS): (u.findtext("s:lastmod", namespaces=NS) or "") for u in root.findall("s:url", NS)}
 
 
+def _get(url: str) -> str:
+    with urllib.request.urlopen(url, timeout=30) as r:
+        return r.read().decode()
+
+
 def diff(site: Path, site_url: str, out: Path) -> None:
-    new = entries((site / "sitemap.xml").read_text())
+    local = lambda url: (site / url.rsplit("/", 1)[1]).read_text()  # noqa: E731  (this build's own sitemap files)
+    new = entries((site / "sitemap.xml").read_text(), local)
     try:
-        with urllib.request.urlopen(f"{site_url}/sitemap.xml", timeout=30) as r:
-            old = entries(r.read().decode())
+        old = entries(_get(f"{site_url}/sitemap.xml"), _get)
     except Exception as e:  # noqa: BLE001  (first deploy, or the live site is down: submit nothing rather than everything)
         print(f"live sitemap unavailable ({e}); nothing to submit")
         old = new
